@@ -1,0 +1,1 @@
+<p>Your device ID: <?= $deviceId ?></p>

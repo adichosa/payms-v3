@@ -1,0 +1,202 @@
+<?php
+namespace App\Controllers;
+use App\Models\UserModel;
+use App\Models\RoleModel;
+use App\Models\FormModel;
+
+class Users extends BaseController
+{
+    protected $helpers = ['form', 'url'];
+    protected $userModel;
+    protected $formModel;
+    protected $roleModel;
+
+    public function __construct()
+    {
+        $this->roleModel = new roleModel();
+        $this->formModel = new formModel();
+        $this->userModel = new userModel();
+    }
+
+    public function index()
+    {
+        $data['title'] = 'Users List';
+
+        $model = new userModel();
+        $searchTerm = $this->request->getGet('search') ?? '';
+
+        $data['users'] = $model->search($searchTerm)->paginate(10);
+
+        foreach ($data['users'] as $key => $value) {            
+            $data['users'][$key]['role'] = $this->roleModel->find($value['role_id']);
+        }      
+
+        // Pass pager
+        $data['pager'] = $model->pager;
+        $data['page_name'] = 'User';
+        return view('users/index', $data);
+    }
+
+    public function create()
+    {     
+        $data['title'] = 'Add User';
+        $data['page_name'] = 'User';
+
+        $data['roles'] = $this->roleModel->where(['special'=>0])->findAll();
+        $data['forms']= $this->formModel->findAll();
+
+        return view('users/create', $data);
+    }
+
+    public function edit($id)
+    {
+        if(session()->get('role_id')==1 || session()->get('role_id')==4){
+            $data['title'] = 'Edit User';
+        }else{
+            $data['title'] = 'Edit Profile';
+        }
+
+        $data['page_name'] = 'User';
+
+        $data['user']  = $this->userModel->find($id);
+        $data['roles'] = $this->roleModel->where(['special'=>0])->findAll();
+        $data['forms']= $this->formModel->findAll();
+
+        return view('users/edit', $data);
+    }
+
+    public function store()
+    {     
+        $data=  $this->request->getJSON(); 
+
+        $passwrd = $this->getValueByName($data, 'passwrd');
+        $verify_pass = $this->getValueByName($data, 'verify_pass');
+        $passwrd_enc = password_hash($passwrd,PASSWORD_DEFAULT);
+
+        if ($passwrd !== $verify_pass){
+            return $this->response->setJSON(['status' => 'error','msg'=>'User/s password verification failed!']);
+        }
+        
+        $this->userModel->save([
+            'username' => $this->getValueByName($data, 'username'),
+            'fullname' => $this->getValueByName($data, 'fullname'),
+            'email'    => $this->getValueByName($data, 'email'),
+            'password' => $passwrd_enc,
+            'extra' => $passwrd_enc,
+            'role_id'  => $this->getValueByName($data, 'role'),
+            'status'   => $this->getValueByName($data, 'status'),
+            'access_rights'  => serialize($this->getValueByName($data, 'access_rights'))
+        ]);
+
+        return $this->response->setJSON(['status' => 'success','msg'=>'User created successfully']);
+    }
+
+    public function getValueByName($array, $name) 
+    {
+        foreach ($array as $item) {
+            if ($item->name === $name) {
+                return $item->value;
+            }
+        }
+        return null; // return null if not found
+    }
+
+    public function update($id)
+    {
+        $data=  $this->request->getJSON();
+
+        $passwrd = $this->getValueByName($data, 'passwrd');
+        $verify_pass = $this->getValueByName($data, 'verify_pass');
+        $passwrd_enc = password_hash($passwrd,PASSWORD_DEFAULT);
+
+        if(session()->get('role_id')==1 || session()->get('role_id')==4){     
+            $d = [
+                    'username' => $this->getValueByName($data, 'username'),
+                    'fullname' => $this->getValueByName($data, 'fullname'),
+                    'email'    => $this->getValueByName($data, 'email'),
+                    'extra'     => $passwrd_enc,
+                    'role_id'  => $this->getValueByName($data, 'role'),
+                    'status'   => $this->getValueByName($data, 'status'),
+                    'access_rights'  => serialize($this->getValueByName($data, 'access_rights'))
+            ];
+        }else{
+            $d = [
+                    'username' => $this->getValueByName($data, 'username'),
+                    'fullname' => $this->getValueByName($data, 'fullname'),
+                    'email'    => $this->getValueByName($data, 'email'),
+                    'extra'     => $passwrd_enc
+                    
+                    
+            ];
+        }
+
+        if (!empty($passwrd) && $passwrd!=''){
+            $this->userModel->update($id, $d);
+        }else{
+            unset($d["extra"]);  //don't include password from saving
+            $this->userModel->update($id, $d);
+        }
+        return $this->response->setJSON(['status' => 'success','msg'=>'User updated successfully']);
+    }
+
+    public function delete($id)
+    {
+        $userModel = new UserModel();
+        $userModel->delete($id);
+
+        return redirect()->to('/users')->with('success', 'User deleted successfully');
+    }
+
+    public function search()
+    {
+        return redirect()->to(base_url('/users?search=' . $this->request->getVar('search')));
+    }
+
+    public function getUsers()
+    {
+        $search = $this->request->getVar('search');
+        $userModel = new userModel();
+
+        if ($search) {
+            $data = $userModel
+            ->where('status','active')
+            ->like('username', $search)
+            ->orlike('fullname', $search)            
+            ->orderBy('fullname', 'ASC')
+            ->findAll();
+        } else {
+            $data = $userModel
+            ->where('status','active')
+            ->orderBy('fullname', 'ASC')
+            ->findAll();
+        }
+
+        // Return JSON
+        return $this->response->setJSON($data);
+    }
+
+    public function getWorkers()
+    {
+        $search = $this->request->getVar('search');
+        $userModel = new userModel();
+
+        if ($search) {
+            $data = $this->userModel
+            ->select('id, fullname as text')            
+            ->like('status', 'active')
+            ->like('role_id', '5')            
+            ->orderBy('text', 'ASC')
+            ->findAll();
+        } else {
+            $data = $this->userModel
+            ->select('id, fullname as text')            
+            ->like('status', 'active')
+            ->like('role_id', '5')      
+            ->orderBy('text', 'ASC')
+            ->findAll();
+        }
+
+        // Return JSON
+        return $this->response->setJSON(['results'=>$data]);
+    }
+}

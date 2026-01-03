@@ -103,7 +103,7 @@
             <p class="login-box-msg">Sign in to start your session</p>
             <p><?php //dd(session()->get())?></p>
             <p class="text-center">
-            <a href="<?=session()->get('main_site')?>">Goto PMS</a>
+            <a href="<?=session()->get('main_site')?>">Login</a>
   </p>
             <form  id="loginForm">
               <!-- <div class="input-group mb-1">

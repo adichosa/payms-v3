@@ -7,7 +7,7 @@ use CodeIgniter\Router\RouteCollection;
 /**
  * @var RouteCollection $routes
  */
-$routes->get('/', 'Home::index', ['filters' => 'auth, authToken']);
+$routes->get('/', 'Home::index', ['filter' => 'auth']);
 $routes->get('/login', 'Login::index');
 $routes->post('/login/auth', 'Login::auth');
 $routes->get('/login/hash', 'Login::test');
@@ -26,6 +26,18 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->get('delete/(:num)', 'Employee::delete/$1');
     
     $routes->post('search', 'Employee::search');
+});
+
+$routes->group('companies', ['filters' => 'auth, authToken'],function ($routes) {
+    $routes->get('/', 'Company::index');
+    $routes->get('create', 'Company::create');
+    $routes->post('store', 'Company::store');
+    $routes->get('edit/(:num)', 'Company::edit/$1');
+    $routes->post('update/(:num)', 'Company::update/$1');
+    $routes->get('delete/(:num)', 'Company::delete/$1');
+    
+    $routes->post('search', 'Company::search');
+    $routes->get('get-companies', 'Company::GetCompanies');
 });
 
 $routes->group('users', ['filter' => 'auth'], function($routes) {

@@ -35,7 +35,7 @@ class Database extends Config
 
         'username'     => 'root',
         'password'     => '',
-        'database'     => 'payms_db',
+        'database'     => 'payms',
         
 
 

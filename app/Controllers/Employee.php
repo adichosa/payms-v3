@@ -1,6 +1,9 @@
 <?php
 namespace App\Controllers;
 use App\Models\EmployeeModel;
+use App\Models\CompanyModel;
+use App\Models\DepartmentModel;
+use App\Models\PositionModel;
 use App\Models\UserModel;
 use CodeIgniter\Controller;
 use Config\Database;
@@ -8,12 +11,18 @@ use Config\Database;
 class Employee extends Controller
 {   
     protected $employeeModel;    
+    protected $companyModel;
+    protected $departmentModel;
+    protected $positionModel;
     protected $userModel;    
     protected $helpers = ['form', 'url','text','number'];
 
     public function __construct()
     {
-        $this->employeeModel = new EmployeeModel();        
+        $this->employeeModel = new EmployeeModel();    
+        $this->companyModel = new CompanyModel();   
+        $this->departmentModel = new DepartmentModel();
+        $this->positionModel = new PositionModel();      
         $this->userModel = new UserModel();       
     }
 
@@ -28,8 +37,8 @@ class Employee extends Controller
         $searchTerm = $this->request->getGet('search') ?? '';
 
         // Paginate results, passing search term as filter
-        $data['employee'] = $model->search($searchTerm)->paginate(10);
-        foreach ($data['employee'] as $key => $value) {
+        $data['employees'] = $model->search($searchTerm)->paginate(10);
+        foreach ($data['employees'] as $key => $value) {
             // $data['rs'][$key]['jo'] = $this->joModel->find($value['jo_id']);
             
 
@@ -103,11 +112,19 @@ class Employee extends Controller
 
     public function create()
     {
-        $data['title'] = 'Add RS';
-        $data['page_name'] = 'RS';
-        $data['clients'] = $this->rsModel->findAll();       
+        $data['title'] = 'Add Employee';
+        $data['page_name'] = 'Employee';
+        $data['companies'] = $this->companyModel->findAll();   
+        foreach ($data['companies'] as $key => $company) {
+            //do something
+        }    
 
-        return view('rs/create', $data);
+        $data['departments'] = $this->departmentModel->findAll();
+        $data['positions'] = $this->positionModel->findAll();
+
+        // dd($data);
+
+        return view('employee/create', $data);
     }    
     
     public function store()

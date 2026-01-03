@@ -92,23 +92,57 @@ class Login extends BaseController
 
         $token = $this->request->getGet('token');
 
-        $decoded = JWT::decode(
-            $token,
-            new Key(getenv('SSO_SECRET_KEY'), 'HS256')
-        );
+        // $decoded = JWT::decode(
+        //     $token,
+        //     new Key(getenv('SSO_SECRET_KEY'), 'HS256')
+        // );
 
-        // dd($decoded->username);
+        $decoded=null;
+        try {
+            $decoded = JWT::decode(
+                $token,
+                new Key(env('SSO_SECRET_KEY'), 'HS256')
+            );
+                
+            // if ($decoded->exp <= time()) {
+            //     $main_site = session()->get('main_site');
+            //     session()->destroy();
+            //     return redirect()->to($main_site);
+            // }
+
+            
+
+            
+
+        } catch (\Throwable $e) {               
+                            
+            //Renew token
+            if ($e->getCode() == 0){
+                $key = getenv('SSO_SECRET_KEY');
+
+                $payload = [
+                    'iss' => getenv('ISS'),
+                    'aud' => getenv('AUD'),
+                    'iat' => time(),
+                    'exp' => time() + 100, 
+                    'sub' => session()->get('user_id'),
+                    'email' => session()->get('email')
+    
+                ];
+
+                $jwt = JWT::encode($payload, $key, 'HS256');
+                session()->set('token',$jwt);
+
+                $decoded = JWT::decode(
+                    $jwt,
+                    new Key(env('SSO_SECRET_KEY'), 'HS256')
+                );
+            }
+            
+        }
 
         $userModel = new UserModel();
         $user = $userModel->where('email', $decoded->email)->first();
-
-       
-        /*
-        session()->set('fullname',      $user['fullname']);
-        session()->set('role_id',       $user['role_id']);            
-        session()->set('access_rights', $user['access_rights']);      
-        session()->set('created_at',       $user['created_at']); 
-        */
 
         session()->set([
             'user_id'           => $decoded->sub,
@@ -125,6 +159,8 @@ class Login extends BaseController
         ]);
 
         return redirect()->to('/');
+        
+        
 
     }
 
@@ -144,10 +180,6 @@ class Login extends BaseController
         $main_site = session()->get('main_site');
         
 
-        // echo '<pre>';
-        // print_r(session()->get());
-        // echo '</pre>';
-
         (new LoginLogModel())->insert([
             'user_id'    => session('user_id'),
             'ip_address' => $this->request->getIPAddress(),
@@ -158,7 +190,7 @@ class Login extends BaseController
         session()->destroy();
 
         return view('login');
-
+     
       
       
     }

@@ -37,8 +37,23 @@
               
                 <!-- Users   -->
                 <li class="nav-item <?=GotAccess('Manage Users')?>">
-                  <a href="<?=base_url('employee/')?>" class="nav-link <?=($page_name=='Employees')?'active':''?>">
+                  <a href="<?=base_url('employee/')?>" class="nav-link <?=($page_name=='Employee')?'active':''?>">
                     <i class="bi nav-icon bi-people"></i><p>Employees</p>
+                  </a>               
+                </li>
+                <li class="nav-item <?=GotAccess('Manage Users')?>">
+                  <a href="<?=base_url('employee/')?>" class="nav-link <?=($page_name=='Companies')?'active':''?>">
+                    <i class="bi nav-icon bi-people"></i><p>Companies</p>
+                  </a>               
+                </li>
+                <li class="nav-item <?=GotAccess('Manage Users')?>">
+                  <a href="<?=base_url('employee/')?>" class="nav-link <?=($page_name=='Departments')?'active':''?>">
+                    <i class="bi nav-icon bi-people"></i><p>Departments</p>
+                  </a>               
+                </li>
+                <li class="nav-item <?=GotAccess('Manage Users')?>">
+                  <a href="<?=base_url('employee/')?>" class="nav-link <?=($page_name=='Positions')?'active':''?>">
+                    <i class="bi nav-icon bi-people"></i><p>Positions</p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('Manage Users')?>">
@@ -66,6 +81,11 @@
                 <li class="nav-item <?=GotAccess('Manage Users')?>">
                   <a href="<?=base_url('users/')?>" class="nav-link <?=($page_name=='SSS')?'active':''?>">
                     <i class="bi nav-icon bi-people"></i><p>Presence Check/ Selfie</p>
+                  </a>               
+                </li>
+                <li class="nav-item <?=GotAccess('Manage Users')?>">
+                  <a href="<?=base_url('users/')?>" class="nav-link <?=($page_name=='DTR')?'active':''?>">
+                    <i class="bi nav-icon bi-people"></i><p>DTR</p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('Manage Users')?>">

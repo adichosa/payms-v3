@@ -18,7 +18,8 @@
             <div class="row">
 
                 <div class="col col-10">     
-                    <input type="text" class="form-control" name="search" id="search" value="<?= set_value('search') ?>" placeholder="Enter document no, revision no or project code">
+                    <input type="text" class="form-control" name="search" id="search" value="<?= set_value('search') ?>" 
+                    placeholder="">
                 </div>
                 <div class="col col-2">                    
                     <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i>&nbsp;Search</button>
@@ -34,21 +35,21 @@
 <table class="table table-bordered table-striped">
     <thead>
         <tr>
-            <th class="d-none">ID</th><th>Employee No</th><th>JO No</th><th>RS No</th><th>Date Requested</th><th>Action</th>
+            <th class="d-none">ID</th><th>Company</th><th>Employee No</th><th>Name</th><th>Date Hired</th><th>Action</th>
         </tr>
     </thead>
     <tbody>
-    <?php foreach ($rs as $r): ?>
+    <?php foreach ($employees as $e): ?>
     
     <tr>
-        <td class="d-none"><?= esc($r['id']) ?></td>
-        <td><a href="<?=base_url('projects/edit/'.@$r['project']['id'])?>" target="_blank"><?= esc(@$r['project']['code']) ?></a></td> 
-        <td><a href="<?=base_url('jo/edit/'.@$r['jo']['id'])?>" target="_blank"><?= esc(@$r['jo']['jo_no']) ?></a></td>  
-        <td><?= esc($r['rs_no']) ?></td>    
-        <td><?= esc($r['date_requested']) ?></td>
+        <td class="d-none"><?= esc($e['id']) ?></td>
+        <td><a href="<?=base_url('projects/edit/'.@$e['project']['id'])?>" target="_blank"><?= esc(@$e['project']['code']) ?></a></td> 
+        <td><a href="<?=base_url('jo/edit/'.@$e['jo']['id'])?>" target="_blank"><?= esc(@$e['jo']['jo_no']) ?></a></td>  
+        <td><?= esc($e['rs_no']) ?></td>    
+        <td><?= esc($e['date_requested']) ?></td>
         <td>
-            <a href="<?= base_url('rs/edit/'.$r['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
-            <a href="<?= base_url('rs/delete/'.$r['id']) ?>" class="btn btn-sm btn-danger <?=GotAccess('RS',0,1,0)?>" onclick="return confirm('Delete this request slip?')"><i class="bi bi-trash"></i></a>
+            <a href="<?= base_url('employee/edit/'.$e['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
+            <a href="<?= base_url('employee/delete/'.$e['id']) ?>" class="btn btn-sm btn-danger <?=GotAccess('Employee',0,1,0)?>" onclick="return confirm('Delete this request slip?')"><i class="bi bi-trash"></i></a>
         </td>
     </tr>
 <?php endforeach; ?>

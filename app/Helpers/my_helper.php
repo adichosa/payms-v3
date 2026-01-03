@@ -133,3 +133,15 @@ if (!function_exists('getAvailableItemStock_2')){
         // die();
     }
 }
+
+if (!function_exists('getValueByName')){
+    function getValueByName($array, $name) 
+    {
+        foreach ($array as $item) {
+            if ($item->name === $name) {
+                return $item->value;
+            }
+        }
+        return null; // return null if not found
+    }
+}

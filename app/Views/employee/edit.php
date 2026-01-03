@@ -11,9 +11,7 @@
     <form action="" method="post" id="rsForm">
         <div class="row g-3 mb-3">           
             <div class="col-12 col-md-12">
-                <div class="p-3 border rounded h-100">
-                    <!-- <h5 class="mb-3">Project Info</h5>
-                    <p class="small text-muted">Below are the basic infor regarding the project.</p> -->
+                <div class="p-3 border rounded h-100">                    
                     <div class="row">
                         <div class="col-md-4">
                             <div class=" p-2">

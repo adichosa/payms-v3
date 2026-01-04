@@ -91,28 +91,13 @@ class Login extends BaseController
         
 
         $token = $this->request->getGet('token');
-
-        // $decoded = JWT::decode(
-        //     $token,
-        //     new Key(getenv('SSO_SECRET_KEY'), 'HS256')
-        // );
-
+    
         $decoded=null;
         try {
             $decoded = JWT::decode(
                 $token,
                 new Key(env('SSO_SECRET_KEY'), 'HS256')
             );
-                
-            // if ($decoded->exp <= time()) {
-            //     $main_site = session()->get('main_site');
-            //     session()->destroy();
-            //     return redirect()->to($main_site);
-            // }
-
-            
-
-            
 
         } catch (\Throwable $e) {               
                             
@@ -140,25 +125,29 @@ class Login extends BaseController
             }
             
         }
+        // dd($decoded);
 
         $userModel = new UserModel();
         $user = $userModel->where('email', $decoded->email)->first();
+        if (!empty($user)){
+            session()->set([
+                'user_id'           => $decoded->sub,
+                'email'             => $decoded->email,
+                'main_site'         => $decoded->iss,
+                'logged_in'         => true,
+                'username'          => $user['username'],
+                'fullname'          => $user['fullname'],
+                'role_id'           => $user['role_id'],
+                'access_rights'     => $user['access_rights'],
+                'created_at'        => $user['created_at'],
 
-        session()->set([
-            'user_id'           => $decoded->sub,
-            'email'             => $decoded->email,
-            'main_site'         => $decoded->iss,
-            'logged_in'         => true,
-            'username'          => $user['username'],
-            'fullname'          => $user['fullname'],
-            'role_id'           => $user['role_id'],
-            'access_rights'     => $user['access_rights'],
-            'created_at'        => $user['created_at'],
+                'token'             => $token,
+            ]);
 
-            'token'             => $token,
-        ]);
-
-        return redirect()->to('/');
+            return redirect()->to('/');
+        }else{
+            return redirect()->to(str_replace('payms','pms',base_url('/logout')));
+        }
         
         
 

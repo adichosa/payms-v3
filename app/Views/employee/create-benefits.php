@@ -4,7 +4,7 @@
 </div>
 
 <div class="table-responsive">
-    <table class="table table-bordered align-middle w-10" id="benifitsTable">
+    <table class="table table-bordered align-middle w-10" id="benefitsTable">
     <thead class="">
         <tr>
         <th><input type="checkbox" id="selectAll"></th>

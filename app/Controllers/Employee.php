@@ -130,37 +130,49 @@ class Employee extends Controller
     public function store()
     {  
         $data=  $this->request->getJSON(); 
-        $rs_no = $this->getValueByName($data, 'rs_no');
-        // $revision_no = $this->getValueByName($data, 'revision_no');
+        $emp_no = getValueByName($data, 'employee_no');
+       
 
-        $exists = $this->rsModel->where(['rs_no'=> $rs_no])->countAllResults() > 0;
+        $exists = $this->employeeModel->where(['employee_no'=> $emp_no])->countAllResults() > 0;
 
         if ($exists) {     
             
-            return $this->response->setJSON(['status' => 'error','msg'=>'Document no. and revision no. is already in used! Please select a unique one.']);
+            return $this->response->setJSON(['status' => 'error','msg'=>'Employee number is already in used!']);
         } else {
           
-            $this->rsModel->save([
-                'document_no'               => $this->getValueByName($data, 'document_no'),  
-                'revision_no'               => $this->getValueByName($data, 'revision_no'),  
-                'rs_no'                     => $this->getValueByName($data, 'rs_no'),            
-                'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),  
-                'date_requested'            => $this->getValueByName($data, 'date_requested'),
-                'date_needed'               => $this->getValueByName($data, 'date_needed'),
-                'project_id'                => (int) $this->getValueByName($data, 'project'),  
-                'jo_id'                     => (int) $this->getValueByName($data, 'jo_no'),               
-                'category_ids'              => $this->getValueByName($data, 'category_ids'),
-                'purpose'                   => $this->getValueByName($data, 'purpose'),
-                'requested_by'              => (int) $this->getValueByName($data, 'requested_by'),
-                'prepared_by'               => (int) $this->getValueByName($data, 'prepared_by'),
-                'approved_by'               => (int) $this->getValueByName($data, 'approved_by'),
-                'created_by'                => (int) session()->get('user_id'),                
-                'equipment_id'              => (int) $this->getValueByName($data, 'truck_no'),
-                'equipment_operator_id'     => (int) $this->getValueByName($data, 'equipment_operator'),
+            $this->employeeModel->save([
+                'company_id'                => (int) getValueByName($data, 'company_id'),  
+                'employee_no'               => $emp_no,
+                'bio_id'                    => (int) getValueByName($data, 'bio_id'),
+                'last_name'                 => getValueByName($data, 'last_name'),
+                'first_name'                => getValueByName($data, 'first_name'),
+                'middle_name'               => getValueByName($data, 'middle_name'),
+                'nickname'                  => getValueByName($data, 'nickname'),
+                'date_of_birth'             => getValueByName($data, 'date_of_birth'),
+                'place_of_birth'            => getValueByName($data, 'place_of_birth'),
+                'gender'                    => getValueByName($data, 'gender'),
+                'civil_status'              => getValueByName($data, 'civil_status'),
+                'nationality'               => getValueByName($data, 'nationality'),
+                'religion'                  => getValueByName($data, 'religion'),
+                'phone_no'                  => getValueByName($data, 'phone_no'),
+                'cellphone_no'              => getValueByName($data, 'cellphone_no'),
+                'email_address'             => getValueByName($data, 'email_address'),
+                'name_of_spouse'            => getValueByName($data, 'name_of_spouse'),
+                'name_of_children'          => serialize(getValueByName($data, 'name_of_children')),
+                'weight'                    => getValueByName($data, 'weight'),
+                'height'                    => getValueByName($data, 'height'),
+                'address_1'                 => getValueByName($data, 'address_1'),
+                'address_2'                 => getValueByName($data, 'address_2'),
+                'emergency_contact_name'                    => getValueByName($data, 'emergency_contact_name'),
+                'emergency_contact_no'                      => getValueByName($data, 'emergency_contact_no'),
+                'emergency_contact_relationship'            => getValueByName($data, 'emergency_contact_relationship'),
+                'emergency_contact_address'                 => getValueByName($data, 'emergency_contact_address'),
+                
+                'created_by'                => session()->get('user_id'),
             ]);
 
-            $rs_id = $this->rsModel->getInsertID();            
-            $this->storeMaterials($rs_id, $this->getValueByName($data, 'materials') );
+            $emp_id = $this->employeeModel->getInsertID();            
+            // $this->storeMaterials($rs_id, $this->getValueByName($data, 'materials') );
 
             return $this->response->setJSON(['status' => 'success']);
         }

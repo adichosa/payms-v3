@@ -172,6 +172,21 @@
                             </div>
 
                             <div class="row g-3 mb-3">           
+                                <div class="col-6 col-md-6">                                        
+                                    <div class=" p-2">
+                                        <label for="address_1" class="form-label">Address 1</label>
+                                        <input type="text" class="form-control" id="address_1" name="address_1" placeholder="">
+                                    </div> 
+                                </div>
+                                <div class="col-6 col-md-6">                                        
+                                    <div class=" p-2">
+                                        <label for="address_2" class="form-label">Address 2</label>
+                                        <input type="text" class="form-control" id="address_2" name="address_2" placeholder="">
+                                    </div> 
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-3">           
                                 <div class="col-12 col-md-12">                                        
                                     <div class=" p-2">
                                         <label for="spouse_name" class="form-label">Spouse Name</label>
@@ -467,7 +482,7 @@
                                 <div class="col-12 col-md-12">                                        
                                     <div class=" p-2">
                                         <label for="" class="form-label"><b>Benifits</b></label>
-                                        <?=view('employee/create-benifits',[])?>
+                                        <?=view('employee/create-benefits',[])?>
                                     </div>
                                 </div>
                             </div>
@@ -701,6 +716,7 @@
             emp.push({ name: "last_name", value: $("#last").val()});            
             emp.push({ name: "middle_name", value: $("#middle").val()});
             emp.push({ name: "first_name", value: $("#first").val()});
+            emp.push({ name: "nickname", value: $("#nickname").val()});
             emp.push({ name: "date_of_birth", value: $("#date_of_birth").val()});
             emp.push({ name: "place_of_birth", value: $("#place_of_birth").val()});
             emp.push({ name: "gender", value: $("#gender").val()});
@@ -711,6 +727,15 @@
             emp.push({ name: "cellphone_no", value: $("#cellphone").val()});
             emp.push({ name: "email_address", value: $("#email").val()});
             emp.push({ name: "name_of_spouse", value: $("#spouse_name").val()});
+            emp.push({ name: "height", value: $("#height").val()});
+            emp.push({ name: "weight", value: $("#weight").val()});
+            emp.push({ name: "address_1", value: $("#address_1").val()});
+            emp.push({ name: "address_2", value: $("#address_2").val()});
+            emp.push({ name: "emergency_contact_name", value: $("#contact_name").val()});
+            emp.push({ name: "emergency_contact_relationship", value: $("#contact_relationship").val()});
+            emp.push({ name: "emergency_contact_no", value: $("#contact_no").val()});
+            emp.push({ name: "emergency_contact_address", value: $("#contact_address").val()});
+            
             
             let rows = [];
 
@@ -767,30 +792,63 @@
                 
             }); emp.push({ name: "skills", value: rows});
 
+            //Push employment details
+            emp.push({ name: "name_of_children", value: rows});
+
+            //Push employment details
+            rows.push({name: "status", value: $("#status").val()});
+            rows.push({name: "date_hired", value: $("#date_hired").val()});
+            rows.push({name: "regularization_date", value: $("#reg_date").val()});
+            rows.push({name: "department_id", value: $("#department_id").val()});
+            rows.push({name: "position_id", value: $("#position_id").val()});
+            rows.push({name: "immediate_supervisor", value: $("#im_supervisor").val()});
+            rows.push({name: "work_location", value: $("#work_loc").val()});
+            rows.push({name: "employment_type", value: $("#emp_type").val()});
+            rows.push({name: "work_schedule", value: $("#work_sked").val()});
+
+            //Push compensation
+            rows.push({name: "pay_frequency", value: $("#pay_frequency").val()});
+            rows.push({name: "tax_status", value: $("#tax_status").val()});
+            rows.push({name: "basic_pay", value: $("#basic_pay").val()});
+            rows.push({name: "bank_acc_no", value: $("#bank_acc_no").val()});
+
+            rows=[];
+            //Push benefits
+            $('#benefitsTable tbody tr').each(function() {
+                const row = $(this);
+               
+                rows.push({
+                    id: row.data('id'),                                        
+                    name: row.find('.name').text().trim(),        
+                    frequency: row.find('.frequency').val(),   
+                    amount: row.find('.amount').text().trim(),               
+                });
+                
+            }); emp.push({ name: "benefits", value: rows});
 
 
             console.log("Employee",emp);
-            // $.ajax({
-            //     url: "<?= base_url('rs/store'); ?>",
-            //     method: "POST",
-            //     contentType: "application/json",
-            //     data: JSON.stringify(rs),
-            //     success: function(res) {
+            $.ajax({
+                url: "<?= base_url('employee/store'); ?>",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(emp),
+                success: function(res) {
 
 
-            //         console.log("res",res);
-            //         if (res.status === 'success') {
+                    console.log("res",res);
+                    if (res.status === 'success') {
                         
-            //             console.log("success");
-            //             window.location.href = "<?= base_url('rs/'); ?>";
+                        console.log("success");
+                        // window.location.href = "<?= base_url('employee/'); ?>";
                     
 
 
-            //         } else {
-            //             alert('Save failed. '+ res.msg);
-            //         }
-            //     }
-            // });
+                    } else {
+                        alert('Save failed. '+ res.msg);
+                    }
+                }
+            });
 
         });
 
@@ -817,11 +875,11 @@
                 <td width="5%"><input type="checkbox" class="row-check"></td>
                 <td width="5%">—</td>
                 <td width="30%" contenteditable="true" class="name"></td>    
-                <td width="30%" contenteditable="true" class="frequency"></td>    
+                <td width="30%" contenteditable="true">${createBenefitDropdown()}</td>    
                 <td width="30%" contenteditable="true" class="amount"></td>                
             </tr>`;
 
-            $('#benifitsTable tbody').prepend(newRow);
+            $('#benefitsTable tbody').prepend(newRow);
             // initSelect2();
         });
         $('#addRowBtn-skills').click(function() {
@@ -1065,7 +1123,16 @@
         <option value="college">College</option>
         <option value="masteral">Masteral</option>
         </select>`;
-    }    
+    }   
+    
+    function createBenefitDropdown(selectedId = null) {
+        return `<select class="form-control form-select form-select-sm benefit-select" data-selected="${selectedId ?? ''}">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="semi-monthly">Semi-monthly</option>
+        <option value="monthly">Monthly</option>
+        </select>`;
+    } 
 
     // Initialize Select2 for all category dropdowns
     function initSelect2() {

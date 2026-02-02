@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 
+use App\Models\CompanyModel;
 use App\Models\UserModel;
 use App\Models\LoginLogModel;
 use CodeIgniter\Controller;
@@ -65,7 +66,13 @@ class Login extends BaseController
             session()->set('fullname',      $user['fullname']);
             session()->set('role_id',       $user['role_id']);            
             session()->set('access_rights', $user['access_rights']);      
-            session()->set('created_at',       $user['created_at']);      
+            session()->set('created_at',       $user['created_at']);    
+            session()->set('company_id',       $user['company_id']);   
+            
+            $model = new CompanyModel();
+            session()->set('company',       $model->find($user['company_id']));    
+          
+            // dd(session()->get());
             
             $loginLogModel = new LoginLogModel();
             $loginLogModel->insert([
@@ -74,6 +81,8 @@ class Login extends BaseController
                 'user_agent' => $this->request->getUserAgent()->getAgentString(),
                 'logged_at'  => Time::now()->getTimestamp()
             ]);
+
+            // dd(session()->get());
 
             return $this->response->setJSON([
                 'status' => 'success',
@@ -127,19 +136,19 @@ class Login extends BaseController
         }
         // dd($decoded);
 
-        $userModel = new UserModel();
-        $user = $userModel->where('email', $decoded->email)->first();
-        if (!empty($user)){
+        // $userModel = new UserModel();
+        // $user = $userModel->where('email', $decoded->email)->first();
+        if (!empty($decoded->sub)){
             session()->set([
                 'user_id'           => $decoded->sub,
                 'email'             => $decoded->email,
                 'main_site'         => $decoded->iss,
                 'logged_in'         => true,
-                'username'          => $user['username'],
-                'fullname'          => $user['fullname'],
-                'role_id'           => $user['role_id'],
-                'access_rights'     => $user['access_rights'],
-                'created_at'        => $user['created_at'],
+                'username'          => $decoded->username,
+                'fullname'          => $decoded->fullname,
+                'role_id'           => $decoded->role_id,
+                'access_rights'     => $decoded->access_rights,
+                'created_at'        => $decoded->created_at,
 
                 'token'             => $token,
             ]);
@@ -178,8 +187,7 @@ class Login extends BaseController
 
         session()->destroy();
 
-        return view('login');
-     
+        return view('login');     
       
       
     }

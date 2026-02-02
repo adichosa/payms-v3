@@ -7,6 +7,7 @@ use CodeIgniter\Router\RouteCollection;
 /**
  * @var RouteCollection $routes
  */
+
 $routes->get('/', 'Home::index', ['filter' => 'auth']);
 $routes->get('/login', 'Login::index');
 $routes->post('/login/auth', 'Login::auth');
@@ -26,9 +27,20 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->get('delete/(:num)', 'Employee::delete/$1');
     
     $routes->post('search', 'Employee::search');
+    $routes->get('fetch-edu/', 'Employee::fetchEdu');
+    $routes->get('fetch-skills/', 'Employee::fetchSkills');
+    $routes->get('fetch-benefits/', 'Employee::fetchBenefits');
+
+    $routes->post('delete-selected-edu/', 'Employee::deleteSelectedEdu');
+    $routes->post('delete-selected-skills/', 'Employee::deleteSelectedSkills');
+    $routes->post('delete-selected-children/', 'Employee::deleteSelectedChildren');
+    $routes->post('delete-selected-benefits/', 'Employee::deleteSelectedBenefits');
+    
+
+    $routes->get('get-employees/', 'Employee::getEmployees');
 });
 
-$routes->group('companies', ['filters' => 'auth, authToken'],function ($routes) {
+$routes->group('companies', ['filter' => 'auth'],function ($routes) {
     $routes->get('/', 'Company::index');
     $routes->get('create', 'Company::create');
     $routes->post('store', 'Company::store');
@@ -38,7 +50,65 @@ $routes->group('companies', ['filters' => 'auth, authToken'],function ($routes) 
     
     $routes->post('search', 'Company::search');
     $routes->get('get-companies', 'Company::GetCompanies');
+    $routes->post('set-company', 'Company::setCompany');
 });
+
+$routes->group('departments', ['filter' => 'auth'],function ($routes) {
+    $routes->get('/', 'Department::index');
+    $routes->get('create', 'Department::create');
+    $routes->post('store', 'Department::store');
+    $routes->get('edit/(:num)', 'Department::edit/$1');
+    $routes->post('update/(:num)', 'Department::update/$1');
+    $routes->get('delete/(:num)', 'Department::delete/$1');
+    
+    $routes->post('search', 'Department::search');
+    // $routes->get('get-companies', 'Department::GetCompanies');
+});
+
+$routes->group('positions', ['filter' => 'auth'],function ($routes) {
+    $routes->get('/', 'Position::index');
+    $routes->get('create', 'Position::create');
+    $routes->post('store', 'Position::store');
+    $routes->get('edit/(:num)', 'Position::edit/$1');
+    $routes->post('update/(:num)', 'Position::update/$1');
+    $routes->get('delete/(:num)', 'Position::delete/$1');
+    
+    $routes->post('search', 'Position::search');
+    // $routes->get('get-positions', 'Position::GetPositions');
+});
+
+$routes->group('dtr', ['filter' => 'auth'],function ($routes) {
+    $routes->get('/', 'DtrUpload::index');
+    $routes->get('upload', 'DtrUpload::upload');
+    $routes->post('import', 'DtrUpload::import');
+    $routes->post('store', 'DtrUpload::store');
+    $routes->get('edit/(:num)', 'DtrUpload::edit/$1');
+    // $routes->post('update/(:num)', 'DtrUpload::update/$1');
+    $routes->get('delete/(:num)', 'DtrUpload::delete/$1');
+
+    $routes->post('bulk-update', 'DtrUpload::bulkUpdate');
+    $routes->post('bulk-delete', 'DtrUpload::bulkDelete');    
+    $routes->post('search', 'DtrUpload::search');    
+});
+
+$routes->group('payroll', ['filter' => 'auth'],function ($routes) {
+    $routes->get('/', 'Payroll::index');
+    $routes->get('create', 'Payroll::create');
+    $routes->post('import', 'Payroll::import');
+    $routes->post('store', 'Payroll::store');
+    $routes->get('edit/(:num)', 'Payroll::edit/$1');
+    $routes->post('store/dtr', 'Payroll::storeDTR');
+    $routes->get('delete/(:num)', 'Payroll::delete/$1');
+    $routes->get('summary/(:num)', 'Payroll::summary/$1');
+
+    $routes->post('search', 'Payroll::search');
+    $routes->post('generate', 'Payroll::generate');
+    $routes->post('retreive', 'Payroll::retreive');
+    $routes->get('compute', 'Payroll::compute');
+    $routes->post('compute2', 'Payroll::compute2');
+    
+});
+
 
 $routes->group('users', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Users::index');

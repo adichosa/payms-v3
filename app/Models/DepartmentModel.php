@@ -17,8 +17,8 @@ class DepartmentModel extends Model
         if (!empty($searchTerm)) {           
 
             return $this->select('*')                
-                ->like('departments.code', $searchTerm)                    
-                ->orLike('departments.name', $searchTerm)
+                ->like('code', $searchTerm)                    
+                ->orLike('name', $searchTerm)
                 ->orderBy('code','ASC')
                 ;
 

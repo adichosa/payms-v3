@@ -9,18 +9,20 @@ class CompanyModel extends Model
     protected $table = 'companies';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'company_code','company_name'
+        'company_code','company_name','email',
+        'grace_period',
+        'in_am','out_am','in_pm','out_pm'
     ];
 
     public function search($searchTerm = '')
     {
         if (!empty($searchTerm)) {           
 
-            return $this->select('rs.*, projects.code')
-                ->join('projects','projects.id=rs.project_id')
-                ->like('rs.document_no', $searchTerm)                    
-                ->orLike('rs.revision_no', $searchTerm)
-                ->orLike('projects.code', $searchTerm);
+            return $this->select('companies.*')
+                // ->join('projects','projects.id=rs.project_id')
+                ->like('company_code', $searchTerm)                    
+                ->orLike('company_name', $searchTerm);
+               
 
         }
         return $this; // No search term, return all records

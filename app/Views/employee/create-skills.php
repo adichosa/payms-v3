@@ -11,7 +11,7 @@
     <thead class="">
         <tr>
         <th><input type="checkbox" id="selectAll"></th>
-        <th>ID</th>   
+        <th class="d-none">ID</th>   
         <th>Skill</th>
               
         </tr>

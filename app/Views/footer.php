@@ -1,21 +1,48 @@
-<footer class="app-footer">
+  <footer class="app-footer">
         
-          <!--begin::To the end-->
-          <div class="float-end d-none d-sm-inline">Payroll Management System Beta 1.0</div>
-          <!--end::To the end-->
-          <!--begin::Copyright-->
-          <strong>
-              Powered by:&nbsp;
-              <a href="#" class="text-decoration-none">JC</a>
-          </strong>
+      <!--begin::To the end-->
+      <div class="float-end d-none d-sm-inline">Payroll Management System Beta 1.0</div>
+      <!--end::To the end-->
+      <!--begin::Copyright-->
+      <strong>
+          Powered by:&nbsp;
+          <a href="#" class="text-decoration-none">JC</a>
+      </strong>
 
-          <!--end::Copyright-->
-      </footer>
+      <!--end::Copyright-->
+  </footer>
       <!--end::Footer-->
-    </div>
+
+      <div id="cellMenu" class="dropdown-menu shadow" style="display:none; position:absolute;">
+       
+        <button class="dropdown-item" data-action="am-in">
+            <i class="bi bi-alarm"></i> AM-IN
+        </button>
+        <button class="dropdown-item" data-action="am-out">
+            <i class="bi bi-alarm"></i> AM-OUT
+        </button>
+        <!-- <div class="dropdown-divider"></div> -->
+        <button class="dropdown-item" data-action="pm-in">
+            <i class="bi bi-alarm-fill"></i> PM-IN
+        </button>
+        <button class="dropdown-item" data-action="pm-out">
+            <i class="bi bi-alarm-fill"></i> PM-OUT
+        </button>
+      </div>
+
+
+       <div id="autoFill" class="dropdown-menu shadow" style="display:none; position:absolute;">       
+        <button class="dropdown-item" data-action="auto-fill">
+            <i class="bi bi-alarm"></i> Auto-fill
+        </button>
+        
+      </div>
+
+  </div>
+ 
   <!--end::App Wrapper-->
 
-<!--begin::Script-->
+  <!--begin::Script-->
     <!--begin::Third Party Plugin(OverlayScrollbars)-->
     <script
       src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/browser/overlayscrollbars.browser.es6.min.js"
@@ -37,15 +64,18 @@
 
     <!-- <script type="text/javascript" src="https://cdn-script.com/ajax/libs/jquery/3.7.1/jquery.js"></script> -->
      <script src="<?=base_url('public/js/jquery/jquery-3.7.1.min.js')?>"></script>
-    <script src="<?=base_url('public/js/adminlte.js')?>"></script>
+    <!-- <script src="<?=base_url('public/js/adminlte.js')?>"></script> -->
     <!-- <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous"></script> -->
 
 
    
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
     
+
+    
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.10.0/js/bootstrap-datepicker.min.js"></script>
-      
+    
+    <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 
     <!-- <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script> -->
     <script src="<?=base_url('public/js/select2.min.js')?>"></script>
@@ -102,7 +132,6 @@
       ></script>
 
       <script src="<?=base_url('public/js/custom.js')?>"></script>
-
 
       
   </body>

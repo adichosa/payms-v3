@@ -61,7 +61,14 @@ if (!function_exists('toMoney')){
     function toMoney($amount){
         $fmt = new NumberFormatter('en_PH', NumberFormatter::CURRENCY);
 
+
+        if ($amount < 0) {
+            return '(' . $fmt->formatCurrency(abs($amount), 'PHP') . ')';
+        }
         return $fmt->formatCurrency($amount, 'PHP');
+
+
+        // return $fmt->formatCurrency($amount, 'PHP');
    
     }
 }

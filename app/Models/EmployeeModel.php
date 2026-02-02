@@ -27,13 +27,45 @@ class EmployeeModel extends Model
     public function search($searchTerm = '')
     {
         if (!empty($searchTerm)) {           
+            $company_id = session()->get('company')['id'];
 
-            return $this->select('rs.*, projects.code')
-                ->join('projects','projects.id=rs.project_id')
-                ->like('rs.document_no', $searchTerm)                    
-                ->orLike('rs.revision_no', $searchTerm)
-                ->orLike('projects.code', $searchTerm);
+            if (session()->get('role_id') ==4){
+                return $this->select('employees.*')
+                    ->where(['employees.company_id'=>$company_id])
+                    ->like('employees.last_name', $searchTerm)        
+                    ->orLike('companies.company_code', $searchTerm)            
+                    ->orLike('employees.first_name', $searchTerm)
+                    ->orLike('employee_employment_details.date_hired', $searchTerm)
+                    ->orLike('employees.employee_no', $searchTerm)
+                    ->join('employee_employment_details','employee_employment_details.employee_id=employees.id');
+                    // ->join('companies','companies.id=employees.company_id')                
+                    
+            }else{
+                return $this->select('employees.*')
+                    ->where(['employees.company_id'=>$company_id])
+                    ->like('employees.last_name', $searchTerm)        
+                    ->orLike('companies.company_code', $searchTerm)            
+                    ->orLike('employees.first_name', $searchTerm)
+                    ->orLike('employee_employment_details.date_hired', $searchTerm)
+                    ->orLike('employees.employee_no', $searchTerm)
+                    ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
+                    ->join('companies','companies.id=employees.company_id')                
+                    ;
+            }
 
+        }else{
+            $company_id = session()->get('company_id');
+            if (session()->get('role_id') ==4){
+                return $this->select('employees.*')
+                // ->where(['employees.company_id'=>$company_id])                
+                ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
+                ->join('companies','companies.id=employees.company_id');
+            }else{
+                return $this->select('employees.*')
+                ->where(['employees.company_id'=>$company_id])                
+                ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
+                ->join('companies','companies.id=employees.company_id');
+            }   
         }
         return $this; // No search term, return all records
     }

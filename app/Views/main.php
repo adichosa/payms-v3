@@ -42,6 +42,35 @@
     <link rel="preload" href="<?=base_url('public/css/adminlte.css')?>" as="style" />
     <!--end::Accessibility Features-->
 
+
+    <style>
+    #fab-bottom, #btnPay1 {
+        position: fixed !important;
+        right: 24px !important;
+        bottom: 24px !important;
+
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+
+        background: var(--bs-success-bg-subtle) !important;
+        color: #fff;
+        font-size: 24px;
+        border: none;
+        cursor: pointer;
+
+        z-index: 999999; /* higher than sidebar, modals, tables */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        color: #000;
+    }
+
+    #btnPay1 {
+      right: 85px !important;
+    }
+    </style>
     <!--begin::Fonts-->
     <link
       rel="stylesheet"
@@ -72,7 +101,8 @@
     <!--begin::Required Plugin(AdminLTE)-->
     <link rel="stylesheet" href="<?=base_url('public/css/adminlte.css')?>" />
 
-   
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet">
     
@@ -105,15 +135,28 @@
       crossorigin="anonymous"
     />
 
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+
     <style>
     .card-title {
       margin-bottom: 0 !important;
+    }
+
+
+    html, body {
+        transform: none !important;
+    }
+
+    .app-wrapper,
+    .app-main {
+        transform: none !important;
     }
     </style>
   </head>
   <!--end::Head-->
   <!--begin::Body-->
   <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+    
     <!--begin::App Wrapper-->
     <?php
     $data['page_name']= $page_name;

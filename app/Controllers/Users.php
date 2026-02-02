@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 use App\Models\UserModel;
+use App\Models\CompanyModel;
 use App\Models\RoleModel;
 use App\Models\FormModel;
 
@@ -8,14 +9,19 @@ class Users extends BaseController
 {
     protected $helpers = ['form', 'url'];
     protected $userModel;
+    protected $companyModel;
     protected $formModel;
     protected $roleModel;
+    protected $company_id;
 
     public function __construct()
     {
         $this->roleModel = new roleModel();
         $this->formModel = new formModel();
-        $this->userModel = new userModel();
+        $this->userModel = new UserModel();
+        $this->companyModel = new CompanyModel();
+
+        $this->company_id = session()->get('company_id');
     }
 
     public function index()
@@ -56,9 +62,10 @@ class Users extends BaseController
             $data['title'] = 'Edit Profile';
         }
 
-        $data['page_name'] = 'User';
+        $data['page_name'] = 'User'; 
 
         $data['user']  = $this->userModel->find($id);
+        $data['user']['company'] = $this->companyModel->find($data['user']['company_id']);
         $data['roles'] = $this->roleModel->where(['special'=>0])->findAll();
         $data['forms']= $this->formModel->findAll();
 
@@ -83,6 +90,8 @@ class Users extends BaseController
             'email'    => $this->getValueByName($data, 'email'),
             'password' => $passwrd_enc,
             'extra' => $passwrd_enc,
+
+            'company_id' => $this->getValueByName($data, 'company_id'),
             'role_id'  => $this->getValueByName($data, 'role'),
             'status'   => $this->getValueByName($data, 'status'),
             'access_rights'  => serialize($this->getValueByName($data, 'access_rights'))
@@ -111,6 +120,7 @@ class Users extends BaseController
 
         if(session()->get('role_id')==1 || session()->get('role_id')==4){     
             $d = [
+                    'company_id' => $this->getValueByName($data, 'company_id'),
                     'username' => $this->getValueByName($data, 'username'),
                     'fullname' => $this->getValueByName($data, 'fullname'),
                     'email'    => $this->getValueByName($data, 'email'),

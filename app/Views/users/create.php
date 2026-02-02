@@ -69,6 +69,14 @@ if (GotAccess('Manage Users') == 'd-none'){
             <div class="col-12 col-md-6">
                 <div class="p-3 border rounded h-100 d-flex flex-column justify-content-between">
                     <div class="row mb-3">
+                        <label for="company_id" class="col-sm-4 col-form-label">Company *</label>
+                        <div class="col-sm-8">
+                            <select class="form-select" name="company_id" id="company_id" 
+                            style="width:100%"></select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
                         <label for="username" class="col-sm-4 col-form-label">Role</label>
                         <div class="col-sm-8">
                             <select id="role" name="role" class="form-select">
@@ -126,6 +134,34 @@ if (GotAccess('Manage Users') == 'd-none'){
     });
 
     $(document).ready(function() {     
+        $('#company_id').select2({
+            placeholder: 'Search or select a company',
+            allowClear: true,
+            width: 'resolve', // makes it fit input group width
+            containerCssClass: 'form-control select2-custom',
+        
+            ajax: {
+                url: '<?=base_url("companies/get-companies")?>', // your backend endpoint
+                dataType: 'json',
+                // delay: 250,
+                
+                data: function (params) {
+                    return {
+                    search: params.term // search term from user input
+                    };
+                },
+                processResults: function (data) {
+                    return {
+                    results: data.map(company => ({
+                        id: company.id,
+                        text: company.company_code
+                    }))
+                    };
+                },
+                cache: true
+            }
+        });
+
         $('#role').on('change', function() {
             console.log("Role has changed to "+ $(this).val());
 

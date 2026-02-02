@@ -8,6 +8,8 @@ class Home extends BaseController
 {
     public function index(): string
     {
+
+        // dd(session()->get());
     
         $data['title'] = 'Dashboard';
         $data['page_name'] = "Dashboard";

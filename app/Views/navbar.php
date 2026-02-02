@@ -48,7 +48,11 @@
                   class="user-image rounded-circle shadow"
                   alt="User Image"
                 />
-                <span class="d-none d-md-inline"><?=session()->get('fullname');?></span>
+                <span class="d-none d-md-inline logged-in-user"><?=session()->get('fullname');?>
+                <?php if(session()->get('company_id')){?>
+                  <span class="badge bg-info"><?= @session()->get('company')['company_code'] ?></span>
+                <?php }?>
+                </span>
               </a>
               <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-end">
                 <!--begin::User Image-->

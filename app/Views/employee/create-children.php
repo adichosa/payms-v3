@@ -11,12 +11,28 @@
     <thead class="">
         <tr>
         <th><input type="checkbox" id="selectAll"></th>
-        <th>ID</th>   
+        <th class="d-none">ID</th>   
         <th>Name</th>
               
         </tr>
     </thead>
-    <tbody></tbody>
+    <tbody>
+    <?php
+    $children = unserialize(@$employee['name_of_children']);
+    // dd($children);
+    if (!empty($children)){
+        foreach ($children as $key => $child) {
+            
+
+    ?>
+        <tr data-id="—" class="new-row">
+            <td width="5%"><input type="checkbox" class="row-check"></td>
+            <td width="5%" class="d-none">—</td>
+            <td width="90%" contenteditable="true" class="name"><?=$child->name?></td>                
+        </tr>
+    <?php }}?>
+
+    </tbody>
     <tfoot class="table">
    
     </tfoot>

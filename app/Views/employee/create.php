@@ -8,11 +8,6 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
-    <form action="" method="post" id="employeeForm">
-        
-    </form>
-
-
     <div class="row g-3 mb-3" >           
         <div class="col-12 col-md-12">
             <div class="accordion" id="accordFlows">
@@ -282,6 +277,33 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <div class="row g-3 mb-3">           
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">LTO License No</label>
+                                        <input type="text" class="form-control" id="lto_no" name="lto_no" placeholder="">
+                                    </div> 
+                                </div>
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">LTO Expiration Date</label>
+                                        <input type="text" class="form-control" id="lto_exp" name="lto_exp" placeholder="">
+                                    </div>
+                                </div>
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">PRC no</label>
+                                        <input type="text" class="form-control" id="prc_no" name="prc_no" placeholder="">
+                                    </div>
+                                </div>
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">PRC Expiration Date</label>
+                                        <input type="text" class="form-control" id="prc_exp" name="prc_exp" placeholder="">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -445,7 +467,7 @@
                                         <label for="pay_frequency" class="form-label">Pay Frequency</label>
                                         <select class="form-control form-select" name="pay_frequency" id="pay_frequency">
                                             <option value="weekly">Weekly</option>
-                                            <option value="semi_monthly">Semi-monthly</option>
+                                            <option value="semi-monthly">Semi-monthly</option>
                                             <option value="monthly">Monthly</option>
                                         </select>
                                     </div> 
@@ -493,11 +515,6 @@
         </div>
     </div>
     
-
- 
-
-
-
     <br />
     <button type="submit" class="btn btn-success btnSave <?=GotAccess('Employee',0,0,1)?>">Save</button>
     <a href="<?= base_url('employee') ?>" class="btn btn-secondary">Cancel</a>
@@ -527,11 +544,18 @@
             format: 'yyyy-mm-dd',
             autoclose: true,
             todayHighlight: true
-        });      
-
-        
+        });   
+        $('#lto_exp').datepicker({
+            format: 'yyyy-mm-dd',
+            autoclose: true,
+            todayHighlight: true
+        }); 
+        $('#prc_exp').datepicker({
+            format: 'yyyy-mm-dd',
+            autoclose: true,
+            todayHighlight: true
+        }); 
     });
-
 
     $(document).ready(function() {
         $('#company_id').select2({
@@ -569,7 +593,7 @@
             containerCssClass: 'form-control select2-custom',
         
             ajax: {
-                url: '<?=base_url("users/get-users")?>', // your backend endpoint
+                url: '<?=base_url("employee/get-employees")?>', // your backend endpoint
                 dataType: 'json',
                 // delay: 250,
                 
@@ -588,125 +612,12 @@
                 },
                 cache: true
             }
-        });
-
-        $('#prepared_by').select2({
-            placeholder: '',
-            allowClear: true,
-            width: 'resolve', // makes it fit input group width
-            containerCssClass: 'form-control select2-custom',
-        
-            ajax: {
-                url: '<?=base_url("users/get-users")?>', // your backend endpoint
-                dataType: 'json',
-                // delay: 250,
-                
-                data: function (params) {
-                    return {
-                    search: params.term // search term from user input
-                    };
-                },
-                processResults: function (data) {
-                    return {
-                    results: data.map(user => ({
-                        id: user.id,
-                        text: user.fullname
-                    }))
-                    };
-                },
-                cache: true
-            }
-        });
-
-        $('#approved_by').select2({
-            placeholder: '',
-            allowClear: true,
-            width: 'resolve', // makes it fit input group width
-            containerCssClass: 'form-control select2-custom',
-        
-            ajax: {
-                url: '<?=base_url("users/get-users")?>', // your backend endpoint
-                dataType: 'json',
-                // delay: 250,
-                
-                data: function (params) {
-                    return {
-                    search: params.term // search term from user input
-                    };
-                },
-                processResults: function (data) {
-                    return {
-                    results: data.map(user => ({
-                        id: user.id,
-                        text: user.fullname
-                    }))
-                    };
-                },
-                cache: true
-            }
-        });  
-
-         
-
-        $('#truck_no').select2({
-            placeholder: '',
-            allowClear: true,
-            width: 'resolve', // makes it fit input group width
-            containerCssClass: 'form-control select2-custom',
-        
-            ajax: {
-                url: '<?=base_url("equipments/get-equipments")?>', // your backend endpoint
-                dataType: 'json',
-                // delay: 250,
-                
-                data: function (params) {
-                    return {
-                    search: params.term // search term from user input
-                    };
-                },
-                processResults: function (data) {
-                    return {
-                    results: data.map(user => ({
-                        id: user.id,
-                        text: user.code
-                    }))
-                    };
-                },
-                cache: true
-            }
-        });
-
-        $('#equipment_operator').select2({
-            placeholder: '',
-            allowClear: true,
-            width: 'resolve', // makes it fit input group width
-            containerCssClass: 'form-control select2-custom',
-        
-            ajax: {
-                url: '<?=base_url("equipment-operators/get-equipmentoperators")?>', // your backend endpoint
-                dataType: 'json',
-                // delay: 250,
-                
-                data: function (params) {
-                    return {
-                    search: params.term // search term from user input
-                    };
-                },
-                processResults: function (data) {
-                    return {
-                    results: data.map(user => ({
-                        id: user.id,
-                        text: user.name
-                    }))
-                    };
-                },
-                cache: true
-            }
-        });
+        });        
        
         $('.btnSave').on('click', function() {
             console.log('Save button pressed!');
             
+            $('.btnSave').prop('disabled', true);
             //Push employee information
             var emp = [];
 
@@ -742,11 +653,14 @@
             //Push children
             $('#childrenTable tbody tr').each(function() {
                 const row = $(this);
-                rows.push({
-                    id: row.data('id'),                    
-                    name: row.find('.name').text().trim(),
-                    
-                });
+
+                if (row.find('.name').text().trim() != ''){
+                    rows.push({
+                        id: row.data('id'),                    
+                        name: row.find('.name').text().trim(),
+                        
+                    });
+                }
                
             });
 
@@ -763,20 +677,26 @@
             rows.push({name: "philhealth_no", value: $("#philhealth").val()});
             rows.push({name: "pag_ibig_no", value: $("#pagibig").val()});
             rows.push({name: "tin_no", value: $("#tin").val()});
-
+            rows.push({name: "lto_no", value: $("#lto_no").val()});
+            rows.push({name: "lto_exp", value: $("#lto_exp").val()});
+            rows.push({name: "prc_no", value: $("#prc_no").val()});
+            rows.push({name: "prc_exp", value: $("#prc_exp").val()});
             emp.push({ name: "gov_nos", value: rows});
 
             rows=[];
             //Push edu background
             $('#eduTable tbody tr').each(function() {
                 const row = $(this);
-               
-                rows.push({
-                    id: row.data('id'), 
-                    level: row.find('.level-select').val(),                   
-                    school: row.find('.school').text().trim(),
-                    year_attended: row.find('.year_attended').text().trim(),
-                });
+                
+
+                if (row.find('.school').text().trim() != ''){
+                    rows.push({
+                        id: row.data('id'), 
+                        level: row.find('.level-select').val(),                   
+                        school: row.find('.school').text().trim(),
+                        year_attended: row.find('.year_attended').text().trim(),
+                    });
+                }
                 
             });     emp.push({ name: "edu_background", value: rows});
 
@@ -784,17 +704,17 @@
             //Push skills
             $('#skillsTable tbody tr').each(function() {
                 const row = $(this);
-               
-                rows.push({
-                    id: row.data('id'),                                        
-                    skills: row.find('.skill').text().trim(),                    
-                });
+                
+                if (row.find('.skill').text().trim() != ''){
+                    rows.push({
+                        id: row.data('id'),                                        
+                        skill: row.find('.skill').text().trim(),                    
+                    });
+                }
                 
             }); emp.push({ name: "skills", value: rows});
 
-            //Push employment details
-            emp.push({ name: "name_of_children", value: rows});
-
+            rows=[];
             //Push employment details
             rows.push({name: "status", value: $("#status").val()});
             rows.push({name: "date_hired", value: $("#date_hired").val()});
@@ -805,12 +725,15 @@
             rows.push({name: "work_location", value: $("#work_loc").val()});
             rows.push({name: "employment_type", value: $("#emp_type").val()});
             rows.push({name: "work_schedule", value: $("#work_sked").val()});
+            emp.push({ name: "emp_details", value: rows});
 
+            rows=[];
             //Push compensation
             rows.push({name: "pay_frequency", value: $("#pay_frequency").val()});
             rows.push({name: "tax_status", value: $("#tax_status").val()});
             rows.push({name: "basic_pay", value: $("#basic_pay").val()});
             rows.push({name: "bank_acc_no", value: $("#bank_acc_no").val()});
+            emp.push({ name: "compensation", value: rows});
 
             rows=[];
             //Push benefits
@@ -820,12 +743,11 @@
                 rows.push({
                     id: row.data('id'),                                        
                     name: row.find('.name').text().trim(),        
-                    frequency: row.find('.frequency').val(),   
+                    frequency: row.find('.benefit-select').val(),   
                     amount: row.find('.amount').text().trim(),               
                 });
                 
             }); emp.push({ name: "benefits", value: rows});
-
 
             console.log("Employee",emp);
             $.ajax({
@@ -840,14 +762,17 @@
                     if (res.status === 'success') {
                         
                         console.log("success");
-                        // window.location.href = "<?= base_url('employee/'); ?>";
-                    
+                        window.location.href = "<?= base_url('employee/'); ?>";
+                        $('.btnSave').prop('disabled', false);
 
 
                     } else {
                         alert('Save failed. '+ res.msg);
+                        $('.btnSave').prop('disabled', false);
                     }
                 }
+
+                
             });
 
         });
@@ -862,20 +787,20 @@
             const newRow = `
             <tr data-id="—" class="new-row">
                 <td width="5%"><input type="checkbox" class="row-check"></td>
-                <td width="5%">—</td>
+                <td width="5%" class="d-none">—</td>
                 <td width="90%" contenteditable="true" class="name"></td>                
             </tr>`;
 
             $('#childrenTable tbody').prepend(newRow);
             // initSelect2();
         });
-        $('#addRowBtn-benifits').click(function() {
+        $('#addRowBtn-benefits').click(function() {
             const newRow = `
             <tr data-id="—" class="new-row">
                 <td width="5%"><input type="checkbox" class="row-check"></td>
-                <td width="5%">—</td>
+                <td width="5%" class="d-none">—</td>
                 <td width="30%" contenteditable="true" class="name"></td>    
-                <td width="30%" contenteditable="true">${createBenefitDropdown()}</td>    
+                <td width="30%" contenteditable="true">${createFrequencyDropdown()}</td>    
                 <td width="30%" contenteditable="true" class="amount"></td>                
             </tr>`;
 
@@ -886,7 +811,7 @@
             const newRow = `
             <tr data-id="—" class="new-row">
                 <td width="5%"><input type="checkbox" class="row-check"></td>
-                <td width="5%">—</td>
+                <td width="5%" class="d-none">—</td>
                 <td width="90%" contenteditable="true" class="skill"></td>    
                               
             </tr>`;
@@ -898,7 +823,7 @@
             const newRow = `
             <tr data-id="—" class="new-row">
                 <td width="5%"><input type="checkbox" class="row-check"></td>
-                <td width="5%">—</td>
+                <td width="5%" class="d-none">—</td>
                 <td width="30%">${createLevelDropdown()}</td>    
                 <td width="40%" contenteditable="true" class="school"></td>    
                 <td width="20%" contenteditable="true" class="year_attended"></td>    
@@ -911,49 +836,20 @@
 
         //populate table with default five rows       
         $('#addRowBtn-children').click(); //Initialize with one row
-        $('#addRowBtn-benifits').click(); //Initialize with one row
+        $('#addRowBtn-benefits').click(); //Initialize with one row
         $('#addRowBtn-skills').click(); //Initialize with one row
         $('#addRowBtn-edu').click(); //Initialize with one row
-        
-        $('#jo_no').on('change', function() {
-            console.log("JO_ID",  $('#jo_no').val());
-
-            $('#itemTable tbody').html('');
-
-            if ($('#jo_no').val() === null || $('#jo_no').val() === '') {
-                $('#project').prop('disabled', false);
-
-                loadData(  );
-            }else{
-                $('#project').prop('disabled', true);
-                console.log("With JO");
-
-                loadData(  $('#jo_no').val() );
-            }
-        });
-
-        $(document).on('change', '.item-select', function () {
-            let id = $(this).val();                     
-            let row = $(this).closest('tr');          
-
-            $.getJSON("<?= base_url('items/get-item-info2')?>",{item_id:id}, function(data) {
-                console.log ("Item", data);
-            
-                row.find('.category').text(data.category.name); 
-                row.find('.unit').text(data.unit.name); 
-            });
-        });
-
+       
         // Delete selected rows
         $('#deleteSelectedBtn-children').click(function() {
             let selectedIds = [];
 
             $('#childrenTable tbody tr').each(function() {
-            if ($(this).find('.row-check').is(':checked')) {
-                let id = $(this).data('id');
-                if (id !== '—') selectedIds.push(id);
-                else $(this).remove();
-            }
+                if ($(this).find('.row-check').is(':checked')) {
+                    let id = $(this).data('id');
+                    if (id !== '—') selectedIds.push(id);
+                    else $(this).remove();
+                }
             });
 
             if (selectedIds.length === 0) {
@@ -964,32 +860,33 @@
             if (!confirm('Delete selected rows?')) return;
 
             $.ajax({
-            url: "<?= base_url('rs/delete-selected'); ?>",
-            method: "POST",
-            contentType: "application/json",
-            data: JSON.stringify(selectedIds),
-            success: function(res) {
-                if (res.status === 'success') {
-                    alert('Selected rows deleted successfully!');
-                    // loadData();
-                    // updateTotal();
-                } else {
-                    alert('Delete failed.');
+                url: "<?= base_url('employee/delete-selected-children'); ?>",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(selectedIds),
+                success: function(res) {
+                    if (res.status === 'success') {
+                        alert('Selected rows deleted successfully!');
+                        // loadData();
+                        // updateTotal();
+                    } else {
+                        alert('Delete failed.');
+                    }
                 }
-            }
             });
         });
 
-        $('#deleteSelectedBtn-benifits').click(function() {
+        $('#deleteSelectedBtn-benefits').click(function() {
             let selectedIds = [];
 
-            $('#benifitsTable tbody tr').each(function() {
-            if ($(this).find('.row-check').is(':checked')) {
-                let id = $(this).data('id');
-                if (id !== '—') selectedIds.push(id);
-                else $(this).remove();
-            }
+            $('#benefitsTable tbody tr').each(function() {
+                if ($(this).find('.row-check').is(':checked')) {
+                    let id = $(this).data('id');
+                    if (id !== '—') selectedIds.push(id);
+                    else $(this).remove();
+                }
             });
+               
 
             if (selectedIds.length === 0) {
                 alert('Please select rows to delete.');
@@ -998,32 +895,34 @@
 
             if (!confirm('Delete selected rows?')) return;
 
+                 
             $.ajax({
-            url: "<?= base_url('rs/delete-selected'); ?>",
-            method: "POST",
-            contentType: "application/json",
-            data: JSON.stringify(selectedIds),
-            success: function(res) {
-                if (res.status === 'success') {
-                    alert('Selected rows deleted successfully!');
-                    // loadData();
-                    // updateTotal();
-                } else {
-                    alert('Delete failed.');
+                url: "<?= base_url('rs/delete-selected'); ?>",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(selectedIds),
+                success: function(res) {
+                    if (res.status === 'success') {
+                        alert('Selected rows deleted successfully!');
+                        // loadData();
+                        // updateTotal();
+                    } else {
+                        alert('Delete failed.');
+                    }
                 }
-            }
             });
+           
         });
 
         $('#deleteSelectedBtn-skills').click(function() {
             let selectedIds = [];
 
             $('#skillsTable tbody tr').each(function() {
-            if ($(this).find('.row-check').is(':checked')) {
-                let id = $(this).data('id');
-                if (id !== '—') selectedIds.push(id);
-                else $(this).remove();
-            }
+                if ($(this).find('.row-check').is(':checked')) {
+                    let id = $(this).data('id');
+                    if (id !== '—') selectedIds.push(id);
+                    else $(this).remove();
+                }
             });
 
             if (selectedIds.length === 0) {
@@ -1034,39 +933,61 @@
             if (!confirm('Delete selected rows?')) return;
 
             $.ajax({
-            url: "<?= base_url('rs/delete-selected'); ?>",
-            method: "POST",
-            contentType: "application/json",
-            data: JSON.stringify(selectedIds),
-            success: function(res) {
-                if (res.status === 'success') {
-                    alert('Selected rows deleted successfully!');
-                    // loadData();
-                    // updateTotal();
-                } else {
-                    alert('Delete failed.');
+                url: "<?= base_url('employee/delete-selected-skills'); ?>",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(selectedIds),
+                success: function(res) {
+                    if (res.status === 'success') {
+                        alert('Selected rows deleted successfully!');
+                        // loadData();
+                        // updateTotal();
+                    } else {
+                        alert('Delete failed.');
+                    }
                 }
+            });
+        });
+        
+        $('#deleteSelectedBtn-edu').click(function() {
+            let selectedIds = [];
+
+            $('#eduTable tbody tr').each(function() {
+                if ($(this).find('.row-check').is(':checked')) {
+                    let id = $(this).data('id');
+                    if (id !== '—') selectedIds.push(id);
+                    else $(this).remove();
+                }
+            });
+
+            if (selectedIds.length === 0) {
+                alert('Please select rows to delete.');
+                return;
             }
+
+            if (!confirm('Delete selected rows?')) return;
+
+            $.ajax({
+                url: "<?= base_url('employee/delete-selected-edu'); ?>",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(selectedIds),
+                success: function(res) {
+                    if (res.status === 'success') {
+                        alert('Selected rows deleted successfully!');
+                        // loadData();
+                        // updateTotal();
+                    } else {
+                        alert('Delete failed.');
+                    }
+                }
             });
         });
 
-        // $(document).on('input', '.price, .quantity', function() {
-        //     updateTotal();
-        // });
+       
     });
 
-    function updateTotal() {
-        let amount = 0;
-        $('#itemTable tbody tr').each(function() {
-            const price = parseFloat($(this).find('.price').text()) || 0;
-            const quantity = parseFloat($(this).find('.quantity').text()) || 0;
-            amount = price * quantity;
-
-            $(this).find('.amount').text(amount.toFixed(2));
-        });
-
-        
-    }
+    
 
     function loadData(id=null) {
         console.log("JO",id);
@@ -1125,7 +1046,7 @@
         </select>`;
     }   
     
-    function createBenefitDropdown(selectedId = null) {
+    function createFrequencyDropdown(selectedId = null) {
         return `<select class="form-control form-select form-select-sm benefit-select" data-selected="${selectedId ?? ''}">
         <option value="daily">Daily</option>
         <option value="weekly">Weekly</option>
@@ -1136,99 +1057,7 @@
 
     // Initialize Select2 for all category dropdowns
     function initSelect2() {
-        $('.item-select').each(function() {
-            const $select = $(this);
-            const selected = $select.data('selected');
-            
-
-            $select.select2({
-                // theme: 'bootstrap5',
-                ajax: {
-                    url: "<?= base_url('items/fetch2'); ?>",
-                    dataType: 'json',                        
-                    processResults: data => data,
-
-                    data: function (params) {
-                        return {
-                        search: params.term // search term from user input
-                        };
-                    },
-                },
-                dropdownParent: $("#itemTable")
-            });                
-
-            if (selected) {
-                $.getJSON("<?= base_url('items/fetch2'); ?>", function(data) {
-                const found = data.results.find(c => c.id == selected);
-                if (found) {
-                    const option = new Option(found.text, found.id, true, true);
-                    $select.append(option).trigger('change');
-                }
-                });
-            }
-        });
-
-        $('.unit-select').each(function() {
-            const $select = $(this);
-            const selected = $select.data('selected');
-
-            $select.select2({
-                // theme: 'bootstrap5',
-                ajax: {
-                    url: "<?= base_url('units/fetch'); ?>",
-                    dataType: 'json',
-                    // delay: 250,
-                    processResults: data => data,
-                    data: function (params) {
-                        return {
-                        search: params.term // search term from user input
-                        };
-                    },
-                        
-                   
-                }
-            });
-
-            if (selected) {
-                $.getJSON("<?= base_url('units/fetch'); ?>", function(data) {
-                const found = data.results.find(c => c.id == selected);
-                if (found) {
-                    const option = new Option(found.text, found.id, true, true);
-                    $select.append(option).trigger('change');
-                }
-                });
-            }
-        });
-
-        $('.category-select').each(function() {
-            const $select = $(this);
-            const selected = $select.data('selected');
-
-            $select.select2({
-                // theme: 'bootstrap5',
-                ajax: {
-                    url: "<?= base_url('categories/fetch'); ?>",
-                    dataType: 'json',
-                    // delay: 250,
-                    processResults: data => data,
-                    data: function (params) {
-                        return {
-                        search: params.term // search term from user input
-                        };
-                    },
-                }
-            });
-
-            if (selected) {
-                $.getJSON("<?= base_url('categories/fetch'); ?>", function(data) {
-                const found = data.results.find(c => c.id == selected);
-                if (found) {
-                    const option = new Option(found.text, found.id, true, true);
-                    $select.append(option).trigger('change');
-                }
-                });
-            }
-        });
+       
     }
 
 

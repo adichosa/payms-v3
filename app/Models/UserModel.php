@@ -6,7 +6,10 @@ class UserModel extends Model
 {
     protected $table = 'users';
     protected $primaryKey = 'id';
-    protected $allowedFields = ['username', 'fullname', 'email', 'password', 'role_id','status','access_rights','extra'];
+    protected $allowedFields = [
+        'username', 'fullname', 'email', 
+        'password', 'role_id','status',
+        'access_rights','extra','company_id'];
     protected $useTimestamps = true;
 
     // Optionally hash passwords

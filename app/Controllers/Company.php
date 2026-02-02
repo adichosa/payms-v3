@@ -36,10 +36,10 @@ class Company extends Controller
         // Pass pager
         $data['pager'] = $model->pager;
 
-        $data['page_name'] = 'Project';
-        // $data['warehouse_id'] = session()->get('warehouse_logged_in');
+        $data['page_name'] = 'Companies';
+       
         // Return the view with the data
-        return view('projects/index', $data);
+        return view('company/index', $data);
     }
 
     public function fetch()
@@ -62,200 +62,68 @@ class Company extends Controller
 
     public function create()
     {
-        $data['title'] = 'Add Project';
-        $data['page_name'] = 'Project';
+        $data['title'] = 'Add a Company';
+        $data['page_name'] = 'Companies';        
 
-        $data['clients'] = $this->clientModel->findAll();
-        // $data['categories'] = $this->categoryModel->findAll();
-        // $data['units'] = $this->unitModel->findAll();
-        // $data['brands'] = $this->brandModel->findAll();
-        // $data['models'] = $this->modelModel->findAll();
-
-        return view('projects/create', $data);
+        return view('company/create', $data);
     }
 
 
     public function store()
     {  
-        $data=  $this->request->getJSON();    
-       
-        
-        $code = $this->getValueByName($data, 'code');
+         $this->companyModel->save([
+            'company_code' => $this->request->getPost('code'),          
+            'company_name' => $this->request->getPost('name'),
+            'company_email' => $this->request->getPost('email'),
+            'grace_period' => $this->request->getPost('grace_period'),
+            'in_am' => $this->request->getPost('in_am'),
+            'out_am' => $this->request->getPost('out_am'),
+            'in_pm' => $this->request->getPost('in_pm'),
+            'out_pm' => $this->request->getPost('out_pm'),
+            
+        ]);
 
-       
-
-        $exists = $this->projectModel->where('code', $code)->countAllResults() > 0;
-
-        if ($exists) {
-     
-            return redirect()->to(base_url('/projects'))->with('error', 'Project code is already in used! Please select a unique one.');
-        } else {
-          
-            $this->projectModel->save([
-                'code'              => $this->getValueByName($data, 'code'),  
-                'name'              => $this->getValueByName($data, 'name'),           
-                'description'       => $this->getValueByName($data, 'description'),  
-                'client_id'         => (int) $this->getValueByName($data, 'client_id'),
-                'contractor_id'     => (int) $this->getValueByName($data, 'contractor_id'),
-                'status'            => $this->getValueByName($data, 'status'),                
-                'project_location'  => $this->getValueByName($data, 'project_location'),
-                'abc'               => (float) $this->getValueByName($data, 'abc'),
-                'occ'               => (float) $this->getValueByName($data, 'occ'),
-                'rcc'               => (float) $this->getValueByName($data, 'rcc'),
-                'variance'          => (float) $this->getValueByName($data, 'variance'),
-                'noa'               => $this->getValueByName($data, 'noa'),
-                'ntp'               => $this->getValueByName($data, 'ntp'),
-                'contract_duration' => (float) $this->getValueByName($data, 'contract_duration'),
-                'suspension'        => (float) $this->getValueByName($data, 'suspension'),
-                'suspension_date'   => $this->getValueByName($data, 'suspension_date'),
-                'resumption_date'   => $this->getValueByName($data, 'resumption_date'),
-                'time_extension'    => (float) $this->getValueByName($data, 'time_extension'),
-                'rcd'               => (float) $this->getValueByName($data, 'rcd'),
-            ]);
-
-            $project_id = $this->projectModel->getInsertID();
-
-            session()->set('project_id', $project_id );
-            $this->storeMaterials( $this->getValueByName($data, 'materials') );
-
-            return $this->response->setJSON(['status' => 'success']);
-        }
+        return redirect()->to(base_url('/companies'))->with('success', 'Company added successfully');
     }    
    
     public function edit($id) 
     {
-        $data['title'] = 'Edit Project';
-        $data['project'] = $this->projectModel->find($id);
-        $data['project']['client'] =  $this->clientModel->find($data['project']['client_id']);
-        $data['project']['contractor'] =  $this->contractorModel->find($data['project']['contractor_id']);
-        $data['project']['materials'] =  $this->projectmaterialModel->search2('project_id',$data['project']['id']);
+        $data['title'] = 'Edit Company';
+        $data['company'] = $this->companyModel->find($id);        
+
+        $data['page_name'] = 'Companies';
         
-        //Fetch accumulated project labor
-        $data['project']['cost']['labor'] =  $this->laborpakyawanModel->where(['project_id'=>$id])
-        ->orderBy('date','DESC') 
-        ->findAll();
-        
-        foreach ($data['project']['cost']['labor'] as $key => $value) {
-            $data['project']['cost']['labor'][$key]['pakyawan_leader'] = $this->userModel->find($value['pakyawan_leader_id']);           
-        }
-
-        //Fetch accumulated project materials
-        $wrs = $this->wrsModel->where(['origin_project_id'=>$id])
-        ->orderBy('date_requested','DESC') 
-        ->findAll();
-       
-        foreach ($wrs as $key => $value) {        
-            $wrs_detail = $this->wrsdetailModel->where(['wrs_id'=>$value['id']])->findAll();
-            foreach ($wrs_detail as $key2 => $value2) {                
-
-                $stockcard = $this->stockcardModel->where(['project_id'=>$id, 'item_id'=>$value2['item_id']])->findAll();
-                //take care of the variance in price
-                foreach ($stockcard as $key3 => $value3) {
-                    $stockcard_detail = $this->stockcarddetailModel
-                        ->where(['stock_card_id'=>$stockcard[$key3]['id'],'movement_type'=>'IN'])                    
-                        ->findAll();
-
-                    $pricing=[];
-                    foreach ($stockcard_detail as $key4 => $value4) {
-                        $breakdown = $this->rirdispenseFifoModel
-                            ->where(['stockcard_detail_id'=>$value4['id'], 'wrs_id'=>$value['id']])
-                            ->findAll();
-
-                        foreach ($breakdown as $key5 => $value5) {
-                            $unit_price = $value4['unit_price'];
-                            $qty = $value5['qty_released'];
-
-                            $pricing[] = [
-                                'qty'           => $qty,
-                                'unit_price'    => $unit_price,
-                                'total'         => $qty*$unit_price
-                            ];
-                        
-                        }
-
-                        
-                    }
-                    
-                    $price=$pricing;
-                    $amount=0;
-                                    
-                    
-                    $data['project']['cost']['materials']['items'][]= [
-                        'date'      => $value['date_requested'],
-                        'wrs_no'    => $value['wrs_no'],
-                        'item'      => $this->itemModel->find($value2['item_id']),
-                        'qty'       => $value2['qty_released'],
-                        'price'     => $price,
-                        'amount'    => $amount
-                    ];
-                }
-            }
-
-            
-        }
-
-        //Fetch miscellaneous cost
-        $data['project']['cost']['misc_cost'] = $this->misccostModel->where(['project_id'=>$id])->findAll();         
-        foreach ($data['project']['cost']['misc_cost'] as $key7 => $value7) {
-            $misccost_detail = $this->misccostdetailModel->where(['misc_cost_id'=>$value7['id']])->findAll();
-            $data['project']['cost']['misc_cost'][$key7]['detail'] = $misccost_detail;
-        }
-
-        $data['page_name'] = 'Project';
-        
-        return view('projects/edit', $data);
+        return view('company/edit', $data);
     }
 
     public function update($id)
     {
 
-        $data=  $this->request->getJSON(); 
-       
-        $res = $this->projectModel->update($id, [
-            'code'              => $this->getValueByName($data, 'code'),  
-            'name'              => $this->getValueByName($data, 'name'),           
-            'description'       => $this->getValueByName($data, 'description'),  
-            'client_id'         => (int) $this->getValueByName($data, 'client'),
-            'contractor_id'     => (int) $this->getValueByName($data, 'contractor'),
-            'status'            => $this->getValueByName($data, 'status'),                
-            'project_location'  => $this->getValueByName($data, 'project_location'),
-            'abc'               => (float) $this->getValueByName($data, 'abc'),
-            'occ'               => (float) $this->getValueByName($data, 'occ'),
-            'rcc'               => (float) $this->getValueByName($data, 'rcc'),
-            'variance'          => (float) $this->getValueByName($data, 'variance'),
-            'noa'               => $this->getValueByName($data, 'noa'),
-            'ntp'               => $this->getValueByName($data, 'ntp'),
-            'contract_duration' => (float) $this->getValueByName($data, 'contract_duration'),
-            'suspension'        => (float) $this->getValueByName($data, 'suspension'),
-            'suspension_date'   => $this->getValueByName($data, 'suspension_date'),
-            'resumption_date'   => $this->getValueByName($data, 'resumption_date'),
-            'time_extension'    => (float) $this->getValueByName($data, 'time_extension'),
-            'rcd'               => (float) $this->getValueByName($data, 'rcd'),
-          
+       $this->companyModel->update($id, [
+            'company_code' => $this->request->getPost('code'),           
+            'comapny_name' => $this->request->getPost('name'),
+            'comapny_email' => $this->request->getPost('email'),
+            'grace_period' => $this->request->getPost('grace_period'),
+            'in_am' => $this->request->getPost('in_am'),
+            'out_am' => $this->request->getPost('out_am'),
+            'in_pm' => $this->request->getPost('in_pm'),
+            'out_pm' => $this->request->getPost('out_pm'),
+            
         ]);
 
-        if ($res){
-            // $project_id = $this->getValueByName($data, 'id');
-
-            session()->set('project_id', $id );
-            $this->storeMaterials( $this->getValueByName($data, 'materials') );
-        }
-          
-
-        // return redirect()->to(base_url('/projects'))->with('success', 'Project updated successfully');
-        return $this->response->setJSON(['status' => 'success']);
+        return redirect()->to(base_url('/companies'))->with('success', 'Company updated successfully');
     }
 
     public function delete($id)
     {
-        $this->projectModel->delete($id);
-        $this->projectmaterialModel->where(['project_id'=>$id])->delete();
-        return redirect()->to(base_url('/projects'))->with('success', 'Project deleted successfully');
+        $this->companyModel->delete($id);
+       
+        return redirect()->to(base_url('/companies'))->with('success', 'Company deleted successfully');
     }   
     
     public function search()
     {
-        return redirect()->to(base_url('/projects?search=' . $this->request->getVar('search')));
+        return redirect()->to(base_url('/companies?search=' . $this->request->getVar('search')));
     }
    
     public function getCompanies()
@@ -271,6 +139,26 @@ class Company extends Controller
 
         // Return JSON
         return $this->response->setJSON($data);
+    }
+
+    public function setCompany()
+    {
+        $value = $this->request->getPost('selected_id');
+
+        if (!$value) {
+            return $this->response->setJSON([
+                'status' => 'error'
+            ]);
+        }
+
+        $company = $this->companyModel->find($value);
+        session()->set('company', $company);
+
+        return $this->response->setJSON([
+            'status' => 'success',
+            'company_id' => $value,
+            'company_code' => $company['company_code']
+        ]);
     }
     
 }

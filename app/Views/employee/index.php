@@ -13,7 +13,7 @@
         <i class="bi bi-plus"></i> Create New Employee
     </a>
 
-    <?= form_open(base_url('rs/search')) ?>
+    <?= form_open(base_url('employee/search')) ?>
         <div class="form-group">
             <div class="row">
 
@@ -23,8 +23,7 @@
                 </div>
                 <div class="col col-2">                    
                     <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i>&nbsp;Search</button>
-                </div>  
-                    
+                </div>                      
             
             </div>
         </div>
@@ -43,10 +42,10 @@
     
     <tr>
         <td class="d-none"><?= esc($e['id']) ?></td>
-        <td><a href="<?=base_url('projects/edit/'.@$e['project']['id'])?>" target="_blank"><?= esc(@$e['project']['code']) ?></a></td> 
-        <td><a href="<?=base_url('jo/edit/'.@$e['jo']['id'])?>" target="_blank"><?= esc(@$e['jo']['jo_no']) ?></a></td>  
-        <td><?= esc($e['rs_no']) ?></td>    
-        <td><?= esc($e['date_requested']) ?></td>
+        <td><a href="<?=base_url('company/edit/'.@$e['company']['id'])?>" target="_blank"><?= esc(@$e['company']['company_code']) ?></a></td> 
+        <td><?= esc(@$e['employee_no']) ?></td>    
+        <td><?= esc(@$e['last_name']) .", ".esc($e['first_name']) ?></td> 
+        <td><?= esc(@$e['employment_details'][0]['date_hired'])?></td>
         <td>
             <a href="<?= base_url('employee/edit/'.$e['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
             <a href="<?= base_url('employee/delete/'.$e['id']) ?>" class="btn btn-sm btn-danger <?=GotAccess('Employee',0,1,0)?>" onclick="return confirm('Delete this request slip?')"><i class="bi bi-trash"></i></a>

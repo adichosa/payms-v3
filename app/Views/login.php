@@ -101,10 +101,10 @@
           </div>
           <div class="card-body login-card-body">
             <p class="login-box-msg">Sign in to start your session</p>
-            <p><?php //dd(session()->get())?></p>
-            <p class="text-center">
+            <!-- <p><?php //dd(session()->get())?></p> -->
+            <!-- <p class="text-center">
             <a class="btn btn-md btn-primary w-25" href="<?= str_replace( 'payms','pms', base_url())?>">Login</a>
-  </p>
+  </p> -->
             <form  id="loginForm">
               <!-- <div class="input-group mb-1">
                 <div class="form-floating">
@@ -121,7 +121,7 @@
                 </div>
               </div> -->
 
-              <!-- <div class="input-group mb-1">
+              <div class="input-group mb-1">
                 <div class="form-floating">
                   <input id="loginEmail" name="email" type="email" class="form-control" value="" placeholder="" />
                   <label for="loginEmail">Email</label>
@@ -129,9 +129,9 @@
                 <div class="input-group-text">
                   <span class="bi bi-envelope"></span>
                 </div>
-              </div> -->
+              </div>
 
-              <!-- <div class="input-group mb-1">
+              <div class="input-group mb-1">
                 <div class="form-floating">
                   <input id="loginPassword" name="password" type="password" class="form-control" placeholder="" />
                   <label for="loginPassword">Password</label>
@@ -139,7 +139,7 @@
                 <div class="input-group-text">
                   <span class="bi bi-lock-fill"></span>
                 </div>
-              </div> -->
+              </div>
 
               <!--begin::Row-->
               <div class="row">
@@ -149,26 +149,26 @@
                   </div>
                 </div> -->
                 <!-- /.col -->
-                <!-- <div class="col-4">
+                <div class="col-4">
                   
                   <div class="d-grid gap-2">
                     <button type="submit" id="sign_in" class="btn btn-primary">Sign In</button>
                   </div>
-                </div> -->
+                </div>
                 <!-- /.col -->
               </div>
               <!--end::Row-->
             </form>
 
 
-            <!-- <div id="message" class="alert-danger"></div>
+            <div id="message" class="alert-danger"></div>
             
             <div id="loader" style="display:none; margin-top:10px;" class="text-center">
               <div class="spinner-border text-dark" role="status">
                 <span class="visually-hidden">Loading...</span>
               </div>
               <span> Logging you in...</span>
-            </div> -->
+            </div>
 
             <!-- <div class="social-auth-links text-center mb-3 d-grid gap-2">
               <p>- OR -</p>
@@ -256,7 +256,7 @@
                     type: 'POST',
                     dataType: 'json',
                     data: $(this).serialize(),
-                    success: function(response) {
+                    success: function(response) { 
                       $('#loader').hide();
                       if (response.status === 'success') {
                         console.log (response);  

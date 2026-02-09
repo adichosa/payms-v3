@@ -113,11 +113,11 @@ class Leaves extends Controller
 
     public function create()
     {
-        $data['title'] = 'Add RS';
-        $data['page_name'] = 'RS';
-        $data['clients'] = $this->rsModel->findAll();       
+        $data['title'] = 'New Leave';
+        $data['page_name'] = 'Leaves';
+        $data['employees'] = $this->employeeModel->findAll();       
 
-        return view('rs/create', $data);
+        return view('leaves/create', $data);
     }    
     
     public function store()
@@ -172,8 +172,7 @@ class Leaves extends Controller
                     'item_id'       => $row->item_id,
                     'unit_id'       => $row->unit_id,
                     'qty'           => $row->qty,                    
-                    'remarks'       => $row->remarks,
-                  
+                    'remarks'       => $row->remarks,                  
                 ];
 
                 if (empty($row->id) || $row->id === '—') {

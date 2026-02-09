@@ -147,7 +147,7 @@ $routes->group('selfies', ['filter' => 'auth'], function($routes) {
 
 $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Leaves::index');
-    // $routes->get('create', 'Leaves::create');
+    $routes->get('create', 'Leaves::create');
     // $routes->post('store', 'Leaves::store');
     $routes->get('edit/(:num)', 'Leaves::edit/$1');
     // $routes->post('update/(:num)', 'Leaves::update/$1');

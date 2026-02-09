@@ -132,7 +132,7 @@
       ></script>
 
       <script src="<?=base_url('public/js/custom.js')?>"></script>
-
+      <?= $this->renderSection('scripts') ?>
       
   </body>
   <!--end::Body-->

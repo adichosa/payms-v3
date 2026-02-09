@@ -165,7 +165,8 @@ class Payroll extends BaseController
             ->get()
             ->getRow()->total_amount;
 
-            $employees[$key]['leaves'] = 0;
+            $employees[$key]['sl'] = 0;
+            $employees[$key]['vl'] = 0;
             $employees[$key]['ot'] = 0;
 
             // if ($holidayService->isHoliday($date)) {
@@ -203,11 +204,11 @@ class Payroll extends BaseController
             $employees[$key]['less-1'] = $totals->late_amt+$totals->undertime_amt+$totals->absences_amt;
 
             $employees[$key]['gross-pay'] = ($employees[$key]['compensation']['basic_pay'] +
-                $employees[$key]['allowance'] + $employees[$key]['leaves'] + $employees[$key]['ot'] + $employees[$key]['holiday']) 
+                $employees[$key]['allowance'] + $employees[$key]['sl'] + $employees[$key]['vl'] + $employees[$key]['ot'] + $employees[$key]['holiday']) 
                 - $employees[$key]['less-1'];
 
             
-            $employees[$key]['rate'] = computeHourlyRate($employees[$key]['compensation']['basic_pay']);
+            $employees[$key]['rate'] = $employees[$key]['compensation']['monthly_pay'];
             // $employees[$key]['total-ded'] = 0;
             $employees[$key]['net-pay'] = $employees[$key]['gross-pay']-$employees[$key]['less-2'] - $employees[$key]['w-tax'];
         }
@@ -396,7 +397,7 @@ class Payroll extends BaseController
 
             $employees = [];
             
-            foreach ($logs as $log) {
+            foreach ($logs as $log) { 
 
                 $log = (object) $log;
                 $emp = $log->bio_emp_no;
@@ -410,13 +411,7 @@ class Payroll extends BaseController
                         'pm_in' => null,
                         'pm_out' => null,
                     ];
-                }
-                /*
-                8:43
-                12:05
-                13:02
-                5:00
-                */
+                }               
 
                 // AM logs (08:00–12:00)
                 if (($hour >= 8 && $hour <= 12) || $hour < 8) {
@@ -443,21 +438,6 @@ class Payroll extends BaseController
 
                 $lateSeconds = 0;
                 $workedSeconds = 0;
-
-
-                // $temp_am_in = (int) date('H', strtotime($data['am_in']));
-                // $temp_am_out = (int) date('H', strtotime($data['am_out']));
-                // $temp_am_out_min = (int) date('i', strtotime($data['am_out']));
-                // $temp_pm_in = (int) date('H', strtotime($data['pm_in']));
-                // $temp_pm_out = (int) date('H', strtotime($data['pm_out']));
-                // $temp_pm_out_min = (int) date('i', strtotime($data['pm_out']));
-
-                // if ($temp_am_in < 8) $data['am_in'] = '08:00';
-                // if ($temp_am_out >= 12 && $temp_am_out_min>1) $data['am_out'] = '12:00';
-                // if ($temp_pm_in < 13) $data['pm_in'] = '13:00';
-                // if ($temp_pm_out >= 17 && $temp_pm_out_min>1) $data['pm_out'] = '17:00';
-
-
 
                 // AM late & work
                 if ($data['am_in']) {

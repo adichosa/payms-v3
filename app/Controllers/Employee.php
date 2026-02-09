@@ -277,6 +277,7 @@ class Employee extends Controller
             'pay_frequency'             => getValueByName($data, 'pay_frequency'),
             'tax_status'                => getValueByName($data, 'tax_status'),
             'basic_pay'                 => getValueByName($data, 'basic_pay'),
+            'monthly_pay'                 => getValueByName($data, 'monthly_pay'),
             'bank_acc_no'               => getValueByName($data, 'bank_acc_no'),
         ]);
     }

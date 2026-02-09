@@ -1,11 +1,12 @@
 <?= $this->extend('main') ?>
 <?= $this->section('styles') ?>
+<style>
 .time-cell:empty::before {
     content: "HH:MM";
     color: #aaa;
 }
 
-#cellMenu {
+#cellMenu { 
     min-width: 160px;
     border-radius: 10px;
     padding: 6px 0;
@@ -20,7 +21,7 @@
     to {opacity:1; transform: scale(1);}
 }
 
-
+</style>
 
 <?= $this->endSection() ?>
 

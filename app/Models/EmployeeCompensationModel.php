@@ -10,7 +10,8 @@ class EmployeeCompensationModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = [
         'employee_id','allowances','pay_frequency',
-        'bank_acc_no','tax_status','basic_pay'
+        'bank_acc_no','tax_status','basic_pay',
+        'monthly_pay'
     ];
     
 }

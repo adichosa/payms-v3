@@ -1,6 +1,6 @@
 <?php
 namespace App\Controllers;
-use App\Models\companyModel;
+use App\Models\CompanyModel;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -98,11 +98,10 @@ class Company extends Controller
 
     public function update($id)
     {
-
        $this->companyModel->update($id, [
             'company_code' => $this->request->getPost('code'),           
-            'comapny_name' => $this->request->getPost('name'),
-            'comapny_email' => $this->request->getPost('email'),
+            'company_name' => $this->request->getPost('name'),
+            'company_email' => $this->request->getPost('email'),
             'grace_period' => $this->request->getPost('grace_period'),
             'in_am' => $this->request->getPost('in_am'),
             'out_am' => $this->request->getPost('out_am'),

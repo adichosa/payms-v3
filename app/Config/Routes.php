@@ -124,3 +124,40 @@ $routes->group('users', ['filter' => 'auth'], function($routes) {
     
 });
 
+//endpoint:    2k7.2d9.mytemp.website/payms/api/companies
+$routes->group('api', function($routes) {
+    $routes->get('companies', 'Api\SelfieController::index');
+    $routes->post('upload', 'Api\SelfieController::upload');
+});
+
+
+$routes->group('selfies', ['filter' => 'auth'], function($routes) {
+    $routes->get('/', 'Selfies::index');
+    // $routes->get('create', 'Selfies::create');
+    // $routes->post('store', 'Selfies::store');
+    $routes->get('edit/(:num)', 'Selfies::edit/$1');
+    // $routes->post('update/(:num)', 'Selfies::update/$1');
+    // $routes->get('delete/(:num)', 'Selfies::delete/$1');
+    $routes->post('search', 'Selfies::search');
+
+    // $routes->get('get-users', 'Selfies::getUsers');
+    // $routes->get('get-workers', 'Selfies::getWorkers');
+    
+});
+
+$routes->group('leaves', ['filter' => 'auth'], function($routes) {
+    $routes->get('/', 'Leaves::index');
+    // $routes->get('create', 'Leaves::create');
+    // $routes->post('store', 'Leaves::store');
+    $routes->get('edit/(:num)', 'Leaves::edit/$1');
+    // $routes->post('update/(:num)', 'Leaves::update/$1');
+    // $routes->get('delete/(:num)', 'Leaves::delete/$1');
+    $routes->post('search', 'Leaves::search');
+
+    // $routes->get('get-users', 'Leaves::getUsers');
+    // $routes->get('get-workers', 'Leaves::getWorkers');
+    
+});
+
+$routes->get('files/download/(:any)', 'Files::download/$1');
+$routes->get('files/', 'Files::index');

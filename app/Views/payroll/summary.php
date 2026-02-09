@@ -20,11 +20,13 @@
         <thead class="">
             <tr>
             <th rowspan="2" class="">ID</th>   
+            <th rowspan="2">Employee No</th>
             <th rowspan="2">Name of Employee</th>
             <th rowspan="2">Rate</th>
             <th rowspan="2">Regular Pay</th>
             <th rowspan="2">Allowances</th>  
-            <th>SL/VL</th>
+            <th rowspan="2">SL</th>
+            <th rowspan="2">VL</th>
             <th rowspan="2">OT</th>
             <th rowspan="2">Holiday</th>
             <th colspan="3">Less</th>
@@ -39,7 +41,7 @@
             <th rowspan="2">NET TAKE HOME PAY</th>           
             </tr>
              <tr>            
-            <th>Pay</th>            
+               
             <th>Late</th>
             <th>Undertime</th>
             <th>Absences</th>
@@ -58,12 +60,13 @@
             ?>
             <tr data-id="<?=@$value2['id']?>" class="new-row">
                 <td class="id"><?=@$value2['id']?></td>
-                <!-- <td class="employee-no"><?=@$value2['bio_id']?></td> -->
+                <td class="employee-no"><?=@$value2['employee_no']?></td>
                 <td class="employee-name"><?=@$value2['last_name'].", ".@$value2['first_name']?></td>
                 <td><?=toMoney(@$value2['rate'])?></td>
                 <td><?=toMoney(@$value2['compensation']['basic_pay'])?></td>
                 <td><?=toMoney(@$value2['allowance'])?></td>
-                <td><?=toMoney($value2['leaves'])?></td>
+                <td><?=toMoney($value2['sl'])?></td>
+                <td><?=toMoney($value2['vl'])?></td>
                 <td><?=toMoney($value2['ot'])?></td>
                 <td><?=toMoney($value2['holiday'])?></td>
                 <td><?=toMoney($value2['totals']->late_amt)?></td>

@@ -1,6 +1,6 @@
 <?php
 namespace App\Controllers;
-use App\Models\departmentModel;
+use App\Models\DepartmentModel;
 use CodeIgniter\Controller;
 use Config\Database;
 

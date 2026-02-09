@@ -367,6 +367,7 @@
                                             <option value="probationary">Probationary</option>
                                             <option value="regular">Regular</option>
                                             <option value="contractual">Contractual</option>
+                                            <option value="inactive">Inactive</option>
                                         </select>
                                     </div> 
                                 </div>
@@ -485,13 +486,19 @@
                             </div>
 
                             <div class="row g-3 mb-3">    
-                                <div class="col-6 col-md-6">                                        
+                                <div class="col-6 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="basic_pay" class="form-label">Basic Pay</label>
                                         <input type="number" class="form-control" id="basic_pay" name="basic_pay" placeholder="">
                                     </div>
                                 </div>  
-                                <div class="col-6 col-md-6">                                        
+                                <div class="col-6 col-md-4">                                        
+                                    <div class=" p-2">
+                                        <label for="rate" class="form-label">Rate</label>
+                                        <input type="number" class="form-control" id="rate" name="rate" placeholder="">
+                                    </div>
+                                </div>  
+                                <div class="col-6 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="bank_acc_no" class="form-label">Bank Account No</label>
                                         <input type="text" class="form-control" id="bank_acc_no" name="bank_acc_no" placeholder="">
@@ -732,6 +739,7 @@
             rows.push({name: "pay_frequency", value: $("#pay_frequency").val()});
             rows.push({name: "tax_status", value: $("#tax_status").val()});
             rows.push({name: "basic_pay", value: $("#basic_pay").val()});
+            rows.push({name: "monthly_pay", value: $("#rate").val()});
             rows.push({name: "bank_acc_no", value: $("#bank_acc_no").val()});
             emp.push({ name: "compensation", value: rows});
 

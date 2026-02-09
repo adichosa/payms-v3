@@ -9,7 +9,7 @@ class CompanyModel extends Model
     protected $table = 'companies';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'company_code','company_name','email',
+        'company_code','company_name','company_email',
         'grace_period',
         'in_am','out_am','in_pm','out_pm'
     ];

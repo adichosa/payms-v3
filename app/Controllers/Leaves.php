@@ -123,31 +123,29 @@ class Leaves extends Controller
     public function store()
     {  
         $data=  $this->request->getJSON(); 
-
         // dd($data);
           
         $this->leaveModel->save([
             'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
             'rev_no'                    => $this->getValueByName($data, 'rev_no'),                    
-            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),  
+            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),
+
+            'date'                      => date('Y-m-d'),
             'employee_id'               => $this->getValueByName($data, 'employee_name'),      
             'leave_type'                => $this->getValueByName($data, 'leave_type'),
             'start_date'                => $this->getValueByName($data, 'start_date_leave'),
-            'end_date'                  => $this->getValueByName($data, 'end_date_leave'),     
-
-            'reason'              => $this->getValueByName($data, 'category_ids'),
-            'purpose'                   => $this->getValueByName($data, 'purpose'),
-            'requested_by'              => (int) $this->getValueByName($data, 'requested_by'),
-            'prepared_by'               => (int) $this->getValueByName($data, 'prepared_by'),
-            'approved_by'               => (int) $this->getValueByName($data, 'approved_by'),
-            'created_by'                => (int) session()->get('user_id'),                
-            'equipment_id'              => (int) $this->getValueByName($data, 'truck_no'),
-            'equipment_operator_id'     => (int) $this->getValueByName($data, 'equipment_operator'),
+            'end_date'                  => $this->getValueByName($data, 'end_date_leave'),  
+            'reason'                    => $this->getValueByName($data, 'reason_for_leave'),
+            'supporting_docs'           => $this->getValueByName($data, 'supporting_docs'),
+            'leave_status'              => $this->getValueByName($data, 'leave_status'),
+            'comments'                  => $this->getValueByName($data, 'comments'),
+            'supervisor'                => (int) $this->getValueByName($data, 'supervisor'),
+            'supervisor_date'           => $this->getValueByName($data, 'supervisor_date'),                
+            'hro'                       => (int) $this->getValueByName($data, 'hro'),
+            'hro_date'                  => $this->getValueByName($data, 'hro_date'),
         ]);
 
-        $rs_id = $this->rsModel->getInsertID();            
-        $this->storeMaterials($rs_id, $this->getValueByName($data, 'materials') );
-
+        $leave_id = $this->leaveModel->getInsertID(); 
         return $this->response->setJSON(['status' => 'success']);
     
     }    
@@ -185,71 +183,59 @@ class Leaves extends Controller
 
     public function edit($id)
     {
-        $data['title']                      = 'Edit Requisition Slip';
-        $data['rs']                         = $this->rsModel->find($id);       
+        $data['title']                      = 'Edit Leave';
+        $data['leave']                      = $this->leaveModel->find($id);       
 
-        // if ($data['rs']['project_id']){
-            $data['rs']['project']          =  $this->projectModel->find( @$data['rs']['project_id']);    
-        // }else{
-            $data['rs']['jo']               = $this->joModel->find($data['rs']['jo_id']);
-            // $data['rs']['project']          = $this->projectModel->find( @$data['rs']['jo']['project_id']);    
-        // }
+       
         
-        $data['rs']['requested_by']         =  $this->userModel->find( @$data['rs']['requested_by']);  
-        $data['rs']['prepared_by']          =  $this->userModel->find( @$data['rs']['prepared_by']);  
-        $data['rs']['approved_by']          =  $this->userModel->find( @$data['rs']['approved_by']); 
+        $data['leave']['employee']         =  $this->employeeModel->find( @$data['leave']['employee_id']);  
+        $data['leave']['supervisor']       =  $this->employeeModel->find( @$data['leave']['supervisor']);  
+        $data['leave']['hro']              =  $this->employeeModel->find( @$data['leave']['hro']); 
 
-        // $data['rs']['gasstation']           =  $this->gasstationModel->find( @$data['rs']['gas_station_id']); 
-        $data['rs']['equipment']            =  $this->equipmentModel->find( @$data['rs']['equipment_id']); 
-        $data['rs']['equipment_operator']   =  $this->equipmentoperatorModel->find( @$data['rs']['equipment_operator_id']); 
-
-        // disp($data);
-
-        $data['page_name']                  = 'RS';
         
-        return view('rs/edit', $data);
+
+        $data['page_name']                  = 'Leaves';
+        
+        return view('leaves/edit', $data);
     }
 
     public function update($id)
     {
         $data=  $this->request->getJSON(); 
        
-        $res = $this->rsModel->update($id, [
-            'document_no'               => $this->getValueByName($data, 'document_no'),  
-            'revision_no'               => $this->getValueByName($data, 'revision_no'),     
-            'rs_no'                     => $this->getValueByName($data, 'rs_no'),       
-            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),  
-            'date_requested'            => $this->getValueByName($data, 'date_requested'),
-            'date_needed'               => $this->getValueByName($data, 'date_needed'),
-            'project_id'                => $this->getValueByName($data, 'project'),
-            'purpose'                   => $this->getValueByName($data, 'purpose'),
-            'requested_by'              => $this->getValueByName($data, 'requested_by'),
-            'prepared_by'               => $this->getValueByName($data, 'prepared_by'),
-            'approved_by'               => $this->getValueByName($data, 'approved_by'),
-            'gas_station_id'            => $this->getValueByName($data, 'gas_station'),
-            'equipment_id'              => $this->getValueByName($data, 'truck_no'),
-            'equipment_operator_id'     => $this->getValueByName($data, 'equipment_operator'),
-          
-        ]);
+        $this->leaveModel->update($id, [
+            'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
+            'rev_no'                    => $this->getValueByName($data, 'rev_no'),                    
+            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),
 
-        if ($res){            
-            $this->storeMaterials( $id, $this->getValueByName($data, 'materials') );
-        }
+            'date'                      => date('Y-m-d'),
+            'employee_id'               => $this->getValueByName($data, 'employee_name'),      
+            'leave_type'                => $this->getValueByName($data, 'leave_type'),
+            'start_date'                => $this->getValueByName($data, 'start_date_leave'),
+            'end_date'                  => $this->getValueByName($data, 'end_date_leave'),  
+            'reason'                    => $this->getValueByName($data, 'reason_for_leave'),
+            'supporting_docs'           => $this->getValueByName($data, 'supporting_docs'),
+            'leave_status'              => $this->getValueByName($data, 'leave_status'),
+            'comments'                  => $this->getValueByName($data, 'comments'),
+            'supervisor'                => (int) $this->getValueByName($data, 'supervisor'),
+            'supervisor_date'           => $this->getValueByName($data, 'supervisor_date'),                
+            'hro'                       => (int) $this->getValueByName($data, 'hro'),
+            'hro_date'                  => $this->getValueByName($data, 'hro_date'),
+        ]);        
         
         return $this->response->setJSON(['status' => 'success']);
     }
 
     public function delete($id)
     {
-        $this->rsModel->delete($id);
-        $this->rsdetailModel->where('rs_id',$id)->delete();
+        $this->leaveModel->delete($id);        
 
-        return redirect()->to(base_url('/rs'))->with('success', 'Request slip deleted successfully');
+        return redirect()->to(base_url('/leaves'))->with('success', 'Leave deleted successfully');
     }   
     
     public function search()
     {
-        return redirect()->to(base_url('/rs?search=' . $this->request->getVar('search')));
+        return redirect()->to(base_url('/leaves?search=' . $this->request->getVar('search')));
     }
 
     public function fetchItems()

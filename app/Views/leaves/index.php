@@ -13,7 +13,7 @@
         <i class="bi bi-plus"></i> New Leave
     </a>
  
-    <?= form_open(base_url('rs/search')) ?>
+    <?= form_open(base_url('leaves/search')) ?>
         <div class="form-group">
             <div class="row">
 
@@ -35,7 +35,7 @@
 <table class="table table-bordered table-striped">
     <thead>
         <tr>
-            <th class="d-none">ID</th><th>Employee No</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Action</th>
+            <th class="d-none">ID</th><th>Employee Name</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Action</th>
         </tr>
     </thead>
     <tbody>
@@ -44,12 +44,20 @@
     <tr>
         <td class="d-none"><?= esc($l['id']) ?></td>
         
-        <td><?= esc($l['employee']['last_name']) . ', '. esc($l['employee']['first_name']) ?></td>    
+        <td><?= esc($l['employee']['last_name']) . ', '. esc($l['employee']['first_name']) . ' ' . esc($l['employee']['middle_name']) ?></td>    
         <td><?= esc($l['start_date']) ?></td>
         <td><?= esc($l['end_date']) ?></td>
-        <td><?= strtoupper( esc($l['leave_status'])) ?></td>
         <td>
-            <a href="<?= base_url('leaves'.$l['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
+            <?php if (strtoupper( esc($l['leave_status'])) == "APPROVED"){      ?>      
+                <span class="badge bg-success">Approved</span>
+            <?php } else if (strtoupper( esc($l['leave_status'])) == "NOT APPROVED"){      ?>
+                <span class="badge bg-danger">Not Approved</span>
+            <?php }else{?>
+                <span class="badge bg-warning text-dark">Pending</span>
+            <?php }?>
+        </td>
+        <td>
+            <a href="<?= base_url('leaves/edit/'.$l['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
             <a href="<?= base_url('leaves/delete/'.$l['id']) ?>" class="btn btn-sm btn-danger <?=GotAccess('Leaves',0,1,0)?>" onclick="return confirm('Delete this request slip?')"><i class="bi bi-trash"></i></a>
         </td>
     </tr>

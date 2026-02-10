@@ -150,8 +150,8 @@ $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     $routes->get('create', 'Leaves::create');
     $routes->post('store', 'Leaves::store');
     $routes->get('edit/(:num)', 'Leaves::edit/$1');
-    // $routes->post('update/(:num)', 'Leaves::update/$1');
-    // $routes->get('delete/(:num)', 'Leaves::delete/$1');
+    $routes->post('update/(:num)', 'Leaves::update/$1');
+    $routes->get('delete/(:num)', 'Leaves::delete/$1');
     $routes->post('search', 'Leaves::search');
     $routes->post('get-emp-detail', 'Leaves::getEmpDetail');
     // $routes->get('get-users', 'Leaves::getUsers');

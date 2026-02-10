@@ -161,9 +161,9 @@
                                             <label for="employee" class="form-label">Leave Status</label>
                                             <select class="form-select" id="leave_status" name="leave_status">
                                                 <option selected disabled>Choose...</option>
-                                                <option value="approved">Approved</option>
-                                                <option value="not approved">Not Approved</option>
-                                                <option value="pending">Pending</option>
+                                                <option value="approved" <?=($leave['leave_status']=="approved")?"selected":""?>>Approved</option>
+                                                <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
+                                                <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
                                             </select>
                                             </div>
 
@@ -246,8 +246,8 @@
                                         <div class="p-1">
                                              <label for="department" class="form-label">Supporting Documents</label>
                                             <div class="input-group mb-3">
-                                                <textarea class="form-control" name="supporting_doc" 
-                                                id="supporting_doc"></textarea>
+                                                <textarea class="form-control" name="supporting_docs" 
+                                                id="supporting_docs"></textarea>
                                                 
                                             </div>
 
@@ -305,10 +305,10 @@
 
                         <div class="col-md-3">
                             <div class="p-1">
-                                    <label for="department" class="form-label">Date</label>
+                                    <label for="supervisor_date" class="form-label">Date</label>
                                 <div class="input-group mb-3">
-                                    <input type="date" class="form-control" name="start_date_leave" 
-                                    id="start_date_leave" style="width:100%" />
+                                    <input type="date" class="form-control" name="supervisor_date" 
+                                    id="supervisor_date" style="width:100%" />
                                     
                                 </div>
 
@@ -328,10 +328,10 @@
                         </div>
                         <div class="col-md-3">
                             <div class="p-1">
-                                    <label for="department" class="form-label">Date</label>
+                                    <label for="hro_date" class="form-label">Date</label>
                                 <div class="input-group mb-3">
-                                    <input type="date" class="form-control" name="end_date_leave" 
-                                    id="end_date_leave" style="width:100%" />
+                                    <input type="date" class="form-control" name="hro_date" 
+                                    id="hro_date" style="width:100%" />
                                     
                                 </div>
 
@@ -354,10 +354,7 @@
     </form>
 
 
-    <!-- <br />
-    <button type="submit" class="btn btn-success btnSave <?=GotAccess('Leaves',0,0,1)?>">Save</button>
-    <a href="<?= base_url('leaves') ?>" class="btn btn-secondary">Cancel</a> -->
-
+   
     
 
 <?= $this->endSection() ?>
@@ -422,7 +419,7 @@
                     if (res.status === 'success') {
                         
                         console.log("success");
-                        // window.location.href = "<?= base_url('leaves/'); ?>";
+                        window.location.href = "<?= base_url('leaves/'); ?>";
                     
 
 

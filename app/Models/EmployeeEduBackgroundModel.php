@@ -10,7 +10,7 @@ class EmployeeEduBackgroundModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = [
         'employee_id','level','school',
-        'year_attended'
+        'year_attended','course'
     ];   
     
 }

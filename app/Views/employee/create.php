@@ -58,16 +58,16 @@
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
-                                        <label for="code" class="form-label">Middle</label>
-                                        <input type="text" class="form-control" id="middle" name="middle" placeholder="">
-                                    </div>
-                                </div>
-                                <div class="col-3 col-md-3">                                        
-                                    <div class=" p-2">
                                         <label for="code" class="form-label">First *</label>
                                         <input type="text" class="form-control" id="first" name="first" placeholder="">
                                     </div>
                                 </div>
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Middle</label>
+                                        <input type="text" class="form-control" id="middle" name="middle" placeholder="">
+                                    </div>
+                                </div>                                
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="nickname" class="form-label">Nickname</label>
@@ -80,7 +80,7 @@
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="date_of_birth" class="form-label">Date of Birth</label>
-                                        <input type="text" class="form-control" id="date_of_birth" name="date_of_birth" placeholder="">
+                                        <input type="date" class="form-control" id="date_of_birth" name="date_of_birth" placeholder="">
                                     </div> 
                                 </div>
                                 <div class="col-5 col-md-5">                                        
@@ -288,7 +288,7 @@
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">LTO Expiration Date</label>
-                                        <input type="text" class="form-control" id="lto_exp" name="lto_exp" placeholder="">
+                                        <input type="date" class="form-control" id="lto_exp" name="lto_exp" placeholder="">
                                     </div>
                                 </div>
                                 <div class="col-3 col-md-3">                                        
@@ -300,7 +300,7 @@
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">PRC Expiration Date</label>
-                                        <input type="text" class="form-control" id="prc_exp" name="prc_exp" placeholder="">
+                                        <input type="date" class="form-control" id="prc_exp" name="prc_exp" placeholder="">
                                     </div>
                                 </div>
                             </div>
@@ -374,13 +374,13 @@
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Date Hired</label>
-                                        <input type="text" class="form-control" id="date_hired" name="date_hired" placeholder="">
+                                        <input type="date" class="form-control" id="date_hired" name="date_hired" placeholder="">
                                     </div>
                                 </div>
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Regularization Date</label>
-                                        <input type="text" class="form-control" id="reg_date" name="reg_date" placeholder="">
+                                        <input type="date" class="form-control" id="reg_date" name="reg_date" placeholder="">
                                     </div>
                                 </div>
                                 
@@ -537,31 +537,31 @@
 <?= $this->section('scripts') ?>
 <script>
     $(function(){
-        $('#date_hired').datepicker({
-            format: 'yyyy-mm-dd',
-            autoclose: true,
-            todayHighlight: true
-        });
-        $('#reg_date').datepicker({
-            format: 'yyyy-mm-dd',
-            autoclose: true,
-            todayHighlight: true
-        });   
-        $('#date_of_birth').datepicker({
-            format: 'yyyy-mm-dd',
-            autoclose: true,
-            todayHighlight: true
-        });   
-        $('#lto_exp').datepicker({
-            format: 'yyyy-mm-dd',
-            autoclose: true,
-            todayHighlight: true
-        }); 
-        $('#prc_exp').datepicker({
-            format: 'yyyy-mm-dd',
-            autoclose: true,
-            todayHighlight: true
-        }); 
+        // $('#date_hired').datepicker({
+        //     format: 'yyyy-mm-dd',
+        //     autoclose: true,
+        //     todayHighlight: true
+        // });
+        // $('#reg_date').datepicker({
+        //     format: 'yyyy-mm-dd',
+        //     autoclose: true,
+        //     todayHighlight: true
+        // });   
+        // $('#date_of_birth').datepicker({
+        //     format: 'yyyy-mm-dd',
+        //     autoclose: true,
+        //     todayHighlight: true
+        // });   
+        // $('#lto_exp').datepicker({
+        //     format: 'yyyy-mm-dd',
+        //     autoclose: true,
+        //     todayHighlight: true
+        // }); 
+        // $('#prc_exp').datepicker({
+        //     format: 'yyyy-mm-dd',
+        //     autoclose: true,
+        //     todayHighlight: true
+        // }); 
     });
 
     $(document).ready(function() {
@@ -701,6 +701,7 @@
                         id: row.data('id'), 
                         level: row.find('.level-select').val(),                   
                         school: row.find('.school').text().trim(),
+                        course: row.find('.course').text().trim(),
                         year_attended: row.find('.year_attended').text().trim(),
                     });
                 }
@@ -833,7 +834,8 @@
                 <td width="5%"><input type="checkbox" class="row-check"></td>
                 <td width="5%" class="d-none">—</td>
                 <td width="30%">${createLevelDropdown()}</td>    
-                <td width="40%" contenteditable="true" class="school"></td>    
+                <td width="20%" contenteditable="true" class="school"></td>   
+                <td width="30%" contenteditable="true" class="course"></td>  
                 <td width="20%" contenteditable="true" class="year_attended"></td>    
                               
             </tr>`;

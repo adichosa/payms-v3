@@ -59,18 +59,19 @@
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
-                                        <label for="code" class="form-label">Middle</label>
-                                        <input type="text" class="form-control" id="middle" name="middle" 
-                                        value="<?=$employee['middle_name']?>">
-                                    </div>
-                                </div>
-                                <div class="col-3 col-md-3">                                        
-                                    <div class=" p-2">
                                         <label for="code" class="form-label">First *</label>
                                         <input type="text" class="form-control" id="first" name="first" 
                                         value="<?=$employee['first_name']?>">
                                     </div>
                                 </div>
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Middle</label>
+                                        <input type="text" class="form-control" id="middle" name="middle" 
+                                        value="<?=$employee['middle_name']?>">
+                                    </div>
+                                </div>
+                                
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="nickname" class="form-label">Nickname</label>
@@ -84,7 +85,7 @@
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="date_of_birth" class="form-label">Date of Birth</label>
-                                        <input type="text" class="form-control" id="date_of_birth" name="date_of_birth" 
+                                        <input type="date" class="form-control" id="date_of_birth" name="date_of_birth" 
                                         value="<?=$employee['date_of_birth']?>">
                                     </div> 
                                 </div>
@@ -305,7 +306,7 @@
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">LTO Expiration Date</label>
-                                        <input type="text" class="form-control" id="lto_exp" name="lto_exp" 
+                                        <input type="date" class="form-control" id="lto_exp" name="lto_exp" 
                                         value="<?=$employee['gov_nos']['lto_exp']?>">
                                     </div>
                                 </div>
@@ -319,7 +320,7 @@
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">PRC Expiration Date</label>
-                                        <input type="text" class="form-control" id="prc_exp" name="prc_exp" 
+                                        <input type="date" class="form-control" id="prc_exp" name="prc_exp" 
                                         value="<?=$employee['gov_nos']['prc_exp']?>">
                                     </div>
                                 </div>
@@ -393,14 +394,14 @@
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Date Hired</label>
-                                        <input type="text" class="form-control" id="date_hired" name="date_hired" 
+                                        <input type="date" class="form-control" id="date_hired" name="date_hired" 
                                         value="<?=$employee['employment_details']['date_hired']?>">
                                     </div>
                                 </div>
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Regularization Date</label>
-                                        <input type="text" class="form-control" id="reg_date" name="reg_date" 
+                                        <input type="date" class="form-control" id="reg_date" name="reg_date" 
                                         value="<?=$employee['employment_details']['regularization_date']?>">
                                     </div>
                                 </div>
@@ -423,7 +424,7 @@
                                         <label for="position_id" class="form-label">Position</label>
                                         <select class="form-control form-select" name="position_id" id="position_id">
                                             <?php foreach ($positions as $key => $p) {?>
-                                            <option value="<?=$p['id']?>" <?=($employee['employment_details']['position_id']==$d['id'])?'selected':''?>><?=$p['code']?></option>
+                                            <option value="<?=$p['id']?>" <?=($employee['employment_details']['position_id']==$p['id'])?'selected':''?>><?=$p['code']?></option>
                                             <?php }?>
                                             
                                         </select>
@@ -567,7 +568,7 @@
 <?= $this->section('scripts') ?>
 <script>
     $(function(){
-        $('#date_hired').datepicker({
+        /*$('#date_hired').datepicker({
             format: 'yyyy-mm-dd',
             autoclose: true,
             todayHighlight: true
@@ -576,7 +577,7 @@
             format: 'yyyy-mm-dd',
             autoclose: true,
             todayHighlight: true
-        });   
+        });  
         $('#date_of_birth').datepicker({
             format: 'yyyy-mm-dd',
             autoclose: true,
@@ -591,7 +592,7 @@
             format: 'yyyy-mm-dd',
             autoclose: true,
             todayHighlight: true
-        });  
+        });  */ 
     });
 
     $(document).ready(function() {
@@ -645,7 +646,7 @@
                     return {
                     results: data.map(user => ({
                         id: user.id,
-                        text: user.first_name + ' ' +user.last_name
+                        text: user.fullname
                     }))
                     };
                 },
@@ -738,6 +739,7 @@
                         id: row.data('id'), 
                         level: row.find('.level-select').val(),                   
                         school: row.find('.school').text().trim(),
+                        course: row.find('.course').text().trim(),
                         year_attended: row.find('.year_attended').text().trim(),
                     });
                 }
@@ -874,7 +876,8 @@
                 <td width="5%"><input type="checkbox" class="row-check"></td>
                 <td width="5%" class="d-none">—</td>
                 <td width="30%">${createLevelDropdown()}</td>    
-                <td width="40%" contenteditable="true" class="school"></td>    
+                <td width="20%" contenteditable="true" class="school"></td>    
+                <td width="30%" contenteditable="true" class="course"></td>  
                 <td width="20%" contenteditable="true" class="year_attended"></td>    
                               
             </tr>`;
@@ -1042,7 +1045,8 @@
                     <td width="5%"><input type="checkbox" class="row-check"></td>
                     <td class="d-none">${row.id}</td>
                     <td class="w-30">${createLevelDropdown(row.level)}</td>
-                    <td contenteditable="true" class="w-45 school">${row.school}</td> 
+                    <td contenteditable="true" class="w-30 school">${row.school}</td> 
+                    <td contenteditable="true" class="w-30 course">${row.course}</td>
                     <td contenteditable="true" class="w-20 year_attended">${row.year_attended}</td>                    
                 </tr>`
             });

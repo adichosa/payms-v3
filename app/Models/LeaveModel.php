@@ -9,10 +9,11 @@ class LeaveModel extends Model
     protected $table = 'leaves';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'document_no','revision_no','effectivity_date','date_requested',
-        'date_needed','project_id','jo_id','requested_by',
-        'prepared_by','approved_by','purpose','created_by','rs_no',
-        'gas_station_id','equipment_id','equipment_operator_id'
+        'doc_no','rev_no','effectivity_date','leave_type',
+        'start_date','end_date','reason','supporting_docs',
+        'leave_status','comments','supervisor','supervisor_date',
+        'hro','hro_date','equipment_operator_id',
+        'employee_id'
     ];
 
     public function search($searchTerm = '')

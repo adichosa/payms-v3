@@ -37,8 +37,9 @@ class EmployeeModel extends Model
                     ->orLike('employees.first_name', $searchTerm)
                     ->orLike('employee_employment_details.date_hired', $searchTerm)
                     ->orLike('employees.employee_no', $searchTerm)
-                    ->join('employee_employment_details','employee_employment_details.employee_id=employees.id');
-                    // ->join('companies','companies.id=employees.company_id')                
+                    ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
+                    ->orderBy('employees.last_name', 'ASC')
+                    ->orderBy('employees.first_name', 'ASC');              
                     
             }else{
                 return $this->select('employees.*')
@@ -50,7 +51,8 @@ class EmployeeModel extends Model
                     ->orLike('employees.employee_no', $searchTerm)
                     ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
                     ->join('companies','companies.id=employees.company_id')                
-                    ;
+                    ->orderBy('employees.last_name', 'ASC')
+                    ->orderBy('employees.first_name', 'ASC');
             }
 
         }else{
@@ -59,12 +61,16 @@ class EmployeeModel extends Model
                 return $this->select('employees.*')
                 // ->where(['employees.company_id'=>$company_id])                
                 ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
-                ->join('companies','companies.id=employees.company_id');
+                ->join('companies','companies.id=employees.company_id')
+                ->orderBy('employees.last_name', 'ASC')
+                ->orderBy('employees.first_name', 'ASC');
             }else{
                 return $this->select('employees.*')
                 ->where(['employees.company_id'=>$company_id])                
                 ->join('employee_employment_details','employee_employment_details.employee_id=employees.id')
-                ->join('companies','companies.id=employees.company_id');
+                ->join('companies','companies.id=employees.company_id')
+                ->orderBy('employees.last_name', 'ASC')
+                ->orderBy('employees.first_name', 'ASC');
             }   
         }
         return $this; // No search term, return all records

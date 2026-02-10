@@ -123,40 +123,33 @@ class Leaves extends Controller
     public function store()
     {  
         $data=  $this->request->getJSON(); 
-        $rs_no = $this->getValueByName($data, 'rs_no');
-        $project_id = (int) $this->getValueByName($data, 'project');
 
-        $exists = $this->rsModel->where(['project_id'=>$project_id, 'rs_no'=> $rs_no])->countAllResults() > 0;
-
-        if ($exists) {     
-            
-            return $this->response->setJSON(['status' => 'error','msg'=>'Document no. and revision no. is already in used! Please select a unique one.']);
-        } else {
+        // dd($data);
           
-            $this->rsModel->save([
-                'document_no'               => $this->getValueByName($data, 'document_no'),  
-                'revision_no'               => $this->getValueByName($data, 'revision_no'),  
-                'rs_no'                     => $this->getValueByName($data, 'rs_no'),            
-                'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),  
-                'date_requested'            => $this->getValueByName($data, 'date_requested'),
-                'date_needed'               => $this->getValueByName($data, 'date_needed'),
-                'project_id'                => $project_id,  
-                'jo_id'                     => (int) $this->getValueByName($data, 'jo_no'),               
-                'category_ids'              => $this->getValueByName($data, 'category_ids'),
-                'purpose'                   => $this->getValueByName($data, 'purpose'),
-                'requested_by'              => (int) $this->getValueByName($data, 'requested_by'),
-                'prepared_by'               => (int) $this->getValueByName($data, 'prepared_by'),
-                'approved_by'               => (int) $this->getValueByName($data, 'approved_by'),
-                'created_by'                => (int) session()->get('user_id'),                
-                'equipment_id'              => (int) $this->getValueByName($data, 'truck_no'),
-                'equipment_operator_id'     => (int) $this->getValueByName($data, 'equipment_operator'),
-            ]);
+        $this->leaveModel->save([
+            'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
+            'rev_no'                    => $this->getValueByName($data, 'rev_no'),                    
+            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),  
+            'employee_id'               => $this->getValueByName($data, 'employee_name'),      
+            'leave_type'                => $this->getValueByName($data, 'leave_type'),
+            'start_date'                => $this->getValueByName($data, 'start_date_leave'),
+            'end_date'                  => $this->getValueByName($data, 'end_date_leave'),     
 
-            $rs_id = $this->rsModel->getInsertID();            
-            $this->storeMaterials($rs_id, $this->getValueByName($data, 'materials') );
+            'reason'              => $this->getValueByName($data, 'category_ids'),
+            'purpose'                   => $this->getValueByName($data, 'purpose'),
+            'requested_by'              => (int) $this->getValueByName($data, 'requested_by'),
+            'prepared_by'               => (int) $this->getValueByName($data, 'prepared_by'),
+            'approved_by'               => (int) $this->getValueByName($data, 'approved_by'),
+            'created_by'                => (int) session()->get('user_id'),                
+            'equipment_id'              => (int) $this->getValueByName($data, 'truck_no'),
+            'equipment_operator_id'     => (int) $this->getValueByName($data, 'equipment_operator'),
+        ]);
 
-            return $this->response->setJSON(['status' => 'success']);
-        }
+        $rs_id = $this->rsModel->getInsertID();            
+        $this->storeMaterials($rs_id, $this->getValueByName($data, 'materials') );
+
+        return $this->response->setJSON(['status' => 'success']);
+    
     }    
 
     public function storeMaterials($rs_id, $rows)
@@ -266,34 +259,28 @@ class Leaves extends Controller
         return $this->response->setJSON(['results' => $data]);
     }
 
-    public function delete_selected()
-    {        
-        $ids = $this->request->getJSON(true);
+    
 
-        if (!empty($ids)) {
-            $this->rsdetailModel->whereIn('id', $ids)->delete();
-            return $this->response->setJSON(['status' => 'success']);
-        }
-
-        return $this->response->setJSON(['status' => 'no_selection']);
-    }
-
-    public function getRS()
+    public function getEmpDetail()
     {
-        $search = $this->request->getVar('search');
-        $rsModel = new rsModel();
+        $emp_id=  $this->request->getPost('emp_id');
+        $employeeModel = new EmployeeModel();
 
-        if ($search) {
-            $data = $rsModel           
-            ->like('rs_no', $search)
-            ->findAll();
+        if ($emp_id) {
+            $data = $employeeModel  
+            ->select('employees.*,departments.name AS dep_name,positions.name AS pos_name')  
+            ->join('employee_employment_details eed','eed.employee_id=employees.id') 
+            ->join('departments','departments.id=eed.department_id')
+            ->join('positions','positions.id=eed.position_id')
+            ->where(['employees.id'=> $emp_id])
+            ->findAll()[0];
         } else {
-            $data = $rsModel         
-            ->orderBy('rs_no', 'ASC')
+            $data = $employeeModel         
+            // ->orderBy('rs_no', 'ASC')
             ->findAll();
         }
 
         // Return JSON
-        return $this->response->setJSON($data);
+        return $this->response->setJSON(['status'=>'success','res'=>$data]);
     }
 }

@@ -20,7 +20,7 @@ class Employee extends Controller
     protected $employeegovtnosModel;  
     protected $employeeedubackgroundModel;  
     protected $employeeskillModel;  
-    protected $employeebenefitsModel;  
+    protected $employeebenefitModel;  
     protected $employeecompensationModel;
     protected $employeeemploymentdetailsModel;
     protected $companyModel;
@@ -222,7 +222,8 @@ class Employee extends Controller
                 $data = [
                     'employee_id'       => $emp_id,
                     'level'             => $row->level,
-                    'school'            => $row->school,                    
+                    'school'            => $row->school,   
+                    'course'            => $row->course,                 
                     'year_attended'     => $row->year_attended,
                   
                 ];
@@ -485,7 +486,7 @@ class Employee extends Controller
     {
         $search = $this->request->getVar('search');
         $employeeModel = new EmployeeModel();
-        $company_id = session()->get('company')['id'];
+        $company_id = session()->get('company_id');
 
       
 

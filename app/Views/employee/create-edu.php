@@ -14,6 +14,7 @@
         <th class="d-none">ID</th>   
         <th>Level</th>
         <th>School</th>        
+        <th>Course</th>
         <th>Date Attended</th>        
         </tr>
     </thead>

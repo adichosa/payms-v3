@@ -141,8 +141,10 @@ $(document).ready(function()
       $('#myModal').modal('show');
     <?php }else{?>
       <?php if(session()->get('dont-save')){ ?>
+        console.log('Retreive only');
         retreive_dtr();
       <?php }else{?>
+        console.log('Generate');
         generate_dtr(session()->get('payroll')['id']);
       <?php }?>
     <?php }?>
@@ -548,13 +550,48 @@ $(document).ready(function()
         $("#cellMenu").hide();
     });
 
+    // $(document).on("contextmenu", "#timesheetTable td.editable", function(e) {
+    //     e.preventDefault();
+
+    //     selectedCell = $(this); // store clicked cell
+
+    //     const menu = $("#cellMenu");
+
+    //     let left = e.pageX + 4;  // beside cursor
+    //     let top  = e.pageY + 4;
+
+    //     const menuWidth  = menu.outerWidth();
+    //     const menuHeight = menu.outerHeight();
+
+    //     // Prevent overflow right
+    //     if (left + menuWidth > $(window).width()) {
+    //         left = e.pageX - menuWidth - 4;
+    //     }
+
+    //     // Prevent overflow bottom
+    //     if (top + menuHeight > $(window).height() + $(window).scrollTop()) {
+    //         top = e.pageY - menuHeight - 4;
+    //     }
+
+    //     menu.css({
+    //         left: left + "px",
+    //         top: top + "px"
+    //     }).show();
+    // });
     $(document).on("contextmenu", "#timesheetTable td.editable", function(e) {
         e.preventDefault();
 
         selectedCell = $(this); // store clicked cell
 
-        const menu = $("#cellMenu");
+        const $row = selectedCell.closest("tr");
+        let vtext = selectedCell.text();
+        console.log(vtext);
 
+        $("#cellMenu").hide();
+        $("#autoFill").hide();
+
+        const menu =(vtext == "")? $("#autoFill"):$("#cellMenu");
+        
         let left = e.pageX + 4;  // beside cursor
         let top  = e.pageY + 4;
 
@@ -577,12 +614,44 @@ $(document).ready(function()
         }).show();
     });
 
+    // $(document).on("click", ".dropdown-item", function () {
+    //   const action = $(this).data("action");
+
+    //   const $row = selectedCell.closest("tr");
+    //   let vtext = selectedCell.text();
+    //   console.log(vtext);
+
+    //   if (!selectedCell) return;
+
+    //   if (action === "am-in") {            
+    //     $row.find(".am-in").text(vtext);
+    //   }
+
+    //   if (action === "am-out") {
+    //     $row.find(".am-out").text(vtext);
+    //   }
+
+    //   if (action === "pm-in") {
+    //     $row.find(".pm-in").text(vtext);
+    //   }
+
+    //   if (action === "pm-out") {
+    //     $row.find(".pm-out").text(vtext);
+    //   }
+    //   selectedCell.text('');
+
+    //   $("#cellMenu").hide();
+    // });
     $(document).on("click", ".dropdown-item", function () {
       const action = $(this).data("action");
 
       const $row = selectedCell.closest("tr");
       let vtext = selectedCell.text();
       console.log(vtext);
+
+      if (vtext == ""){
+
+      }
 
       if (!selectedCell) return;
 
@@ -597,14 +666,30 @@ $(document).ready(function()
       if (action === "pm-in") {
         $row.find(".pm-in").text(vtext);
       }
-
+ 
       if (action === "pm-out") {
         $row.find(".pm-out").text(vtext);
       }
       selectedCell.text('');
 
-      $("#cellMenu").hide();
+
+      if (action === "auto-fill") {
+        
+        const classArray = selectedCell.attr("class").split(/\s+/);
+        let punch = classArray.at(-1);
+        console.log(punch); 
+
+
+        //get the company's working hours
+        if (punch==='am-in') $row.find('.'+punch).text('<?=session()->get('company')['in_am']?>');
+        if (punch==='am-out') $row.find('.'+punch).text('<?=session()->get('company')['out_am']?>');
+        if (punch==='pm-in') $row.find('.'+punch).text('<?=session()->get('company')['in_pm']?>');
+        if (punch==='pm-out') $row.find('.'+punch).text('<?=session()->get('company')['out_pm']?>');
+      }
+
+      $("#cellMenu").hide(); $("#autoFill").hide();
     });
+
 
     document.getElementById('fab-bottom').onclick = () => {
       window.scrollTo({

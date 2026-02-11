@@ -95,7 +95,7 @@ class Payroll extends BaseController
         // dd(session()->get());
         $data['title'] = 'Edit DTR';       
 
-        $company_id = session()->get('company')['id'] ?? 0;
+        $company_id = session()->get('company_id') ?? 0;
 
         $raw = $this->payrolldtrModel
         ->select('payroll_dtr.*')
@@ -252,7 +252,7 @@ class Payroll extends BaseController
         }else{
 
             $this->payrollModel->save([
-                'company_id'        => session()->get('company')['id'] ?? 0,  
+                'company_id'        => session()->get('company_id') ?? 0,  
                 'date_created'      => getValueByName($data, 'date_created'),  
                 'from'              => getValueByName($data, 'from'),            
                 'to'                => getValueByName($data, 'to'), 

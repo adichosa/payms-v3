@@ -1,5 +1,6 @@
 <?= $this->extend('main') ?>
 <?= $this->section('styles') ?>
+<style>
 .time-cell:empty::before {
     content: "HH:MM";
     color: #aaa;
@@ -20,7 +21,7 @@
     to {opacity:1; transform: scale(1);}
 }
 
-
+</style>
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
@@ -348,7 +349,7 @@ $(document).ready(function()
       if (action === "pm-in") {
         $row.find(".pm-in").text(vtext);
       }
-
+ 
       if (action === "pm-out") {
         $row.find(".pm-out").text(vtext);
       }

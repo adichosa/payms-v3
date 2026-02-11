@@ -335,21 +335,33 @@ class Payroll extends BaseController
             ->findAll();
         
         $dtr = [];
+        $grace_period = 5;
         foreach ($raw as $row) {
+
+            $l=sanitizeLogs([
+                'am_in' => $row['am_in'],
+                'am_out' => $row['am_out'],
+                'pm_in' => $row['pm_in'],
+                'pm_out' => $row['pm_out']
+            ],$grace_period);
 
             $e=@$this->employeeModel->where(['bio_id'=>$row['emp_no']])->findAll()[0];
             $e_name= @$e['last_name'] . ", " . @$e['first_name'];
 
             $row['employee_name'] = $e_name;
-            // $dtr[$row['date']][] = $row;
+            
+            if ((!empty($l['am_in']) && $l['am_in'] !='00:00:00') 
+                && (!empty($l['am_out']) && $l['am_out'] !='00:00:00')) 
+                    $row['hrs_worked'] = timeDiffHours($l['am_in'], $l['am_out']);
+
+            if ((!empty($l['pm_in']) && $l['pm_in'] !='00:00:00') 
+                && (!empty($l['pm_out']) && $l['pm_out'] !='00:00:00'))         
+                    $row['hrs_worked'] += timeDiffHours($l['pm_in'], $l['pm_out']);
+
             $dtr[$row['employee_name']][] = $row;
             
         }
-
-        // session()->set(['dont-save'=>1]);
-        // dd($result);
-       
-        // return view('payroll/tab', ['result'=>$dtr]);
+        
 
         return $this->response->setJSON([
             'status' => 'success',
@@ -365,9 +377,7 @@ class Payroll extends BaseController
 
     public function sanitizeDTR($payroll_id, $payroll_type, $dates)
     {       
-        $company_id = session()->get('company')['id'] ?? 0;
-
-        
+        $company_id = session()->get('company_id') ?? 0;
          
         $result = [];
 
@@ -437,15 +447,17 @@ class Payroll extends BaseController
                 $pmStart = strtotime("$date 13:05:00");
 
                 $lateSeconds = 0;
-                $workedSeconds = 0;
-
+                $workedSeconds = 0;                
+                        
                 // AM late & work
-                if ($data['am_in']) {
+                if ($data['am_in']) {                    
+                    
                     if ($data['am_in'] > $amStart) {
-                        $lateSeconds += $data['am_in'] - $amStart;
+                        $lateSeconds += @$data['am_in'] - $amStart;
                     }
-                    if ($data['am_out']) {
-                        $workedSeconds += $data['am_out'] - $data['am_in'];
+                    
+                    if ($data['am_out']) {                        
+                        $workedSeconds += @$data['am_out'] - $data['am_in'];                        
                     }
                 }
 
@@ -454,10 +466,11 @@ class Payroll extends BaseController
                     if ($data['pm_in'] > $pmStart) {
                         $lateSeconds += $data['pm_in'] - $pmStart;
                     }
-                    if ($data['pm_out']) {
-                        $workedSeconds += $data['pm_out'] - $data['pm_in'];
+                    
+                    if ($data['pm_out']) {                        
+                        $workedSeconds += $data['pm_out'] - $data['pm_in'];                        
                     }
-                }
+                } 
 
                 $undertime = computeTotalUndertimeHours([
                     'am_out' => date('H:i', $data['am_out']),
@@ -481,9 +494,10 @@ class Payroll extends BaseController
                     'am_out' => $data['am_out'] ? date('H:i', $data['am_out']) : null,
                     'pm_in' => $data['pm_in'] ? date('H:i', $data['pm_in']) : null,
                     'pm_out' => $data['pm_out'] ? date('H:i', $data['pm_out']) : null,
-                    'hrs_worked' => round($workedSeconds / 3600, 2),
-                    'late' => round($lateSeconds / 3600, 2),
-                    'undertime' => $undertime,
+                    'hrs_worked' => 0, //round($workedSeconds / 3600, 2),
+                    'late' => 0,//round($lateSeconds / 3600, 2),
+                    
+                    'undertime' => 0,//round($undertime / 3600, 2),
                     // 'status' => ($data['am_in'] || $data['pm_in']) ? 'Present' : 'Absent',
                 ];
 
@@ -534,21 +548,29 @@ class Payroll extends BaseController
     public function compute2(){
         $data= (array) $this->request->getJSON()[0];      
 
-        $temp_am_in = (int) date('H', strtotime($data['am_in']));
-        $temp_am_out = (int) date('H', strtotime($data['am_out']));
-        $temp_am_out_min = (int) date('i', strtotime($data['am_out']));
-        $temp_pm_in = (int) date('H', strtotime($data['pm_in']));
-        $temp_pm_out = (int) date('H', strtotime($data['pm_out']));
-        $temp_pm_out_min = (int) date('i', strtotime($data['pm_out']));
+        
+        $grace_period = 5;
+        $l=sanitizeLogs([
+            'am_in' => $data['am_in'],
+            'am_out' => $data['am_out'],
+            'pm_in' => $data['pm_in'],
+            'pm_out' => $data['pm_out']
+        ],$grace_period);
 
-        if ($temp_am_in < 8) $data['am_in'] = '08:00';
-        if ($temp_am_out >= 12 && $temp_am_out_min>1) $data['am_out'] = '12:00';
-        if ($temp_pm_in < 13) $data['pm_in'] = '13:00';
-        if ($temp_pm_out >= 17 && $temp_pm_out_min>1) $data['pm_out'] = '17:00';
 
+        $amHours=0;
+        $pmHours=0;
+        if ((!empty($l['am_in']) && $l['am_in'] !='00:00:00') 
+            && (!empty($l['am_out']) && $l['am_out'] !='00:00:00')) 
+                $amHours = timeDiffHours($l['am_in'], $l['am_out']);
+
+        if ((!empty($l['pm_in']) && $l['pm_in'] !='00:00:00') 
+            && (!empty($l['pm_out']) && $l['pm_out'] !='00:00:00'))         
+                $pmHours = timeDiffHours($l['pm_in'], $l['pm_out']);
+                
         // Hours worked
-        $amHours = timeDiffHours($data['am_in'], $data['am_out']);
-        $pmHours = timeDiffHours($data['pm_in'], $data['pm_out']);
+        // $amHours = timeDiffHours($l['am_in'], $l['am_out']);
+        // $pmHours = timeDiffHours($l['pm_in'], $l['pm_out']);
         $hoursWorked = round($amHours + $pmHours, 2);
 
         // Late (with 5-minute grace)

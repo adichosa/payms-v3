@@ -1,6 +1,5 @@
 
-<div class="table-responsive">
-        
+<div class="table-responsive">       
 
         <table class="table table-bordered align-middle w-10" id="timesheetTable">
         <thead class="">
@@ -31,7 +30,7 @@
             <tr data-id="<?=@$value2['id']?>" class="new-row">
                 <td class="id"><?=@$value2['id']?></td>
                 <td class="employee-no"><?=@$value2['emp_no']?></td>
-                <td class="date"><?=@$value2['date']?></td>
+                <td class="wday"><?=@$value2['date']?></td>
                 <td contenteditable="true" class="time-cell editable am-in"><?=@$value2['am_in']?></td>
                 <td contenteditable="true" class="time-cell editable am-out"><?=@$value2['am_out']?></td>
                 <td contenteditable="true" class="time-cell editable pm-in"><?=@$value2['pm_in']?></td>

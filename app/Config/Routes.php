@@ -158,6 +158,5 @@ $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     // $routes->get('get-workers', 'Leaves::getWorkers');
     
 });
-
 $routes->get('files/download/(:any)', 'Files::download/$1');
 $routes->get('files/', 'Files::index');

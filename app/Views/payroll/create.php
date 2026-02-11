@@ -275,53 +275,9 @@ $(document).ready(function()
     });
 
     $(document).on('input', '.am-in, .am-out, .pm-in, .pm-out', function () {
-      let $row = $(this).closest('tr');
-      let logs=[];
-       $(".btnSave").prop("disabled", true);
-
-      $row.addClass('table-warning');
-      logs.push({
-        employee_no: $row.find('.employee-no').text(),
-        am_in: $row.find('.am-in').text(),
-        am_out: $row.find('.am-out').text(),
-        pm_in: $row.find('.pm-in').text(),
-        pm_out: $row.find('.pm-out').text(),
-      })
-      console.log("Logs",logs);
-      
-      $.ajax({
-          url: "<?= base_url('payroll/compute2'); ?>",
-          method: "POST",
-          contentType: "application/json",
-          data: JSON.stringify(logs),
-          success: function(res) {
-
-              
-              // console.log("res",res);
-              if (res.status === 'success') {
-                  
-                // console.log("Payroll",res);
-                // $row.find('.hours-worked').text(res.hours_worked);
-                $row.find('.hours-worked').text((res.hours_worked<0)?0:res.hours_worked);
-                $row.find('.hours-late').text(res.late_hours);
-                $row.find('.hours-undertime').text(res.undertime_hours);
-              
-              } else {
-                
-              }
-              
-              setTimeout(function () {
-                    $(".btnSave").prop("disabled", false);
-                }, 4000); //delay 4sec to finish row computation
-                
-             
-          }
-      });
-
-      
-
-        
+      re_compute($(this).closest('tr'));
     });
+    
 
     $(document).on('focus', '.editable', function () {
         $('.editable').not(this).attr('contenteditable', false);
@@ -348,6 +304,53 @@ $(document).ready(function()
       cell.focus();
 
     });
+
+    function re_compute($row){
+      // let $row = $(this).closest('tr');
+
+      console.log('Re-compute');
+      let logs=[];
+       $(".btnSave").prop("disabled", true);
+
+      $row.addClass('table-warning');
+      logs.push({
+        employee_no: $row.find('.employee-no').text(),
+        am_in: $row.find('.am-in').text(),
+        am_out: $row.find('.am-out').text(),
+        pm_in: $row.find('.pm-in').text(),
+        pm_out: $row.find('.pm-out').text(),
+      })
+      console.log("Logs",logs);
+      
+      $.ajax({
+          url: "<?= base_url('payroll/compute2'); ?>",
+          method: "POST",
+          contentType: "application/json",
+          data: JSON.stringify(logs),
+          success: function(res) {
+
+              
+              console.log("Compute2",res);
+              if (res.status === 'success') {
+                  
+                // console.log("Payroll",res);
+                // $row.find('.hours-worked').text(res.hours_worked);
+                $row.find('.hours-worked').text((res.hours_worked<0)?0:res.hours_worked);
+                $row.find('.hours-late').text(res.late_hours);
+                $row.find('.hours-undertime').text(res.undertime_hours);
+              
+              } else {
+                
+              }
+              
+              setTimeout(function () {
+                    $(".btnSave").prop("disabled", false);
+                }, 4000); //delay 4sec to finish row computation
+                
+             
+          }
+      });
+    }
 
 
     function generate_dtr(payroll_id){
@@ -590,7 +593,7 @@ $(document).ready(function()
         $("#cellMenu").hide();
         $("#autoFill").hide();
 
-        const menu =(vtext == "")? $("#autoFill"):$("#cellMenu");
+        const menu =(vtext == "" || vtext == "00:00:00")? $("#autoFill"):$("#cellMenu");
         
         let left = e.pageX + 4;  // beside cursor
         let top  = e.pageY + 4;
@@ -685,6 +688,9 @@ $(document).ready(function()
         if (punch==='am-out') $row.find('.'+punch).text('<?=session()->get('company')['out_am']?>');
         if (punch==='pm-in') $row.find('.'+punch).text('<?=session()->get('company')['in_pm']?>');
         if (punch==='pm-out') $row.find('.'+punch).text('<?=session()->get('company')['out_pm']?>');
+
+
+        re_compute($row);
       }
 
       $("#cellMenu").hide(); $("#autoFill").hide();

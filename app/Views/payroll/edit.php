@@ -320,7 +320,8 @@ $(document).ready(function()
                     
                   // console.log("Payroll",res);
                   
-                  $(".payroll").html(res.period);                
+                  // $(".payroll").html(res.period);
+                  retreive_dtr();                
                 
                 } else {
                   alert('Save failed. '+ res.msg);

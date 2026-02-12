@@ -37,10 +37,16 @@
 
 <?= $this->section('scripts') ?>
 <script>
+
+  <?= $this->section('scripts') ?>
+<script>
+
+  
 $(document).ready(function() 
 { 
     let allowClose = false;
     let payrollId = $('#payroll_id').val(); 
+    let selectedCell = null;
 
     $('#page-loader').hide(); 
     $('#company_id').select2({
@@ -82,9 +88,11 @@ $(document).ready(function()
       $('#myModal').modal('show');
     <?php }else{?>
       <?php if(session()->get('dont-save')){ ?>
+        console.log('Retreive only');
         retreive_dtr();
       <?php }else{?>
-        generate_dtr();
+        console.log('Generate');
+        generate_dtr(session()->get('payroll')['id']);
       <?php }?>
     <?php }?>
     
@@ -126,23 +134,6 @@ $(document).ready(function()
       });
     });
 
-    document.addEventListener("mousedown", function (e) {
-
-      const cell = e.target.closest(".editable");
-      if (!cell) return;
-
-      // Allow ONLY left click
-      if (e.button !== 0) {
-        e.preventDefault();
-        return;
-      }
-
-      // Make editable
-      cell.setAttribute("contenteditable", "true");
-      cell.focus();
-
-    });
-
 
     function toggleModalLock() 
     {
@@ -156,6 +147,7 @@ $(document).ready(function()
         $('#myModal').data('bs.modal')._config.keyboard = true;
       }
     }
+
     // Close button control
     $('#closeBtn').on('click', function () 
     {
@@ -168,18 +160,21 @@ $(document).ready(function()
 
     $('#proceed').on('click', function() 
     {
-      console.log('Procee button pressed!');
+      console.log('Proceed button pressed!');
 
       $('.payroll').html('<div id="page-loader" class="d-flex flex-column justify-content-center align-items-center d-none">'+
         '<div class="spinner-border text-dark mb-2" role="status"></div>'+
         '<span>Loading...</span>'+
         '</div>');
-      
+      // console.log('here');
       
       if ($("#payroll_type").val()=='' || $("#from").val()=='' || $("#to").val()==''){
         $('.payroll').html('');
         return;
       }
+      // console.log('123');
+
+
 
       var payroll = [];      
       payroll.push({ name: "payroll_type", value: $("#payroll_type").val()});
@@ -204,6 +199,8 @@ $(document).ready(function()
                 console.log("Proceed:success",res);
                 $('#myModal').modal('hide');
 
+
+                $('#payroll_id').val(res.payroll_id);
                 generate_dtr(res.payroll_id);
               
               } else {
@@ -225,11 +222,42 @@ $(document).ready(function()
     });
 
     $(document).on('input', '.am-in, .am-out, .pm-in, .pm-out', function () {
-      let $row = $(this).closest('tr');
-      let logs=[];
+      re_compute($(this).closest('tr'));
+    });
     
 
-      $(".btnSave").prop("disabled", true);
+    $(document).on('focus', '.editable', function () {
+        $('.editable').not(this).attr('contenteditable', false);
+        $(this).closest('tr').find('.editable').attr('contenteditable', true);
+    });
+
+    $(document).on('blur', '.editable', function () {
+        $('.editable').attr('contenteditable', true);
+    });
+
+    document.addEventListener("mousedown", function (e) {
+
+      const cell = e.target.closest(".editable");
+      if (!cell) return;
+
+      // Allow ONLY left click
+      if (e.button !== 0) {
+        e.preventDefault();
+        return;
+      }
+
+      // Make editable
+      cell.setAttribute("contenteditable", "true");
+      cell.focus();
+
+    });
+
+    function re_compute($row){
+      // let $row = $(this).closest('tr');
+
+      console.log('Re-compute');
+      let logs=[];
+       $(".btnSave").prop("disabled", true);
 
       $row.addClass('table-warning');
       logs.push({
@@ -249,10 +277,11 @@ $(document).ready(function()
           success: function(res) {
 
               
-              // console.log("res",res);
+              console.log("Compute2",res);
               if (res.status === 'success') {
                   
                 // console.log("Payroll",res);
+                // $row.find('.hours-worked').text(res.hours_worked);
                 $row.find('.hours-worked').text((res.hours_worked<0)?0:res.hours_worked);
                 $row.find('.hours-late').text(res.late_hours);
                 $row.find('.hours-undertime').text(res.undertime_hours);
@@ -268,111 +297,7 @@ $(document).ready(function()
              
           }
       });
-
-      
-
-        
-    });
-
-    $(document).on('focus', '.editable', function () {
-        $('.editable').not(this).attr('contenteditable', false);
-        $(this).closest('tr').find('.editable').attr('contenteditable', true);
-    });
-
-    $(document).on('blur', '.editable', function () {
-        $('.editable').attr('contenteditable', true);
-    });
-
-    $(document).on("contextmenu", "#timesheetTable td.editable", function(e) {
-        e.preventDefault();
-
-        selectedCell = $(this); // store clicked cell
-
-        const $row = selectedCell.closest("tr");
-        let vtext = selectedCell.text();
-        console.log(vtext);
-
-        $("#cellMenu").hide();
-        $("#autoFill").hide();
-
-        const menu =(vtext == "")? $("#autoFill"):$("#cellMenu");
-        
-        let left = e.pageX + 4;  // beside cursor
-        let top  = e.pageY + 4;
-
-        const menuWidth  = menu.outerWidth();
-        const menuHeight = menu.outerHeight();
-
-        // Prevent overflow right
-        if (left + menuWidth > $(window).width()) {
-            left = e.pageX - menuWidth - 4;
-        }
-
-        // Prevent overflow bottom
-        if (top + menuHeight > $(window).height() + $(window).scrollTop()) {
-            top = e.pageY - menuHeight - 4;
-        }
-
-        menu.css({
-            left: left + "px",
-            top: top + "px"
-        }).show();
-    });
-
-    $(document).on("click scroll", function () {
-        $("#cellMenu").hide();
-        $("#autoFill").hide();
-    });
-
-
-    $(document).on("click", ".dropdown-item", function () {
-      const action = $(this).data("action");
-
-      const $row = selectedCell.closest("tr");
-      let vtext = selectedCell.text();
-      console.log(vtext);
-
-      if (vtext == ""){
-
-      }
-
-      if (!selectedCell) return;
-
-      if (action === "am-in") {            
-        $row.find(".am-in").text(vtext);
-      }
-
-      if (action === "am-out") {
-        $row.find(".am-out").text(vtext);
-      }
-
-      if (action === "pm-in") {
-        $row.find(".pm-in").text(vtext);
-      }
- 
-      if (action === "pm-out") {
-        $row.find(".pm-out").text(vtext);
-      }
-      selectedCell.text('');
-
-
-      if (action === "auto-fill") {
-        
-        const classArray = selectedCell.attr("class").split(/\s+/);
-        let punch = classArray.at(-1);
-        console.log(punch); 
-
-
-        //get the company's working hours
-        if (punch==='am-in') $row.find('.'+punch).text('<?=session()->get('company')['in_am']?>');
-        if (punch==='am-out') $row.find('.'+punch).text('<?=session()->get('company')['out_am']?>');
-        if (punch==='pm-in') $row.find('.'+punch).text('<?=session()->get('company')['in_pm']?>');
-        if (punch==='pm-out') $row.find('.'+punch).text('<?=session()->get('company')['out_pm']?>');
-      }
-
-      $("#cellMenu").hide(); $("#autoFill").hide();
-    });
-
+    }
 
 
     function generate_dtr(payroll_id){
@@ -409,12 +334,15 @@ $(document).ready(function()
 
     function retreive_dtr(){
 
-      // $('#page-loader').removeClass('d-none'); // show
+      $('.payroll').html('<div id="page-loader" class="d-flex flex-column justify-content-center align-items-center d-none">'+
+          '<div class="spinner-border text-dark mb-2" role="status"></div>'+
+          '<span>Loading...</span>'+
+          '</div>');
       
       $.ajax({
             url: "<?= base_url('payroll/retreive'); ?>",
             method: "POST",
-            contentType: "application/json",
+            // contentType: "application/json",
             // data: JSON.stringify(payroll),
             success: function(res) {
 
@@ -422,12 +350,13 @@ $(document).ready(function()
                 // console.log("res",res);
                 if (res.status === 'success') {
                     
-                  console.log("Payroll",res);
+                  console.log("retreive_dtr",res);
                   
-                  $(".payroll").html(res.payroll.date_created);                
+                  $(".payroll").html(res.period);                
                 
                 } else {
                   alert('Save failed. '+ res.msg); 
+                  $(".payroll").html('');
                 }
                 
                 
@@ -495,89 +424,255 @@ $(document).ready(function()
     }
 
     document.addEventListener('click', function (e) {
+        
+        // Safety check
+        if (!e.target || !e.target.closest) return;
+
+        // Match the dynamic button
+        if (e.target.closest('.btnSave')) {
+          let wday=null;
+          let data=[];
+          payrollId = $('#payroll_id').val(); 
+          // let rows = [];
+
+          console.log("btnSave clicked");
           
-          // Safety check
-          if (!e.target || !e.target.closest) return;
-
-          // Match the dynamic button
-          if (e.target.closest('.btnSave')) {
-            let wday=null;
-            let data=[];
-            // let rows = [];
-
-            console.log("btnSave clicked");
+          $(".btnSave").prop("disabled", true);
             
-            $(".btnSave").prop("disabled", true);
+          $('#timesheetTable tbody tr').each(function() 
+          {
+              const row = $(this);
+              // console.log(row.find('.employee-name').text().trim());
+
+              if (row.find('.wday').text().trim()) wday=row.find('.wday').text().trim();
               
-            $('#timesheetTable tbody tr').each(function() 
-            {
-                const row = $(this);
-                // console.log(row.find('.employee-name').text().trim());
+              if (row.find('.employee-no').text().trim() !=''){
+                data.push({
+                  id: row.data('id'),   
+                  payroll_id: payrollId,
+                  date: wday,
+                  emp_no: row.find('.employee-no').text().trim(),
+                  am_in: row.find('.am-in').text().trim(),
+                  am_out: row.find('.am-out').text().trim(),
+                  pm_in: row.find('.pm-in').text().trim(),
+                  pm_out: row.find('.pm-out').text().trim(),
+                  hrs_worked: row.find('.hours-worked').text().trim(),
+                  late: row.find('.hours-late').text().trim(),
+                  undertime: row.find('.hours-undertime').text().trim(),
+                });
+              }           
+              
+          });
 
-                if (row.find('.wday').text().trim()) wday=row.find('.wday').text().trim();
-                
-                if (row.find('.employee-no').text().trim() !=''){
-                  data.push({
-                    id: row.data('id'),   
-                    payroll_id: payrollId,
-                    date: wday,
-                    emp_no: row.find('.employee-no').text().trim(),
-                    am_in: row.find('.am-in').text().trim(),
-                    am_out: row.find('.am-out').text().trim(),
-                    pm_in: row.find('.pm-in').text().trim(),
-                    pm_out: row.find('.pm-out').text().trim(),
-                    hrs_worked: row.find('.hours-worked').text().trim(),
-                    late: row.find('.hours-late').text().trim(),
-                    undertime: row.find('.hours-undertime').text().trim(),
-                  });
-                }           
-                
-            });
+          console.log('Data', data);
 
-            console.log('Data', data);
-
-            $.ajax({
-                url: "<?= base_url('payroll/store/dtr') ?>",
-                method: "POST",
-                contentType: "application/json",
-                data: JSON.stringify(data),
-                success: function(res) {
+          $.ajax({
+              url: "<?= base_url('payroll/store/dtr') ?>",
+              method: "POST",
+              contentType: "application/json",
+              data: JSON.stringify(data),
+              success: function(res) {
 
 
-                    // console.log("res",res);
-                    if (res.status === 'success') {
-                        
-                        console.log('Result',res.data);
-                        // window.location.href = "<?= base_url('rs/'); ?>";
-                    
+                  // console.log("res",res);
+                  if (res.status === 'success') {
+                      
+                      console.log('Result',res.data);
+                      // window.location.href = "<?= base_url('rs/'); ?>";
+                  
 
-                      alert('Changes saved successfully.');
-                        
-                    } else {
-                        alert('Save failed. '+ res.msg);
-                    }
+                    alert('Changes saved successfully.');
+                  } else {
+                      alert('Save failed. '+ res.msg);
+                  }
 
-                    $(".btnSave").prop("disabled", false);
-                }
-            });
-            console.log('Data', data);
-          }
-
-      });
+                  $(".btnSave").prop("disabled", false);
+              }
+          });
+          console.log('Data', data);
+        }
 
     });
 
+    
+
+    $(document).on("click scroll", function () {
+        $("#cellMenu").hide();
+    });
+
+    // $(document).on("contextmenu", "#timesheetTable td.editable", function(e) {
+    //     e.preventDefault();
+
+    //     selectedCell = $(this); // store clicked cell
+
+    //     const menu = $("#cellMenu");
+
+    //     let left = e.pageX + 4;  // beside cursor
+    //     let top  = e.pageY + 4;
+
+    //     const menuWidth  = menu.outerWidth();
+    //     const menuHeight = menu.outerHeight();
+
+    //     // Prevent overflow right
+    //     if (left + menuWidth > $(window).width()) {
+    //         left = e.pageX - menuWidth - 4;
+    //     }
+
+    //     // Prevent overflow bottom
+    //     if (top + menuHeight > $(window).height() + $(window).scrollTop()) {
+    //         top = e.pageY - menuHeight - 4;
+    //     }
+
+    //     menu.css({
+    //         left: left + "px",
+    //         top: top + "px"
+    //     }).show();
+    // });
+    $(document).on("contextmenu", "#timesheetTable td.editable", function(e) {
+        e.preventDefault();
+
+        selectedCell = $(this); // store clicked cell
+
+        const $row = selectedCell.closest("tr");
+        let vtext = selectedCell.text();
+        console.log(vtext);
+
+        $("#cellMenu").hide();
+        $("#autoFill").hide();
+
+        const menu =(vtext == "" || vtext == "00:00:00")? $("#autoFill"):$("#cellMenu");
+        
+        let left = e.pageX + 4;  // beside cursor
+        let top  = e.pageY + 4;
+
+        const menuWidth  = menu.outerWidth();
+        const menuHeight = menu.outerHeight();
+
+        // Prevent overflow right
+        if (left + menuWidth > $(window).width()) {
+            left = e.pageX - menuWidth - 4;
+        }
+
+        // Prevent overflow bottom
+        if (top + menuHeight > $(window).height() + $(window).scrollTop()) {
+            top = e.pageY - menuHeight - 4;
+        }
+
+        menu.css({
+            left: left + "px",
+            top: top + "px"
+        }).show();
+    });
+
+    // $(document).on("click", ".dropdown-item", function () {
+    //   const action = $(this).data("action");
+
+    //   const $row = selectedCell.closest("tr");
+    //   let vtext = selectedCell.text();
+    //   console.log(vtext);
+
+    //   if (!selectedCell) return;
+
+    //   if (action === "am-in") {            
+    //     $row.find(".am-in").text(vtext);
+    //   }
+
+    //   if (action === "am-out") {
+    //     $row.find(".am-out").text(vtext);
+    //   }
+
+    //   if (action === "pm-in") {
+    //     $row.find(".pm-in").text(vtext);
+    //   }
+
+    //   if (action === "pm-out") {
+    //     $row.find(".pm-out").text(vtext);
+    //   }
+    //   selectedCell.text('');
+
+    //   $("#cellMenu").hide();
+    // });
+    $(document).on("click", ".dropdown-item", function () {
+      const action = $(this).data("action");
+
+      const $row = selectedCell.closest("tr");
+      let vtext = selectedCell.text();
+      console.log(vtext);
+
+      if (vtext == ""){
+
+      }
+
+      if (!selectedCell) return;
+
+      if (action === "am-in") {            
+        $row.find(".am-in").text(vtext);
+      }
+
+      if (action === "am-out") {
+        $row.find(".am-out").text(vtext);
+      }
+
+      if (action === "pm-in") {
+        $row.find(".pm-in").text(vtext);
+      }
+ 
+      if (action === "pm-out") {
+        $row.find(".pm-out").text(vtext);
+      }
+      selectedCell.text('');
+
+
+      if (action === "auto-fill") {
+        
+        const classArray = selectedCell.attr("class").split(/\s+/);
+        let punch = classArray.at(-1);
+        console.log(punch); 
+
+
+        //get the company's working hours
+        if (punch==='am-in') $row.find('.'+punch).text('<?=session()->get('company')['in_am']?>');
+        if (punch==='am-out') $row.find('.'+punch).text('<?=session()->get('company')['out_am']?>');
+        if (punch==='pm-in') $row.find('.'+punch).text('<?=session()->get('company')['in_pm']?>');
+        if (punch==='pm-out') $row.find('.'+punch).text('<?=session()->get('company')['out_pm']?>');
+
+
+        re_compute($row);
+      }
+
+      $("#cellMenu").hide(); $("#autoFill").hide();
+    });
+
+
     document.getElementById('fab-bottom').onclick = () => {
-        window.scrollTo({
-            top: document.body.scrollHeight,
-            behavior: 'smooth'
-        });
+      window.scrollTo({
+          top: document.body.scrollHeight,
+          behavior: 'smooth'
+      });
 
 
     };
 
+});
 
 
 
+
+
+
+
+
+// Hide menu on normal click
+$(document).on("click", function () {
+    $("#cellMenu").hide();
+});
+
+
+
+
+
+
+</script>
+<?= $this->endSection() ?>
 </script>
 <?= $this->endSection() ?>

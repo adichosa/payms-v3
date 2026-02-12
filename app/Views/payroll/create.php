@@ -372,8 +372,8 @@ $(document).ready(function()
                 if (res.status === 'success') {
                     
                   // console.log("Payroll",res);
-                  
-                  $(".payroll").html(res.period);                
+                  retreive_dtr();
+                  // $(".payroll").html(res.period);                
                 
                 } else {
                   alert('Save failed. '+ res.msg);

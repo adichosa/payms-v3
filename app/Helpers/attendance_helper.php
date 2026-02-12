@@ -25,10 +25,10 @@ if (! function_exists('sanitizeLogs')) {
         $pm_in = $data['pm_in'];
         $pm_out = $data['pm_out'];
         
-        if ($temp_am_in < 8 || ($temp_am_in==8 && $temp_am_in_min <= $grace_period)) $am_in = '08:00';
-        if ($temp_am_out >= 12 && $temp_am_out_min>=1) $am_out = '12:00';
-        if ($temp_pm_in < 13 || ($temp_pm_in==13 && $temp_pm_in_min <= $grace_period)) $pm_in = '13:00';
-        if ($temp_pm_out >= 17 && $temp_pm_out_min>=1) $pm_out = '17:00';
+        if ($temp_am_in < 8 || ($temp_am_in==8 && $temp_am_in_min <= $grace_period)) $am_in = '08:00:00';
+        if ($temp_am_out >= 12 && $temp_am_out_min>=1) $am_out = '12:00:00';
+        if ($temp_pm_in < 13 || ($temp_pm_in==13 && $temp_pm_in_min <= $grace_period)) $pm_in = '13:00:00';
+        if ($temp_pm_out >= 17 && $temp_pm_out_min>=1) $pm_out = '17:00:00';
 
         return [
             'am_in' => $am_in,
@@ -52,7 +52,7 @@ if (! function_exists('computeLateHours')) {
         $lateSeconds = max(0, $actualTime - ($scheduledTime + $graceSeconds));
 
         return round($lateSeconds / 3600, 2);
-        // return round($lateSeconds / 60, 2);
+        
     }
 }
 
@@ -67,8 +67,8 @@ if (! function_exists('computeSessionUndertimeHours')) {
         // Undertime only if actual out is earlier than scheduled out
         $undertimeSeconds = max(0, $scheduledTime - $actualTime);
 
-        // return round($undertimeSeconds / 3600, 2);
-        return round($undertimeSeconds / 60, 2);
+        return round($undertimeSeconds / 3600, 2);
+       
     }
 }
 

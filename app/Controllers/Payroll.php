@@ -358,6 +358,19 @@ class Payroll extends BaseController
                 && (!empty($l['pm_out']) && $l['pm_out'] !='00:00:00'))         
                     $row['hrs_worked'] += timeDiffHours($l['pm_in'], $l['pm_out']);
 
+            $row['late'] = computeLateHours($l['am_in'], "08:00", $grace_period)
+                + computeLateHours($l['pm_in'], "13:00", $grace_period);
+
+            // $row['undertime'] = computeTotalUndertimeHours([$l]);
+
+            $row['undertime'] = computeTotalUndertimeHours([
+                'am_out' => $l['am_out'],
+                'pm_out' => $l['pm_out'],
+            ], [
+                'am_out' => session()->get('company')['out_am'],
+                'pm_out' => session()->get('company')['out_pm'],
+            ]);
+
             $dtr[$row['employee_name']][] = $row;
             
         }
@@ -443,35 +456,20 @@ class Payroll extends BaseController
             }
 
             foreach ($employees as $emp => $data) {
-                $amStart = strtotime("$date 08:05:00"); // grace applied
-                $pmStart = strtotime("$date 13:05:00");
-
                 $lateSeconds = 0;
-                $workedSeconds = 0;                
-                        
-                // AM late & work
-                if ($data['am_in']) {                    
-                    
-                    if ($data['am_in'] > $amStart) {
-                        $lateSeconds += @$data['am_in'] - $amStart;
-                    }
-                    
-                    if ($data['am_out']) {                        
-                        $workedSeconds += @$data['am_out'] - $data['am_in'];                        
-                    }
-                }
+                $hrsWorked = 0;  
+                $amHours=0;
+                $pmHours=0;   
+                
+                $grace_period = 5;
+                $l=sanitizeLogs([
+                    'am_in' => $data['am_in'],
+                    'am_out' => $data['am_out'],
+                    'pm_in' => $data['pm_in'],
+                    'pm_out' => $data['pm_out']
+                ],$grace_period);
 
-                // PM late & work
-                if ($data['pm_in']) {
-                    if ($data['pm_in'] > $pmStart) {
-                        $lateSeconds += $data['pm_in'] - $pmStart;
-                    }
-                    
-                    if ($data['pm_out']) {                        
-                        $workedSeconds += $data['pm_out'] - $data['pm_in'];                        
-                    }
-                } 
-
+                $hrsWorked = round($amHours+$pmHours,2);
                 $undertime = computeTotalUndertimeHours([
                     'am_out' => date('H:i', $data['am_out']),
                     'pm_out' => date('H:i', $data['pm_out']),
@@ -483,8 +481,6 @@ class Payroll extends BaseController
                 $e=@$this->employeeModel->where(['bio_id'=>$emp])->findAll()[0];
                 $e_name= @$e['last_name'] . ", " . @$e['first_name'];
 
-
-                
                 $dtr = [
                     'payroll_id'    => $payroll_id,
                     'date'  => $date,
@@ -494,7 +490,7 @@ class Payroll extends BaseController
                     'am_out' => $data['am_out'] ? date('H:i', $data['am_out']) : null,
                     'pm_in' => $data['pm_in'] ? date('H:i', $data['pm_in']) : null,
                     'pm_out' => $data['pm_out'] ? date('H:i', $data['pm_out']) : null,
-                    'hrs_worked' => 0, //round($workedSeconds / 3600, 2),
+                    'hrs_worked' => $hrsWorked,     //round($workedSeconds / 3600, 2),
                     'late' => 0,//round($lateSeconds / 3600, 2),
                     
                     'undertime' => 0,//round($undertime / 3600, 2),
@@ -513,10 +509,10 @@ class Payroll extends BaseController
             
                 $result[$date][] = $dtr;
             }
-
-            // return $this->response->setJSON($result);
-            
         }
+
+
+        return ;
     
         $raw = $this->payrolldtrModel
             ->select('payroll_dtr.*')

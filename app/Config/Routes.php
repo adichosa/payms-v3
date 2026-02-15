@@ -36,7 +36,7 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->post('delete-selected-children/', 'Employee::deleteSelectedChildren');
     $routes->post('delete-selected-benefits/', 'Employee::deleteSelectedBenefits');
     
-
+    $routes->post('upload-photo/', 'Employee::uploadPhoto');
     $routes->get('get-employees/', 'Employee::getEmployees');
 });
 

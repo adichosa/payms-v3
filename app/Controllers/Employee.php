@@ -131,23 +131,28 @@ class Employee extends Controller
 
         return view('employee/create', $data);
     }    
-    
+     
     public function store()
     {  
-        $data=  $this->request->getJSON(); 
+        $dataJson = $this->request->getPost('employee_data');
+        $data = json_decode($dataJson, true);
+        // return $this->response->setJSON(['status'=>'success', 'data'=>$data]);
+
+
+        // $data=  $this->request->getJSON(); 
         $emp_no = getValueByName($data, 'employee_no');
-       
+        // return $this->response->setJSON(['status'=>'success', 'emp_no'=>$emp_no]);
 
-        $exists = $this->employeeModel->where(['employee_no'=> $emp_no])->countAllResults() > 0;
+        // $exists = $this->employeeModel->where(['employee_no'=> $emp_no])->countAllResults() > 0;
 
-        if ($exists) {     
+        // if ($exists) {     
             
-            return $this->response->setJSON(['status' => 'error','msg'=>'Employee number is already in used!']);
-        } else {
+        //     return $this->response->setJSON(['status' => 'error','msg'=>'Employee number is already in used!']);
+        // } else {
           
             $this->employeeModel->save([
                 'company_id'                => (int) getValueByName($data, 'company_id'),  
-                'employee_no'               => $emp_no,
+                'employee_no'               => getValueByName($data, 'employee_no'),
                 'bio_id'                    => (int) getValueByName($data, 'bio_id'),
                 'last_name'                 => getValueByName($data, 'last_name'),
                 'first_name'                => getValueByName($data, 'first_name'),
@@ -176,7 +181,8 @@ class Employee extends Controller
                 'created_by'                => session()->get('user_id'),
             ]);
 
-            $emp_id = $this->employeeModel->getInsertID();         
+            $emp_id = $this->employeeModel->getInsertID();   
+
             $gov_nos = getValueByName($data, 'gov_nos');   
             $edu = getValueByName($data, 'edu_background');
             $skills = getValueByName($data, 'skills');
@@ -191,8 +197,47 @@ class Employee extends Controller
             $this->storeCompensation($emp_id,  $compensation);
             $this->storeEmpDetails($emp_id,  $emp_details);
 
-            return $this->response->setJSON(['status' => 'success', 'gov_nos'=>$gov_nos]);
-        }
+            $file = $this->request->getFile('photo');
+            // return $this->response->setJSON(['status' => 'success','file'=>$file->getName()]);
+
+
+            if ($file && $file->isValid()) {
+
+                $uploadPath = FCPATH . 'public/uploads/employees/';
+
+                // return $this->response->setJSON(['status' => 'success','upload_path'=>$uploadPath]);
+
+                if (!is_dir($uploadPath)) {
+                    mkdir($uploadPath, 0777, true);
+                }
+
+
+                $validationRule = [
+                    'photo' => [
+                        'label' => 'Image File',
+                        'rules' => 'is_image[photo]|mime_in[photo,image/jpg,image/webp,image/jpeg,image/png]|max_size[photo,2048]',
+                    ],
+                ];
+
+                if (!$this->validate($validationRule)) {
+                    return $this->response->setJSON([
+                        'status' => 'error',
+                        'msg' => $this->validator->getErrors()
+                    ]);
+                }
+
+                $newName = $file->getRandomName();
+                $file->move($uploadPath, $newName);
+
+                // Update employee with photo filename
+                $this->employeeModel->update($emp_id, [
+                    'photo' => $newName
+                ]);
+            }
+
+
+            return $this->response->setJSON(['status' => 'success']);
+        // }
     }    
 
     public function storeGovtNos($emp_id, $data)
@@ -290,12 +335,21 @@ class Employee extends Controller
 
         if (!empty($rows)){
             foreach ($rows as $row) {
-                $data = [
-                    'employee_id'           => $emp_id,
-                    'name'                  => $row->name,
-                    'frequency'             => $row->frequency,
-                    'amount'                => $row->amount,
-                ];
+                if (is_array($row)){
+                    $data = [
+                        'employee_id'           => $emp_id,
+                        'name'                  => $row['name'],
+                        'frequency'             => $row['frequency'],
+                        'amount'                => $row['amount'],
+                    ];
+                }else{
+                    $data = [
+                        'employee_id'           => $emp_id,
+                        'name'                  => $row->name,
+                        'frequency'             => $row->frequency,
+                        'amount'                => $row->amount,
+                    ];
+                }
 
                 if (empty($row->id) || $row->id === '—') {
                     $toInsert[] = $data;

@@ -18,6 +18,7 @@
     </thead>
     <tbody>
     <?php
+    if (!empty($employee['name_of_children'])){
     $children = unserialize(@$employee['name_of_children']);
     // dd($children);
     if (!empty($children)){
@@ -30,7 +31,7 @@
             <td width="5%" class="d-none">—</td>
             <td width="90%" contenteditable="true" class="name"><?=$child->name?></td>                
         </tr>
-    <?php }}?>
+    <?php }}}?>
 
     </tbody>
     <tfoot class="table">

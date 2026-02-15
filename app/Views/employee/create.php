@@ -1,8 +1,27 @@
 <?= $this->extend('main') ?>
 
-<?= $this->section('styles') ?>
+<?= $this->section('styles') ?>  
 <style>
-  
+  .file-btn {
+  display: inline-block;
+  padding: 10px 16px;
+  background: #0d6efd;
+  color: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.file-btn:hover {
+  background: #0b5ed7;
+}
+
+.file-name {
+  margin-left: 10px;
+  font-size: 14px;
+  color: #555;
+}
+
 
 </style>
 <?= $this->endSection() ?>
@@ -22,6 +41,40 @@
                     </h2>
                     <div id="info" class="accordion-collapse collapse show" data-bs-parent="#accordFlows" style="">
                         <div class="accordion-body">
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 d-flex justify-content-center">
+                                    <div class="p-2">
+                                        <!-- <label class="form-label justify-content-center">Employee Photo</label> -->
+
+                                        <div class="mb-2 text-center">
+                                            <img id="photoPreview"
+                                                src="<?= base_url('public/images/placeholder-profile-icon-8qmjk1094ijhbem9.png') ?>"
+                                                class="img-thumbnail"
+                                                style="width:150px;height:150px;object-fit:cover;">
+                                        </div>
+
+                                        <!-- <input type="file"
+                                            class=""
+                                            id="photo"
+                                            name="photo"
+                                            accept="image/*"> -->
+                                        <input type="file"
+                                            id="photo"
+                                            name="photo"
+                                            accept="image/*"
+                                            hidden>
+
+                                        <label for="photo" class="file-btn">
+                                        📷 Choose Photo
+                                        </label>
+
+                                        <span id="file-name" class="file-name">No file chosen</span>
+
+                                    </div>
+                                </div>
+                            </div>
+
+
                             <div class="row g-3 mb-3">           
                                 <div class="col-6 col-md-6">                                        
                                     <div class=" p-2">
@@ -565,6 +618,21 @@
     });
 
     $(document).ready(function() {
+
+        $('#photo').on('change', function () {
+            const file = this.files[0];
+
+            if (file) {
+                const reader = new FileReader();
+
+                reader.onload = function (e) {
+                    $('#photoPreview').attr('src', e.target.result);
+                }
+
+                reader.readAsDataURL(file);
+            }
+        });
+
         $('#company_id').select2({
             placeholder: 'Search or select a company',
             allowClear: true,
@@ -625,6 +693,9 @@
             console.log('Save button pressed!');
             
             $('.btnSave').prop('disabled', true);
+
+           
+
             //Push employee information
             var emp = [];
 
@@ -758,12 +829,34 @@
                 
             }); emp.push({ name: "benefits", value: rows});
 
-            console.log("Employee",emp);
+            console.log('emp', emp);
+            let formData = new FormData();
+
+            // Append your employee JSON
+            formData.append('employee_data', JSON.stringify(emp));
+
+            // Append photo file
+            let photoFiles = $('#photo')[0].files;
+            console.log('Photo File', photoFiles[0]);
+
+            if (photoFiles.length > 0) {
+                console.log('Photo File is not empty');
+                formData.append('photo', photoFiles[0]);
+                // formData.append('photo', photoFile);
+            }
+            
+         
+            // console.log("Employee",formData);
+
+            
             $.ajax({
                 url: "<?= base_url('employee/store'); ?>",
                 method: "POST",
-                contentType: "application/json",
-                data: JSON.stringify(emp),
+                // contentType: "application/json",
+                processData: false,
+                contentType: false,
+                // data: JSON.stringify(emp),
+                data:formData,
                 success: function(res) {
 
 
@@ -771,7 +864,7 @@
                     if (res.status === 'success') {
                         
                         console.log("success");
-                        window.location.href = "<?= base_url('employee/'); ?>";
+                        // window.location.href = "<?= base_url('employee/'); ?>";
                         $('.btnSave').prop('disabled', false);
 
 

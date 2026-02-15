@@ -145,9 +145,16 @@ if (!function_exists('getValueByName')){
     function getValueByName($array, $name) 
     {
         foreach ($array as $item) {
-            if ($item->name === $name) {
-                return $item->value;
+            if (is_array($item)){
+                if ($item['name'] == $name) {
+                    return $item['value'];
+                }
+            }else{
+                if ($item->name == $name) {
+                    return $item->value;
+                }
             }
+            
         }
         return null; // return null if not found
     }

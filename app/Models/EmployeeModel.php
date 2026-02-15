@@ -21,7 +21,7 @@ class EmployeeModel extends Model
         'emergency_contact_address',
         'phone_no','cellphone_no','email_address',
         'created_at','created_by',
-        'updated_at','updated_by'
+        'updated_at','updated_by','photo'
     ];
 
     public function search($searchTerm = '')

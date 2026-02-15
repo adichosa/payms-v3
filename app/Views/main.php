@@ -13,7 +13,7 @@
   <!--begin::Head-->
   <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <title>PayMS Beta 1.0 | Dashboard</title>
+    <title>PayMS Beta 1.0 | <?=$page_name?></title>
 
 
     <!--begin::Accessibility Meta Tags-->

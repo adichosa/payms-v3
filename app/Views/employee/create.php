@@ -97,7 +97,26 @@
                                 
                             </div>
 
-                            <div class="row g-3 mb-3">      
+                            <div class="row g-3 mb-3">    
+                                    
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Last *</label>
+                                        <input type="text" class="form-control" id="last" name="last" placeholder="">
+                                    </div> 
+                                </div>
+                                <div class="col-3 col-md-3">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">First *</label>
+                                        <input type="text" class="form-control" id="first" name="first" placeholder="">
+                                    </div>
+                                </div>
+                                <div class="col-2 col-md-2">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Middle</label>
+                                        <input type="text" class="form-control" id="middle" name="middle" placeholder="">
+                                    </div>
+                                </div> 
                                 <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Suffix</label>
@@ -118,24 +137,6 @@
                                         <option value="Engr">Engr</option>
                                         </select>
                                     </div> 
-                                </div>     
-                                <div class="col-3 col-md-3">                                        
-                                    <div class=" p-2">
-                                        <label for="code" class="form-label">Last *</label>
-                                        <input type="text" class="form-control" id="last" name="last" placeholder="">
-                                    </div> 
-                                </div>
-                                <div class="col-3 col-md-3">                                        
-                                    <div class=" p-2">
-                                        <label for="code" class="form-label">First *</label>
-                                        <input type="text" class="form-control" id="first" name="first" placeholder="">
-                                    </div>
-                                </div>
-                                <div class="col-2 col-md-2">                                        
-                                    <div class=" p-2">
-                                        <label for="code" class="form-label">Middle</label>
-                                        <input type="text" class="form-control" id="middle" name="middle" placeholder="">
-                                    </div>
                                 </div>                                
                                 <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">

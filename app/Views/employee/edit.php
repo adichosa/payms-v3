@@ -104,27 +104,7 @@
                             </div>
 
                             <div class="row g-3 mb-3">           
-                                <div class="col-2 col-md-2">                                        
-                                    <div class=" p-2">
-                                        <label for="code" class="form-label">Suffix</label>
-                                        <!-- <input type="text" class="form-control" id="last" name="last" placeholder=""> -->
-                                        <select class="form-control form-select" name="suffix" id="suffix">
-                                        <option value="" selected></option>
-                                        <option value="Jr">Jr</option>
-                                        <option value="Sr">Sr</option>
-                                        <option value="II">II</option>
-                                        <option value="III">III</option>
-                                        <option value="IV">IV</option>
-                                        <option value="V">V</option>
-                                        <option value="MD">MD</option>
-                                        <option value="RN">RN</option>
-                                        <option value="CPA">CPA</option>
-                                        <option value="Esq">Esq</option>
-                                        <option value="PhD">PhD</option>
-                                        <option value="Engr">Engr</option>
-                                        </select>
-                                    </div> 
-                                </div>   
+                                  
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Last *</label>
@@ -146,7 +126,27 @@
                                         value="<?=$employee['middle_name']?>">
                                     </div>
                                 </div>
-                                
+                                <div class="col-2 col-md-2">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Suffix</label>
+                                        <!-- <input type="text" class="form-control" id="last" name="last" placeholder=""> -->
+                                        <select class="form-control form-select" name="suffix" id="suffix">
+                                        <option value="" selected></option>
+                                        <option value="Jr">Jr</option>
+                                        <option value="Sr">Sr</option>
+                                        <option value="II">II</option>
+                                        <option value="III">III</option>
+                                        <option value="IV">IV</option>
+                                        <option value="V">V</option>
+                                        <option value="MD">MD</option>
+                                        <option value="RN">RN</option>
+                                        <option value="CPA">CPA</option>
+                                        <option value="Esq">Esq</option>
+                                        <option value="PhD">PhD</option>
+                                        <option value="Engr">Engr</option>
+                                        </select>
+                                    </div> 
+                                </div> 
                                 <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">
                                         <label for="nickname" class="form-label">Nickname</label>

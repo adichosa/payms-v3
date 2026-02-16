@@ -44,7 +44,8 @@
         <td class="d-none"><?= esc($e['id']) ?></td>
         <td><a href="<?=base_url('company/edit/'.@$e['company']['id'])?>" target="_blank"><?= esc(@$e['company']['company_code']) ?></a></td> 
         <td><?= esc(@$e['employee_no']) ?></td>    
-        <td><?= esc(@$e['last_name']) .", ".esc($e['first_name']) . ' ' .esc($e['middle_name']) ?></td> 
+        
+        <td><?= esc(@$e['last_name']) .", ".esc($e['first_name']) . ' ' .esc($e['middle_name']) . " " . esc(@$e['suffix']) ?></td> 
         <td><?= esc(@$e['employment_details'][0]['date_hired'])?></td>
         <td>
             <a href="<?= base_url('employee/edit/'.$e['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>

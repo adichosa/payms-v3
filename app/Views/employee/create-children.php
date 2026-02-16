@@ -29,7 +29,7 @@
         <tr data-id="—" class="new-row">
             <td width="5%"><input type="checkbox" class="row-check"></td>
             <td width="5%" class="d-none">—</td>
-            <td width="90%" contenteditable="true" class="name"><?=$child->name?></td>                
+            <td width="90%" contenteditable="true" class="name"><?=@$child->name?></td>                
         </tr>
     <?php }}}?>
 

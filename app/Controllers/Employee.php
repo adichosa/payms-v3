@@ -136,24 +136,20 @@ class Employee extends Controller
     {  
         $dataJson = $this->request->getPost('employee_data');
         $data = json_decode($dataJson, true);
-        // return $this->response->setJSON(['status'=>'success', 'data'=>$data]);
-
-
-        // $data=  $this->request->getJSON(); 
+        
         $emp_no = getValueByName($data, 'employee_no');
-        // return $this->response->setJSON(['status'=>'success', 'emp_no'=>$emp_no]);
+        $exists = $this->employeeModel->where(['employee_no'=> $emp_no])->countAllResults() > 0;
 
-        // $exists = $this->employeeModel->where(['employee_no'=> $emp_no])->countAllResults() > 0;
-
-        // if ($exists) {     
+        if ($exists) {     
             
-        //     return $this->response->setJSON(['status' => 'error','msg'=>'Employee number is already in used!']);
-        // } else {
+            return $this->response->setJSON(['status' => 'error','msg'=>'Employee number is already in used!']);
+        } else {
           
             $this->employeeModel->save([
                 'company_id'                => (int) getValueByName($data, 'company_id'),  
                 'employee_no'               => getValueByName($data, 'employee_no'),
                 'bio_id'                    => (int) getValueByName($data, 'bio_id'),
+                'suffix'                    => getValueByName($data, 'suffix'),
                 'last_name'                 => getValueByName($data, 'last_name'),
                 'first_name'                => getValueByName($data, 'first_name'),
                 'middle_name'               => getValueByName($data, 'middle_name'),
@@ -198,14 +194,9 @@ class Employee extends Controller
             $this->storeEmpDetails($emp_id,  $emp_details);
 
             $file = $this->request->getFile('photo');
-            // return $this->response->setJSON(['status' => 'success','file'=>$file->getName()]);
-
 
             if ($file && $file->isValid()) {
-
                 $uploadPath = FCPATH . 'public/uploads/employees/';
-
-                // return $this->response->setJSON(['status' => 'success','upload_path'=>$uploadPath]);
 
                 if (!is_dir($uploadPath)) {
                     mkdir($uploadPath, 0777, true);
@@ -237,8 +228,103 @@ class Employee extends Controller
 
 
             return $this->response->setJSON(['status' => 'success']);
-        // }
+        }
     }    
+
+     public function update($id)
+    {
+        try{
+            $dataJson = $this->request->getPost('employee_data');
+            $data = json_decode($dataJson, true);
+            
+            $emp_no = getValueByName($data, 'employee_no');
+            
+        
+            $this->employeeModel->update($id, [
+                    'company_id'                => (int) getValueByName($data, 'company_id'),  
+                    'employee_no'               => getValueByName($data, 'employee_no'),
+                    'bio_id'                    => (int) getValueByName($data, 'bio_id'),
+                    'suffix'                    => getValueByName($data, 'suffix'),
+                    'last_name'                 => getValueByName($data, 'last_name'),
+                    'first_name'                => getValueByName($data, 'first_name'),
+                    'middle_name'               => getValueByName($data, 'middle_name'),
+                    'nickname'                  => getValueByName($data, 'nickname'),
+                    'date_of_birth'             => getValueByName($data, 'date_of_birth'),
+                    'place_of_birth'            => getValueByName($data, 'place_of_birth'),
+                    'gender'                    => getValueByName($data, 'gender'),
+                    'civil_status'              => getValueByName($data, 'civil_status'),
+                    'nationality'               => getValueByName($data, 'nationality'),
+                    'religion'                  => getValueByName($data, 'religion'),
+                    'phone_no'                  => getValueByName($data, 'phone_no'),
+                    'cellphone_no'              => getValueByName($data, 'cellphone_no'),
+                    'email_address'             => getValueByName($data, 'email_address'),
+                    'name_of_spouse'            => getValueByName($data, 'name_of_spouse'),
+                    'name_of_children'          => serialize(getValueByName($data, 'name_of_children')),
+                    'weight'                    => getValueByName($data, 'weight'),
+                    'height'                    => getValueByName($data, 'height'),
+                    'address_1'                 => getValueByName($data, 'address_1'),
+                    'address_2'                 => getValueByName($data, 'address_2'),
+                    'emergency_contact_name'                    => getValueByName($data, 'emergency_contact_name'),
+                    'emergency_contact_number'                  => getValueByName($data, 'emergency_contact_no'),
+                    'emergency_contact_relationship'            => getValueByName($data, 'emergency_contact_relationship'),
+                    'emergency_contact_address'                 => getValueByName($data, 'emergency_contact_address'),
+                    
+                    'updated_by'                => session()->get('user_id'),
+                ]);
+            
+            
+            $gov_nos = getValueByName($data, 'gov_nos');   
+            $edu = getValueByName($data, 'edu_background');
+            $skills = getValueByName($data, 'skills');
+            $benefits = getValueByName($data, 'benefits');
+            $compensation = getValueByName($data, 'compensation');  
+            $emp_details = getValueByName($data, 'emp_details'); 
+
+            $this->storeGovtNos($id,  $gov_nos);
+            $this->storeEdu($id,  $edu);
+            $this->storeSkills($id,  $skills);
+            $this->storeBenefits($id,  $benefits);
+            $this->storeCompensation($id,  $compensation);
+            $this->storeEmpDetails($id,  $emp_details);
+        
+            $file = $this->request->getFile('photo');
+
+            if ($file && $file->isValid()) {
+                $uploadPath = FCPATH . 'public/uploads/employees/';
+
+                if (!is_dir($uploadPath)) {
+                    mkdir($uploadPath, 0777, true);
+                }
+
+
+                $validationRule = [
+                    'photo' => [
+                        'label' => 'Image File',
+                        'rules' => 'is_image[photo]|mime_in[photo,image/jpg,image/webp,image/jpeg,image/png]|max_size[photo,2048]',
+                    ],
+                ];
+
+                if (!$this->validate($validationRule)) {
+                    return $this->response->setJSON([
+                        'status' => 'error',
+                        'msg' => $this->validator->getErrors()
+                    ]);
+                }
+
+                $newName = $file->getRandomName();
+                $file->move($uploadPath, $newName);
+
+                // Update employee with photo filename
+                $this->employeeModel->update($id, [
+                    'photo' => $newName
+                ]);
+            }
+            
+            return $this->response->setJSON(['status' => 'success']);
+        }catch (Exception $e) {
+            return $this->response->setJSON(['status' => 'error', 'msg'=>'xxxx']);
+        }
+    }
 
     public function storeGovtNos($emp_id, $data)
     {   
@@ -408,58 +494,7 @@ class Employee extends Controller
         return view('employee/edit', $data);
     }
 
-    public function update($id)
-    {
-        $data=  $this->request->getJSON(); 
-        $this->employeeModel->update($id, [
-                'company_id'                => (int) getValueByName($data, 'company_id'),  
-                'employee_no'               => getValueByName($data, 'employee_no'),
-                'bio_id'                    => (int) getValueByName($data, 'bio_id'),
-                'last_name'                 => getValueByName($data, 'last_name'),
-                'first_name'                => getValueByName($data, 'first_name'),
-                'middle_name'               => getValueByName($data, 'middle_name'),
-                'nickname'                  => getValueByName($data, 'nickname'),
-                'date_of_birth'             => getValueByName($data, 'date_of_birth'),
-                'place_of_birth'            => getValueByName($data, 'place_of_birth'),
-                'gender'                    => getValueByName($data, 'gender'),
-                'civil_status'              => getValueByName($data, 'civil_status'),
-                'nationality'               => getValueByName($data, 'nationality'),
-                'religion'                  => getValueByName($data, 'religion'),
-                'phone_no'                  => getValueByName($data, 'phone_no'),
-                'cellphone_no'              => getValueByName($data, 'cellphone_no'),
-                'email_address'             => getValueByName($data, 'email_address'),
-                'name_of_spouse'            => getValueByName($data, 'name_of_spouse'),
-                'name_of_children'          => serialize(getValueByName($data, 'name_of_children')),
-                'weight'                    => getValueByName($data, 'weight'),
-                'height'                    => getValueByName($data, 'height'),
-                'address_1'                 => getValueByName($data, 'address_1'),
-                'address_2'                 => getValueByName($data, 'address_2'),
-                'emergency_contact_name'                    => getValueByName($data, 'emergency_contact_name'),
-                'emergency_contact_number'                  => getValueByName($data, 'emergency_contact_no'),
-                'emergency_contact_relationship'            => getValueByName($data, 'emergency_contact_relationship'),
-                'emergency_contact_address'                 => getValueByName($data, 'emergency_contact_address'),
-                
-                'updated_by'                => session()->get('user_id'),
-            ]);
-        
-        
-        $gov_nos = getValueByName($data, 'gov_nos');   
-        $edu = getValueByName($data, 'edu_background');
-        $skills = getValueByName($data, 'skills');
-        $benefits = getValueByName($data, 'benefits');
-        $compensation = getValueByName($data, 'compensation');  
-        $emp_details = getValueByName($data, 'emp_details'); 
-
-        $this->storeGovtNos($id,  $gov_nos);
-        $this->storeEdu($id,  $edu);
-        $this->storeSkills($id,  $skills);
-        $this->storeBenefits($id,  $benefits);
-        $this->storeCompensation($id,  $compensation);
-        $this->storeEmpDetails($id,  $emp_details);
-    
-        
-        return $this->response->setJSON(['status' => 'success']);
-    }
+   
 
     public function delete($id)
     {

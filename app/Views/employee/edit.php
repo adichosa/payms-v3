@@ -2,7 +2,26 @@
 
 <?= $this->section('styles') ?>
 <style>
-  
+    .file-btn {
+  display: inline-block;
+  padding: 10px 16px;
+  background: #0d6efd;
+  color: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.file-btn:hover {
+  background: #0b5ed7;
+}
+
+.file-name {
+  margin-left: 10px;
+  font-size: 14px;
+  color: #555;
+}
+
 
 </style>
 <?= $this->endSection() ?>
@@ -22,6 +41,41 @@
                     </h2>
                     <div id="info" class="accordion-collapse collapse show" data-bs-parent="#accordFlows" style="">
                         <div class="accordion-body">
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 d-flex justify-content-center">
+                                    <div class="p-2">
+                                        <!-- <label class="form-label justify-content-center">Employee Photo</label> -->
+
+                                        <div class="mb-2 text-center">
+                                            <?php
+                                            $photo = $employee['photo']; // filename from DB
+                                            $uploadPath = FCPATH . 'public/uploads/employees/'; // filesystem path
+                                            $defaultImage = base_url('public/images/placeholder-profile-icon-8qmjk1094ijhbem9.png'); // default holder
+                                            ?>
+                                            <img id="photoPreview" src="<?php 
+                                                // Check if photo exists and is not empty
+                                                echo (!empty($photo) && file_exists($uploadPath . $photo)) 
+                                                    ? base_url('public/uploads/employees/' . $photo) 
+                                                    : $defaultImage; 
+                                            ?>" alt="Employee Photo" style="width:150px;height:150px;object-fit:cover;"
+                                            class="img-thumbnail">
+                                        </div>
+                                        
+                                        <input type="file"
+                                            id="photo"
+                                            name="photo"
+                                            accept="image/*"
+                                            hidden>
+
+                                        <label for="photo" class="file-btn">
+                                        📷 Choose Photo
+                                        </label>
+
+                                        <span id="file-name" class="file-name d-none">No file chosen</span>
+
+                                    </div>
+                                </div>
+                            </div>
                             <div class="row g-3 mb-3">           
                                 <div class="col-6 col-md-6">                                        
                                     <div class=" p-2">
@@ -50,6 +104,27 @@
                             </div>
 
                             <div class="row g-3 mb-3">           
+                                <div class="col-2 col-md-2">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Suffix</label>
+                                        <!-- <input type="text" class="form-control" id="last" name="last" placeholder=""> -->
+                                        <select class="form-control form-select" name="suffix" id="suffix">
+                                        <option value="" selected></option>
+                                        <option value="Jr">Jr</option>
+                                        <option value="Sr">Sr</option>
+                                        <option value="II">II</option>
+                                        <option value="III">III</option>
+                                        <option value="IV">IV</option>
+                                        <option value="V">V</option>
+                                        <option value="MD">MD</option>
+                                        <option value="RN">RN</option>
+                                        <option value="CPA">CPA</option>
+                                        <option value="Esq">Esq</option>
+                                        <option value="PhD">PhD</option>
+                                        <option value="Engr">Engr</option>
+                                        </select>
+                                    </div> 
+                                </div>   
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Last *</label>
@@ -64,7 +139,7 @@
                                         value="<?=$employee['first_name']?>">
                                     </div>
                                 </div>
-                                <div class="col-3 col-md-3">                                        
+                                <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Middle</label>
                                         <input type="text" class="form-control" id="middle" name="middle" 
@@ -72,7 +147,7 @@
                                     </div>
                                 </div>
                                 
-                                <div class="col-3 col-md-3">                                        
+                                <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">
                                         <label for="nickname" class="form-label">Nickname</label>
                                         <input type="text" class="form-control" id="nickname" name="nickname" 
@@ -269,28 +344,28 @@
                                     <div class=" p-2">
                                         <label for="code" class="form-label">SSS No</label>
                                         <input type="text" class="form-control" id="sss" name="sss" 
-                                        value="<?=$employee['gov_nos']['sss_no']?>">
+                                        value="<?=@$employee['gov_nos']['sss_no']?>">
                                     </div> 
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Philhealth No</label>
                                         <input type="text" class="form-control" id="philhealth" name="philhealth" 
-                                        value="<?=$employee['gov_nos']['philhealth_no']?>">
+                                        value="<?=@$employee['gov_nos']['philhealth_no']?>">
                                     </div>
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Pag-ibig No</label>
                                         <input type="text" class="form-control" id="pagibig" name="pagibig" 
-                                        value="<?=$employee['gov_nos']['pag_ibig_no']?>">
+                                        value="<?=@$employee['gov_nos']['pag_ibig_no']?>">
                                     </div>
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">TIN No</label>
                                         <input type="text" class="form-control" id="tin" name="tin" 
-                                        value="<?=$employee['gov_nos']['tin_no']?>">
+                                        value="<?=@$employee['gov_nos']['tin_no']?>">
                                     </div>
                                 </div>
                             </div>
@@ -300,28 +375,28 @@
                                     <div class=" p-2">
                                         <label for="code" class="form-label">LTO License No</label>
                                         <input type="text" class="form-control" id="lto_no" name="lto_no" 
-                                        value="<?=$employee['gov_nos']['lto_no']?>">
+                                        value="<?=@$employee['gov_nos']['lto_no']?>">
                                     </div> 
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">LTO Expiration Date</label>
                                         <input type="date" class="form-control" id="lto_exp" name="lto_exp" 
-                                        value="<?=$employee['gov_nos']['lto_exp']?>">
+                                        value="<?=@$employee['gov_nos']['lto_exp']?>">
                                     </div>
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">PRC no</label>
                                         <input type="text" class="form-control" id="prc_no" name="prc_no" 
-                                        value="<?=$employee['gov_nos']['prc_no']?>">
+                                        value="<?=@$employee['gov_nos']['prc_no']?>">
                                     </div>
                                 </div>
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">PRC Expiration Date</label>
                                         <input type="date" class="form-control" id="prc_exp" name="prc_exp" 
-                                        value="<?=$employee['gov_nos']['prc_exp']?>">
+                                        value="<?=@$employee['gov_nos']['prc_exp']?>">
                                     </div>
                                 </div>
                             </div>
@@ -384,10 +459,10 @@
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Status</label>                                        
                                         <select class="form-control form-select" name="status" id="status">
-                                            <option value="probationary" <?=($employee['employment_details']['status']=='probationary')?'selected':''?>>Probationary</option>
-                                            <option value="regular" <?=($employee['employment_details']['status']=='regular')?'selected':''?>>Regular</option>
-                                            <option value="contractual" <?=($employee['employment_details']['status']=='contractual')?'selected':''?>>Contractual</option>
-                                            <option value="inactive" <?=($employee['employment_details']['status']=='inactive')?'selected':''?>>Inactive</option>
+                                            <option value="probationary" <?=(@$employee['employment_details']['status']=='probationary')?'selected':''?>>Probationary</option>
+                                            <option value="regular" <?=(@$employee['employment_details']['status']=='regular')?'selected':''?>>Regular</option>
+                                            <option value="contractual" <?=(@$employee['employment_details']['status']=='contractual')?'selected':''?>>Contractual</option>
+                                            <option value="inactive" <?=(@$employee['employment_details']['status']=='inactive')?'selected':''?>>Inactive</option>
                                         </select>
                                     </div> 
                                 </div>
@@ -395,14 +470,14 @@
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Date Hired</label>
                                         <input type="date" class="form-control" id="date_hired" name="date_hired" 
-                                        value="<?=$employee['employment_details']['date_hired']?>">
+                                        value="<?=@$employee['employment_details']['date_hired']?>">
                                     </div>
                                 </div>
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Regularization Date</label>
                                         <input type="date" class="form-control" id="reg_date" name="reg_date" 
-                                        value="<?=$employee['employment_details']['regularization_date']?>">
+                                        value="<?=@$employee['employment_details']['regularization_date']?>">
                                     </div>
                                 </div>
                                 
@@ -414,7 +489,7 @@
                                         <label for="code" class="form-label">Department</label>                                        
                                         <select class="form-control form-select" name="department_id" id="department_id">
                                             <?php foreach ($departments as $key => $d) {?>
-                                            <option value="<?=$d['id']?>" <?=($employee['employment_details']['department_id']==$d['id'])?'selected':''?>><?=$d['code']?></option>
+                                            <option value="<?=@$d['id']?>" <?=(@$employee['employment_details']['department_id']==$d['id'])?'selected':''?>><?=$d['code']?></option>
                                             <?php }?>
                                         </select>
                                     </div> 
@@ -424,7 +499,7 @@
                                         <label for="position_id" class="form-label">Position</label>
                                         <select class="form-control form-select" name="position_id" id="position_id">
                                             <?php foreach ($positions as $key => $p) {?>
-                                            <option value="<?=$p['id']?>" <?=($employee['employment_details']['position_id']==$p['id'])?'selected':''?>><?=$p['code']?></option>
+                                            <option value="<?=@$p['id']?>" <?=(@$employee['employment_details']['position_id']==$p['id'])?'selected':''?>><?=$p['code']?></option>
                                             <?php }?>
                                             
                                         </select>
@@ -447,7 +522,7 @@
                                     <div class=" p-2">
                                         <label for="work_loc" class="form-label">Work Location</label>                                        
                                         <input type="text" class="form-control" id="work_loc" name="work_loc" 
-                                        value="<?=$employee['employment_details']['work_location']?>">
+                                        value="<?=@$employee['employment_details']['work_location']?>">
                                     </div> 
                                 </div>
                                
@@ -458,8 +533,8 @@
                                     <div class=" p-2">
                                         <label for="emp_type" class="form-label">Employment Type</label>                                        
                                         <select class="form-select" id="emp_type" name="emp_type">
-                                            <option value="full-time" <?=($employee['employment_details']['employment_type']=='full-time')?'selected':''?>>Full-time</option>
-                                            <option value="part-time" <?=($employee['employment_details']['employment_type']=='part-time')?'selected':''?>>Part-time</option>
+                                            <option value="full-time" <?=(@$employee['employment_details']['employment_type']=='full-time')?'selected':''?>>Full-time</option>
+                                            <option value="part-time" <?=(@$employee['employment_details']['employment_type']=='part-time')?'selected':''?>>Part-time</option>
                                             
                                         </select>
                                     </div> 
@@ -468,7 +543,7 @@
                                     <div class=" p-2">
                                         <label for="work_sked" class="form-label">Work Schedule</label>                                        
                                         <input type="text" class="form-control" id="work_sked" name="work_sked" 
-                                        value="<?=$employee['employment_details']['work_schedule']?>">
+                                        value="<?=@$employee['employment_details']['work_schedule']?>">
                                     </div> 
                                 </div>
                                
@@ -492,9 +567,9 @@
                                     <div class=" p-2">
                                         <label for="pay_frequency" class="form-label">Pay Frequency</label>
                                         <select class="form-control form-select" name="pay_frequency" id="pay_frequency">
-                                            <option value="weekly" <?=($employee['compensation']['pay_frequency']=='weekly')?'selected':''?>>Weekly</option>
-                                            <option value="semi-monthly" <?=($employee['compensation']['pay_frequency']=='semi-monthly')?'selected':''?>>Semi-monthly</option>
-                                            <option value="monthly" <?=($employee['compensation']['pay_frequency']=='monthly')?'selected':''?>>Monthly</option>
+                                            <option value="weekly" <?=(@$employee['compensation']['pay_frequency']=='weekly')?'selected':''?>>Weekly</option>
+                                            <option value="semi-monthly" <?=(@$employee['compensation']['pay_frequency']=='semi-monthly')?'selected':''?>>Semi-monthly</option>
+                                            <option value="monthly" <?=(@$employee['compensation']['pay_frequency']=='monthly')?'selected':''?>>Monthly</option>
                                         </select>
                                     </div> 
                                 </div>
@@ -502,9 +577,9 @@
                                     <div class=" p-2">
                                         <label for="tax_status" class="form-label">Tax Status</label>
                                         <select class="form-control form-select" name="tax_status" id="tax_status">
-                                            <option value="single" <?=($employee['compensation']['tax_status']=='single')?'selected':''?>>Single</option>
-                                            <option value="married" <?=($employee['compensation']['tax_status']=='married')?'selected':''?>>Married</option>
-                                            <option value="with dependents" <?=($employee['compensation']['tax_status']=='with dependents')?'selected':''?>>With Dependents</option>
+                                            <option value="single" <?=(@$employee['compensation']['tax_status']=='single')?'selected':''?>>Single</option>
+                                            <option value="married" <?=(@$employee['compensation']['tax_status']=='married')?'selected':''?>>Married</option>
+                                            <option value="with dependents" <?=(@$employee['compensation']['tax_status']=='with dependents')?'selected':''?>>With Dependents</option>
                                         </select>
                                     </div> 
                                 </div>                                
@@ -515,21 +590,21 @@
                                     <div class=" p-2">
                                         <label for="basic_pay" class="form-label">Basic Pay</label>
                                         <input type="number" class="form-control" id="basic_pay" name="basic_pay" 
-                                        value="<?=$employee['compensation']['basic_pay']?>">
+                                        value="<?=@$employee['compensation']['basic_pay']?>">
                                     </div>
                                 </div>  
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="rate" class="form-label">Monthly Pay</label>
                                         <input type="number" class="form-control" id="rate" name="rate" 
-                                        value="<?=$employee['compensation']['monthly_pay']?>">
+                                        value="<?=@$employee['compensation']['monthly_pay']?>">
                                     </div>
                                 </div>  
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="bank_acc_no" class="form-label">Bank Account No</label>
                                         <input type="text" class="form-control" id="bank_acc_no" name="bank_acc_no" 
-                                        value="<?=$employee['compensation']['bank_acc_no']?>">
+                                        value="<?=@$employee['compensation']['bank_acc_no']?>">
                                     </div>
                                 </div>     
                             </div>
@@ -656,9 +731,23 @@
         var defaultClient= new Option('<?=@$employee['employment_details']['immediate_supervisor']['first_name'] ." ". @$employee['employment_details']['immediate_supervisor']['last_name']?>', '<?=@$employee['employment_details']['immediate_supervisor']['id']?>', true, true);
         $('#im_supervisor').append(defaultClient).trigger('change');
 
-                 
+        $('#suffix').val('<?=$employee['suffix']?>');            
+        $('#photo').on('change', function() {
 
-        
+        console.log("Photo is being replaced!");
+            const file = this.files[0];
+            console.log("File", file);
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+
+                    console.log('e', e.target.result);
+                    $('#photoPreview').attr('src', e.target.result); // update preview
+                }
+                reader.readAsDataURL(file); // read the file as base64
+            }
+        });
+            
        
         $('.btnSave').on('click', function() {
             console.log('Save button pressed!');
@@ -669,6 +758,7 @@
             emp.push({ name: "company_id", value: $("#company_id").val()});
             emp.push({ name: "employee_no", value: $("#emp_no").val()});
             emp.push({ name: "bio_id", value: $("#bio_id").val()});
+            emp.push({ name: "suffix", value: $("#suffix").val()});
             emp.push({ name: "last_name", value: $("#last").val()});            
             emp.push({ name: "middle_name", value: $("#middle").val()});
             emp.push({ name: "first_name", value: $("#first").val()});
@@ -797,12 +887,29 @@
                 
             }); emp.push({ name: "benefits", value: rows});
 
+
+            let formData = new FormData();
+
+            // Append your employee JSON
+            formData.append('employee_data', JSON.stringify(emp));
+
+            // Append photo file
+            let photoFiles = $('#photo')[0].files;
+            console.log('Photo File', photoFiles[0]);
+
+            if (photoFiles.length > 0) {
+                console.log('Photo File is not empty');
+                formData.append('photo', photoFiles[0]);
+                // formData.append('photo', photoFile);
+            }    
+
             console.log("Employee (edit mode)",emp);
             $.ajax({
                 url: "<?= base_url('employee/update/'.$employee['id']); ?>",
                 method: "POST",
-                contentType: "application/json",
-                data: JSON.stringify(emp),
+                processData: false,
+                contentType: false,                
+                data:formData,
                 success: function(res) {
 
 
@@ -815,7 +922,7 @@
 
 
                     } else {
-                        alert('Save failed. '+ res.msg);
+                        alert('Save failed. '+ res.msg.photo);
                     }
                 }
             });
@@ -1126,40 +1233,13 @@
 
     // Initialize Select2 for all category dropdowns
     function initSelect2() {
-        // $('.level-select').each(function() {
-        //     const $select = $(this);
-        //     const selected = $select.data('selected');
-            
-
-        //     $select.select2({
-        //         // theme: 'bootstrap5',
-        //         ajax: {
-        //             url: "<?= base_url('employee/fetch-edu'); ?>",
-        //             dataType: 'json',                        
-        //             processResults: data => data,
-
-        //             data: function (params) {
-        //                 return {
-        //                 search: params.term // search term from user input
-        //                 };
-        //             },
-        //         },
-        //         dropdownParent: $("#eduTable")
-        //     });                
-
-        //     if (selected) {
-        //         $.getJSON("<?= base_url('employee/fetch-edu'); ?>", function(data) {
-        //         const found = data.results.find(c => c.id == selected);
-        //         if (found) {
-        //             const option = new Option(found.text, found.id, true, true);
-        //             $select.append(option).trigger('change');
-        //         }
-        //         });
-        //     }
-        // });
+        
 
         
     }
+
+    
+
 
 
 

@@ -7,7 +7,7 @@
     <?php endif; ?>
     <?php if (session()->getFlashdata('error')): ?>
         <div class="alert alert-danger"><?= session()->getFlashdata('error') ?></div>
-    <?php endif; ?>
+    <?php endif; ?> 
         
     <a href="<?= base_url('employee/create') ?>" class="btn btn-primary mb-3 <?=GotAccess('Employee',0,0,1)?>">
         <i class="bi bi-plus"></i> Create New Employee

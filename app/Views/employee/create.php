@@ -53,11 +53,6 @@
                                                 style="width:150px;height:150px;object-fit:cover;">
                                         </div>
 
-                                        <!-- <input type="file"
-                                            class=""
-                                            id="photo"
-                                            name="photo"
-                                            accept="image/*"> -->
                                         <input type="file"
                                             id="photo"
                                             name="photo"
@@ -68,7 +63,7 @@
                                         📷 Choose Photo
                                         </label>
 
-                                        <span id="file-name" class="file-name">No file chosen</span>
+                                        <span id="file-name" class="file-name d-none">No file chosen</span>
 
                                     </div>
                                 </div>
@@ -102,7 +97,28 @@
                                 
                             </div>
 
-                            <div class="row g-3 mb-3">           
+                            <div class="row g-3 mb-3">      
+                                <div class="col-2 col-md-2">                                        
+                                    <div class=" p-2">
+                                        <label for="code" class="form-label">Suffix</label>
+                                        <!-- <input type="text" class="form-control" id="last" name="last" placeholder=""> -->
+                                        <select class="form-control form-select" name="suffix" id="suffix">
+                                        <option value="" selected></option>
+                                        <option value="Jr">Jr</option>
+                                        <option value="Sr">Sr</option>
+                                        <option value="II">II</option>
+                                        <option value="III">III</option>
+                                        <option value="IV">IV</option>
+                                        <option value="V">V</option>
+                                        <option value="MD">MD</option>
+                                        <option value="RN">RN</option>
+                                        <option value="CPA">CPA</option>
+                                        <option value="Esq">Esq</option>
+                                        <option value="PhD">PhD</option>
+                                        <option value="Engr">Engr</option>
+                                        </select>
+                                    </div> 
+                                </div>     
                                 <div class="col-3 col-md-3">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Last *</label>
@@ -115,13 +131,13 @@
                                         <input type="text" class="form-control" id="first" name="first" placeholder="">
                                     </div>
                                 </div>
-                                <div class="col-3 col-md-3">                                        
+                                <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">
                                         <label for="code" class="form-label">Middle</label>
                                         <input type="text" class="form-control" id="middle" name="middle" placeholder="">
                                     </div>
                                 </div>                                
-                                <div class="col-3 col-md-3">                                        
+                                <div class="col-2 col-md-2">                                        
                                     <div class=" p-2">
                                         <label for="nickname" class="form-label">Nickname</label>
                                         <input type="text" class="form-control" id="nickname" name="nickname" placeholder="">
@@ -702,6 +718,7 @@
             emp.push({ name: "company_id", value: $("#company_id").val()});
             emp.push({ name: "employee_no", value: $("#emp_no").val()});
             emp.push({ name: "bio_id", value: $("#bio_id").val()});
+            emp.push({ name: "suffix", value: $("#suffix").val()}); 
             emp.push({ name: "last_name", value: $("#last").val()});            
             emp.push({ name: "middle_name", value: $("#middle").val()});
             emp.push({ name: "first_name", value: $("#first").val()});
@@ -843,19 +860,16 @@
                 console.log('Photo File is not empty');
                 formData.append('photo', photoFiles[0]);
                 // formData.append('photo', photoFile);
-            }
-            
+            }            
          
             // console.log("Employee",formData);
 
             
             $.ajax({
                 url: "<?= base_url('employee/store'); ?>",
-                method: "POST",
-                // contentType: "application/json",
+                method: "POST",                
                 processData: false,
-                contentType: false,
-                // data: JSON.stringify(emp),
+                contentType: false,                
                 data:formData,
                 success: function(res) {
 
@@ -864,7 +878,7 @@
                     if (res.status === 'success') {
                         
                         console.log("success");
-                        // window.location.href = "<?= base_url('employee/'); ?>";
+                        window.location.href = "<?= base_url('employee/'); ?>";
                         $('.btnSave').prop('disabled', false);
 
 

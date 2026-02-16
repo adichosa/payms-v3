@@ -129,12 +129,7 @@
                                         <option value="III">III</option>
                                         <option value="IV">IV</option>
                                         <option value="V">V</option>
-                                        <option value="MD">MD</option>
-                                        <option value="RN">RN</option>
-                                        <option value="CPA">CPA</option>
-                                        <option value="Esq">Esq</option>
-                                        <option value="PhD">PhD</option>
-                                        <option value="Engr">Engr</option>
+                                        
                                         </select>
                                     </div> 
                                 </div>                                

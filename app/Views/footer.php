@@ -132,6 +132,29 @@
       ></script>
 
       <script src="<?=base_url('public/js/custom.js')?>"></script>
+
+
+
+      <script>
+        
+        function runTask() {
+            
+
+            
+
+            console.log('Here');
+        }
+
+        // Run every 10 seconds
+        setInterval(runTask, 10000);
+
+
+      </script>
+
+
+
+          
+          
       <?= $this->renderSection('scripts') ?>
       
   </body>

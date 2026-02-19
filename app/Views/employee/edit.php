@@ -608,7 +608,7 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-12 col-md-12">                                        
                                     <div class=" p-2">
-                                        <label for="" class="form-label"><b>Benifits</b></label>
+                                        <label for="" class="form-label"><b>Benefits</b></label>
                                         <?=view('employee/create-benefits',[])?>
                                     </div>
                                 </div>

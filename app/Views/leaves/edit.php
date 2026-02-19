@@ -129,7 +129,7 @@
         <div class="accordion" id="detailsAccordion">
             <div class="accordion-item">
                 <h2 class="accordion-header">
-                <button class="accordion-button" data-bs-toggle="collapse" data-bs-target="#details">
+                <button class="accordion-button" data-bs-toggle="collapse" data-bs-target="#details" type="button">
                     Leave Details
                 </button>
                 </h2>
@@ -139,7 +139,7 @@
                         <div class="col-12 col-md-12">  
                             <div class="p-1">  
                                 <div class="row">
-                                    <div class="col-md-6">
+                                    <div class="col-md-12">
                                         <div class="p-1">
                                             <div class="btn-group" role="group" aria-label="Options">
                                             <input type="radio" class="btn-check" name="leave_type" id="sl" value="sl" autocomplete="off" <?=($leave['leave_type']=='sl')?'checked':''?>>
@@ -148,26 +148,23 @@
                                             <input type="radio" class="btn-check" name="leave_type" id="vl" value="vl" autocomplete="off" <?=($leave['leave_type']=='vl')?'checked':''?>>
                                             <label class="btn btn-outline-primary" for="vl">Vacation Leave</label>
 
-                                            
+                                            <input type="radio" class="btn-check" name="leave_type" id="pl" value="pl" autocomplete="off" <?=($leave['leave_type']=='pl')?'checked':''?>>
+                                            <label class="btn btn-outline-primary" for="pl">Personal Leave</label>
+
+                                            <input type="radio" class="btn-check" name="leave_type" id="mpl" value="mpl" autocomplete="off" <?=($leave['leave_type']=='mpl')?'checked':''?>>
+                                            <label class="btn btn-outline-primary" for="mpl">Maternity/Paternity Leave</label>
+
+                                            <input type="radio" class="btn-check" name="leave_type" id="bl" value="bl" autocomplete="off" <?=($leave['leave_type']=='bl')?'checked':''?>>
+                                            <label class="btn btn-outline-primary" for="bl">Bereavement Leave</label>
+
+                                            <input type="radio" class="btn-check" name="leave_type" id="ol" value="ol" autocomplete="off" <?=($leave['leave_type']=='ol')?'checked':''?>>
+                                            <label class="btn btn-outline-primary" for="ol">Other</label>
                                             </div>
 
                                         </div>
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <div class="p-1">
-                                            <div class="mb-3">
-                                            <label for="employee" class="form-label">Leave Status</label>
-                                            <select class="form-select" id="leave_status" name="leave_status">
-                                                <option selected disabled>Choose...</option>
-                                                <option value="approved" <?=($leave['leave_status']=="approved")?"selected":""?>>Approved</option>
-                                                <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
-                                                <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
-                                            </select>
-                                            </div>
-
-                                        </div>
-                                    </div>
+                                    
                                 </div>
                             </div>
                         </div>
@@ -177,7 +174,7 @@
                         <div class="col-12 col-md-12">  
                             <div class="p-1">  
                                 <div class="row">
-                                    <div class="col-md-4">
+                                    <div class="col-md-3">
                                         <div class="p-1">
                                              <label for="department" class="form-label">Start Date of Leave</label>
                                             <div class="input-group mb-3">
@@ -188,7 +185,7 @@
 
                                         </div>
                                     </div>
-                                    <div class="col-md-4">
+                                    <div class="col-md-3">
                                         <div class="p-1">
                                              <label for="department" class="form-label">End Date of Leave</label>
                                             <div class="input-group mb-3">
@@ -199,13 +196,27 @@
 
                                         </div>
                                     </div>
-                                    <div class="col-md-4">
+                                    <div class="col-md-3">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">Total Number of Leave Days</label>
+                                             <label for="department" class="form-label">Total Nos. of Leave Days</label>
                                             <div class="input-group mb-3">
                                                 <input type="text" class="form-control" name="" 
                                                 id="total_leave_days" style="width:100%" readonly />
                                                 
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="p-1">
+                                            <div class="mb-3">
+                                            <label for="employee" class="form-label">Leave Status</label>
+                                            <select class="form-select" id="leave_status" name="leave_status">
+                                                <option selected disabled>Choose...</option>
+                                                <option value="approved" <?=($leave['leave_status']=="approved")?"selected":""?>>Approved</option>
+                                                <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
+                                                <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
+                                            </select>
                                             </div>
 
                                         </div>

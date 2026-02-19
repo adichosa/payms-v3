@@ -1,3 +1,19 @@
+<style>
+#ca-count {
+    min-width: 20px;
+    height: 20px;
+    line-height: 20px;
+    border-radius: 50%;
+    padding: 0;
+    font-size: 12px;
+    text-align: center;
+}
+
+.badge-danger {
+    background-color: #dc3545 !important; /* Bootstrap danger red */
+}
+</style>
+
 <!--begin::Sidebar-->
       <aside class="app-sidebar bg-success-subtle" data-bs-theme="light">
         <!--begin::Sidebar Brand-->
@@ -70,24 +86,24 @@
                 <!-- Users   -->
                 <li class="nav-item <?=GotAccess('Manage Users')?>">
                 <a href="<?=base_url('users/')?>" class="nav-link <?=($page_name=='User')?'active':''?>">                  
-                  <i class="bi nav-icon bi-people"></i><p>Manage Users</p>
+                  <i class="bi bi-people"></i><p>Manage Users</p>
                 </a>               
                 </li>
 
             <li class="nav-header">TRANSACTIONS</li>
                 <li class="nav-item <?=GotAccess('PAYMS-Leave')?>">
                   <a href="<?=base_url('leaves/')?>" class="nav-link <?=($page_name=='Leave')?'active':''?>">
-                    <i class="bi bi-calendar"></i></i><p>Leave</p>
+                    <i class="bi bi-calendar"></i></i><p id="n-leaves-count">Leave <span class="badge badge-danger right" id="ca-count">0</span></p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('PAYMS-OT')?>">
                   <a href="<?=base_url('ot/')?>" class="nav-link <?=($page_name=='OT')?'active':''?>">
-                    <i class="bi bi-clock"></i><p>OT</p>
+                    <i class="bi bi-clock"></i><p>OT <span class="badge badge-danger right" id="ca-count">0</span></p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('PAYMS-Field Assignment')?>">
                   <a href="<?=base_url('field_assignment/')?>" class="nav-link <?=($page_name=='Field Assignment')?'active':''?>">
-                    <i class="bi bi-geo-alt"></i><p>Field Assignment</p>
+                    <i class="bi bi-geo-alt"></i><p>Field Assignment <span class="badge badge-danger right" id="ca-count">0</span></p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('PAYMS-Presence Check/ Selfie')?>">
@@ -102,7 +118,7 @@
                 </li>
                 <li class="nav-item <?=GotAccess('PAYMS-DTR')?>">
                   <a href="<?=base_url('dtr/')?>" class="nav-link <?=($page_name=='DTR')?'active':''?>">
-                    <i class="bi bi-stopwatch"></i><p>DTR</p>
+                    <i class="bi bi-stopwatch"></i><p>Biometric Logs</p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('PAYMS-Payroll')?>">
@@ -144,3 +160,9 @@
         <!--end::Sidebar Wrapper-->
       </aside>
       <!--end::Sidebar-->
+
+<?= $this->section('scripts') ?>
+<script>
+
+</script>
+<?= $this->endSection() ?>

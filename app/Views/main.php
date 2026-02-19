@@ -70,6 +70,8 @@
     #btnPay1 {
       right: 85px !important;
     }
+
+    
     </style>
     <!--begin::Fonts-->
     <link

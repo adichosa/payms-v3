@@ -350,14 +350,25 @@ class Employee extends Controller
 
         if (!empty($rows)){
             foreach ($rows as $row) {
-                $data = [
-                    'employee_id'       => $emp_id,
-                    'level'             => $row->level,
-                    'school'            => $row->school,   
-                    'course'            => $row->course,                 
-                    'year_attended'     => $row->year_attended,
-                  
-                ];
+                if (is_array($row)){
+                    $data = [
+                        'employee_id'       => $emp_id,
+                        'level'             => $row['level'],
+                        'school'            => $row['school'],   
+                        'course'            => $row['course'],                 
+                        'year_attended'     => $row['year_attended'],
+                    
+                    ];
+                }else{
+                    $data = [
+                        'employee_id'       => $emp_id,
+                        'level'             => $row->level,
+                        'school'            => $row->school,   
+                        'course'            => $row->course,                 
+                        'year_attended'     => $row->year_attended,
+                    
+                    ];
+                }
 
                 if (empty($row->id) || $row->id === '—') {
                     $toInsert[] = $data;
@@ -381,10 +392,17 @@ class Employee extends Controller
 
         if (!empty($rows)){
             foreach ($rows as $row) {
-                $data = [
-                    'employee_id'           => $emp_id,
-                    'skill'                 => $row->skill,
-                ];
+                if(is_array($row)){
+                    $data = [
+                        'employee_id'           => $emp_id,
+                        'skill'                 => $row['skill'],
+                    ];
+                }else{
+                    $data = [
+                        'employee_id'           => $emp_id,
+                        'skill'                 => $row->skill,
+                    ];
+                }
 
                 if (empty($row->id) || $row->id === '—') {
                     $toInsert[] = $data;

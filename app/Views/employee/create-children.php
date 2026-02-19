@@ -29,7 +29,11 @@
         <tr data-id="—" class="new-row">
             <td width="5%"><input type="checkbox" class="row-check"></td>
             <td width="5%" class="d-none">—</td>
-            <td width="90%" contenteditable="true" class="name"><?=@$child->name?></td>                
+            <?php if (is_array($child)){?>
+                <td width="90%" contenteditable="true" class="name"><?=@$child['name']?></td>
+            <?php }else{?>
+                <td width="90%" contenteditable="true" class="name"><?=@$child->name?></td>  
+            <?php }?>              
         </tr>
     <?php }}}?>
 

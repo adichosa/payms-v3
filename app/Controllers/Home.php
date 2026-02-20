@@ -29,9 +29,7 @@ class Home extends BaseController
             ->where(['company_id'=>session()->get('company_id')])
             ->countAllResults();
         
-            
-        
-        // dd($data);
+            // dd($data);
         return view('dashboard', $data);
 
        

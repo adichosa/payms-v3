@@ -141,24 +141,24 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="p-1">
-                                            <div class="btn-group" role="group" aria-label="Options">
-                                            <input type="radio" class="btn-check" name="leave_type" id="sl" value="sl" autocomplete="off" <?=($leave['leave_type']=='sl')?'checked':''?>>
-                                            <label class="btn btn-outline-primary" for="sl">Sick Leave</label>
+                                            <div  class="btn-group d-flex flex-column flex-sm-row w-100" role="group" aria-label="Options">
+                                                <input type="radio" class="btn-check" name="leave_type" id="sl" value="sl" autocomplete="off" <?=($leave['leave_type']=='sl')?'checked':''?>>
+                                                <label class="btn btn-outline-primary" for="sl">Sick Leave</label>
 
-                                            <input type="radio" class="btn-check" name="leave_type" id="vl" value="vl" autocomplete="off" <?=($leave['leave_type']=='vl')?'checked':''?>>
-                                            <label class="btn btn-outline-primary" for="vl">Vacation Leave</label>
+                                                <input type="radio" class="btn-check" name="leave_type" id="vl" value="vl" autocomplete="off" <?=($leave['leave_type']=='vl')?'checked':''?>>
+                                                <label class="btn btn-outline-primary" for="vl">Vacation Leave</label>
 
-                                            <input type="radio" class="btn-check" name="leave_type" id="pl" value="pl" autocomplete="off" <?=($leave['leave_type']=='pl')?'checked':''?>>
-                                            <label class="btn btn-outline-primary" for="pl">Personal Leave</label>
+                                                <input type="radio" class="btn-check" name="leave_type" id="pl" value="pl" autocomplete="off" <?=($leave['leave_type']=='pl')?'checked':''?>>
+                                                <label class="btn btn-outline-primary" for="pl">Personal Leave</label>
 
-                                            <input type="radio" class="btn-check" name="leave_type" id="mpl" value="mpl" autocomplete="off" <?=($leave['leave_type']=='mpl')?'checked':''?>>
-                                            <label class="btn btn-outline-primary" for="mpl">Maternity/Paternity Leave</label>
+                                                <input type="radio" class="btn-check" name="leave_type" id="mpl" value="mpl" autocomplete="off" <?=($leave['leave_type']=='mpl')?'checked':''?>>
+                                                <label class="btn btn-outline-primary" for="mpl">Maternity/Paternity Leave</label>
 
-                                            <input type="radio" class="btn-check" name="leave_type" id="bl" value="bl" autocomplete="off" <?=($leave['leave_type']=='bl')?'checked':''?>>
-                                            <label class="btn btn-outline-primary" for="bl">Bereavement Leave</label>
+                                                <input type="radio" class="btn-check" name="leave_type" id="bl" value="bl" autocomplete="off" <?=($leave['leave_type']=='bl')?'checked':''?>>
+                                                <label class="btn btn-outline-primary" for="bl">Bereavement Leave</label>
 
-                                            <input type="radio" class="btn-check" name="leave_type" id="ol" value="ol" autocomplete="off" <?=($leave['leave_type']=='ol')?'checked':''?>>
-                                            <label class="btn btn-outline-primary" for="ol">Other</label>
+                                                <input type="radio" class="btn-check" name="leave_type" id="ol" value="ol" autocomplete="off" <?=($leave['leave_type']=='ol')?'checked':''?>>
+                                                <label class="btn btn-outline-primary" for="ol">Other</label>
                                             </div>
 
                                         </div>

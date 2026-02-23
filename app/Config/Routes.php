@@ -158,5 +158,21 @@ $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     // $routes->get('get-workers', 'Leaves::getWorkers');
     
 });
+
+$routes->group('ot', ['filter' => 'auth'], function($routes) {
+    $routes->get('/', 'Ot::index');
+    $routes->get('create', 'Ot::create');
+    $routes->post('store', 'Ot::store');
+    $routes->get('edit/(:num)', 'Ot::edit/$1');
+    $routes->post('update/(:num)', 'Ot::update/$1');
+    $routes->get('delete/(:num)', 'Ot::delete/$1');
+    $routes->post('search', 'Ot::search');
+    $routes->post('get-emp-detail', 'Ot::getEmpDetail');
+    // $routes->get('get-users', 'Leaves::getUsers');
+    // $routes->get('get-workers', 'Leaves::getWorkers');
+    
+});
+
+
 $routes->get('files/download/(:any)', 'Files::download/$1');
 $routes->get('files/', 'Files::index');

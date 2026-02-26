@@ -130,7 +130,6 @@ $routes->group('api', function($routes) {
     $routes->post('upload', 'Api\SelfieController::upload');
 });
 
-
 $routes->group('selfies', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Selfies::index');
     // $routes->get('create', 'Selfies::create');

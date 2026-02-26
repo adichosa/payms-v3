@@ -9,7 +9,7 @@ class OtModel extends Model
     protected $table = 'ot';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'doc_no','rev_no','effectivity_date','leave_type',
+        'doc_no','rev_no','effectivity_date','date',
         'employee_id','date_of_ot','start_time','end_time',
         'reason_for_ot','desc_of_work_to_be_completed',
         'impact_of_non_approval','requested_by',
@@ -17,7 +17,7 @@ class OtModel extends Model
         'reviewed_by','date_reviewed','status'
     ];
 
-    public function search($searchTerm = '')
+    public function search($searchTerm = '') 
     {
         if (!empty($searchTerm)) {     
                 return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')

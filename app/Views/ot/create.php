@@ -65,7 +65,7 @@
                             <div class="p-2">
                                 <label for="employee_no" class="form-label">Employee No.</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name="employee_no" 
+                                    <input type="text" class="form-control" name="" 
                                     id="employee_no" style="width:100%" readonly />
                                     
                                 </div>
@@ -75,7 +75,7 @@
                             <div class="p-2">
                                 <label for="contact_no" class="form-label">Contact No.</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name="contact_no" 
+                                    <input type="text" class="form-control" name="" 
                                     id="contact_no" style="width:100%" readonly />
                                     
                                 </div>
@@ -85,7 +85,7 @@
                             <div class="p-2">
                                 <label for="email" class="form-label">Email</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name="email" 
+                                    <input type="text" class="form-control" name="" 
                                     id="email" style="width:100%" readonly />
                                     
                                 </div>
@@ -104,7 +104,7 @@
                             <div class="p-1">
                                 <label for="department" class="form-label">Department</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name="department" 
+                                    <input type="text" class="form-control" name="" 
                                     id="department" style="width:100%" readonly />
                                     
                                 </div>
@@ -115,7 +115,7 @@
                             <div class="p-1">
                                 <label for="position" class="form-label">Position</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name="position"
+                                    <input type="text" class="form-control" name=""
                                      id="position" style="width:100%" readonly />
                                 </div>
                             </div>
@@ -352,7 +352,7 @@
 
 
     $(document).ready(function() {
-        $('#requested_by, #approved_by, #reviewed_by').select2({
+        $('#requested_by, #approved_by, #reviewed_by, #employee_name').select2({
             placeholder: 'Search or select employee',
             allowClear: true,
             width: 'resolve', // makes it fit input group width
@@ -382,14 +382,14 @@
 
         $('.btnSave').on('click', function() {
             console.log('Save button pressed!');
-            var leave = $('#leaveForm').serializeArray();
+            var ot = $('#otForm').serializeArray();
             
-            console.log("Leave",leave);
+            console.log("OT",ot);
             $.ajax({
-                url: "<?= base_url('leaves/store'); ?>",
+                url: "<?= base_url('ot/store'); ?>",
                 method: "POST",
                 contentType: "application/json",
-                data: JSON.stringify(leave),
+                data: JSON.stringify(ot),
                 success: function(res) {
 
 
@@ -397,7 +397,7 @@
                     if (res.status === 'success') {
                         
                         console.log("success");
-                        window.location.href = "<?= base_url('leaves/'); ?>";
+                        // window.location.href = "<?= base_url('ot/'); ?>";
                     
 
 
@@ -412,7 +412,7 @@
             console.log("Employee ID",  $('#employee_name').val());
 
             $.ajax({
-                url: '<?=base_url("/leaves/get-emp-detail")?>',       // your CI4 controller route
+                url: '<?=base_url("/ot/get-emp-detail")?>',       // your CI4 controller route
                 type: 'POST',
                 data: {emp_id:$('#employee_name').val()}, // send form data
                 dataType: 'json',
@@ -479,30 +479,36 @@
        
     });   
 
-    const startDate = document.getElementById('start_date_leave');
-    const endDate = document.getElementById('end_date_leave');
-    const daysDiff = document.getElementById('total_leave_days');
+    const startTime = document.getElementById('start_time');
+    const endTime = document.getElementById('end_time');
+    const totalHours = document.getElementById('total_ot_hrs_requested'); // rename id if needed
 
-    function calculateDays() {
-        if (!startDate.value || !endDate.value) {
-        daysDiff.value = '';
-        return;
+    function calculateHours() {
+        if (!startTime.value || !endTime.value) {
+            totalHours.value = '';
+            return;
         }
 
-        const start = new Date(startDate.value);
-        const end = new Date(endDate.value);
+        const [startH, startM] = startTime.value.split(':').map(Number);
+        const [endH, endM] = endTime.value.split(':').map(Number);
 
-        // difference in milliseconds
-        const diffTime = end - start;
+        const startMinutes = startH * 60 + startM;
+        let endMinutes = endH * 60 + endM;
 
-        // convert to days
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        // If end is earlier than start, treat as next day (optional)
+        if (endMinutes < startMinutes) {
+        endMinutes += 24 * 60;
+        }
 
-        daysDiff.value = diffDays >= 0 ? diffDays : 0;
+        const diffMinutes = endMinutes - startMinutes;
+        const diffHours = diffMinutes / 60;
+
+        totalHours.value = diffHours.toFixed(2); // e.g. 1.50
     }
 
-    startDate.addEventListener('change', calculateDays);
-    endDate.addEventListener('change', calculateDays);
+    startTime.addEventListener('change', calculateHours);
+    endTime.addEventListener('change', calculateHours);
+
 
 
 </script>

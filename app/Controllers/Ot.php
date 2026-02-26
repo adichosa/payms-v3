@@ -23,7 +23,7 @@ class Ot extends Controller
         $data['title'] = 'OT';       
 
         // Load Project Model
-        $model = new OtModel();
+        $model = new OtModel(); 
 
         // Default search term is empty
         $searchTerm = $this->request->getGet('search') ?? '';
@@ -125,72 +125,41 @@ class Ot extends Controller
         $data=  $this->request->getJSON(); 
         // dd($data);
           
-        $this->leaveModel->save([
-            'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
-            'rev_no'                    => $this->getValueByName($data, 'rev_no'),                    
-            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),
+        $this->otModel->save([
+            'doc_no'                            => $this->getValueByName($data, 'doc_no'),  
+            'rev_no'                            => $this->getValueByName($data, 'rev_no'),                    
+            'effectivity_date'                  => $this->getValueByName($data, 'effectivity_date'),
 
-            'date'                      => date('Y-m-d'),
-            'employee_id'               => $this->getValueByName($data, 'employee_name'),      
-            'leave_type'                => $this->getValueByName($data, 'leave_type'),
-            'start_date'                => $this->getValueByName($data, 'start_date_leave'),
-            'end_date'                  => $this->getValueByName($data, 'end_date_leave'),  
-            'reason'                    => $this->getValueByName($data, 'reason_for_leave'),
-            'supporting_docs'           => $this->getValueByName($data, 'supporting_docs'),
-            'leave_status'              => $this->getValueByName($data, 'leave_status'),
-            'comments'                  => $this->getValueByName($data, 'comments'),
-            'supervisor'                => (int) $this->getValueByName($data, 'supervisor'),
-            'supervisor_date'           => $this->getValueByName($data, 'supervisor_date'),                
-            'hro'                       => (int) $this->getValueByName($data, 'hro'),
-            'hro_date'                  => $this->getValueByName($data, 'hro_date'),
+            'date'                              => date('Y-m-d'),
+            'employee_id'                       => $this->getValueByName($data, 'employee_name'),      
+            'date_of_ot'                        => $this->getValueByName($data, 'date_of_ot'),
+            'start_time'                        => $this->getValueByName($data, 'start_time'),
+            'end_time'                          => $this->getValueByName($data, 'end_time'),  
+            'reason_for_ot'                     => $this->getValueByName($data, 'reason_for_ot'),
+            'desc_of_work_to_be_completed'      => $this->getValueByName($data, 'desc_of_work_to_be_completed'),
+            'impact_of_non_approval'            => $this->getValueByName($data, 'impact_of_non_approval'),
+            'requested_by'                      => $this->getValueByName($data, 'requested_by'),
+            'date_requested'                    => (int) $this->getValueByName($data, 'date_requested'),
+            'approved_by'                       => $this->getValueByName($data, 'approved_by'),                
+            'date_approved'                     => (int) $this->getValueByName($data, 'date_approved'),
+            'reviewed_by'                       => $this->getValueByName($data, 'reviewed_by'),
+            'date_reviewed'                     => (int) $this->getValueByName($data, 'date_reviewed'),
+            'status'                            => (int) $this->getValueByName($data, 'status'),
         ]);
 
-        $leave_id = $this->leaveModel->getInsertID(); 
+        $ot_id = $this->otModel->getInsertID(); 
         return $this->response->setJSON(['status' => 'success']);
     
-    }    
-
-    public function storeMaterials($rs_id, $rows)
-    {          
-
-        $toInsert = [];
-        $toUpdate = [];
-
-        if (!empty($rows)){
-            foreach ($rows as $row) {
-                $data = [
-                    'rs_id'         => $rs_id,
-                    'item_id'       => $row->item_id,
-                    'unit_id'       => $row->unit_id,
-                    'qty'           => $row->qty,                    
-                    'remarks'       => $row->remarks,                  
-                ];
-
-                if (empty($row->id) || $row->id === '—') {
-                    $toInsert[] = $data;
-                } else {
-                    $data['id'] = $row->id;
-                    $toUpdate[] = $data;
-                }
-            }
-
-            if (!empty($toInsert)) $this->rsdetailModel->insertBatch($toInsert);
-            if (!empty($toUpdate)) $this->rsdetailModel->updateBatch($toUpdate, 'id');
-        }
-
-        return $this->response->setJSON(['status' => 'success']);
-    }
+    }        
 
     public function edit($id)
     {
-        $data['title']                      = 'Edit Leave';
-        $data['leave']                      = $this->leaveModel->find($id);       
-
-       
+        $data['title']                      = 'Edit OT';
+        $data['ot']                      = $this->otModel->find($id);    
         
-        $data['leave']['employee']         =  $this->employeeModel->find( @$data['leave']['employee_id']);  
-        $data['leave']['supervisor']       =  $this->employeeModel->find( @$data['leave']['supervisor']);  
-        $data['leave']['hro']              =  $this->employeeModel->find( @$data['leave']['hro']); 
+        $data['ot']['employee']         =  $this->employeeModel->find( @$data['ot']['employee_id']);  
+        $data['ot']['supervisor']       =  $this->employeeModel->find( @$data['ot']['supervisor']);  
+        $data['ot']['hro']              =  $this->employeeModel->find( @$data['ot']['hro']); 
 
         
 

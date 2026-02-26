@@ -150,43 +150,50 @@
                                 <div class="row">
                                     <div class="col-md-3">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">Start Date of Leave</label>
+                                             <label for="date_of_ot" class="form-label">Date of OT</label>
                                             <div class="input-group mb-3">
-                                                <input type="date" class="form-control" name="start_date_leave" 
-                                                id="start_date_leave" style="width:100%" />
-                                                
+                                                <input type="date" class="form-control" name="date_of_ot" 
+                                                id="date_of_ot" style="width:100%" />
                                             </div>
-
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-2">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">End Date of Leave</label>
+                                             <label for="start_time" class="form-label">Start Time</label>
                                             <div class="input-group mb-3">
-                                                <input type="date" class="form-control" name="end_date_leave" 
-                                                id="end_date_leave" style="width:100%" />
-                                                
+                                                <input type="time" class="form-control" name="start_time" 
+                                                id="start_time" style="width:100%" />
                                             </div>
-
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-2">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">Total Nos. of Leave Days</label>
+                                             <label for="end_time" class="form-label">End time</label>
                                             <div class="input-group mb-3">
-                                                <input type="text" class="form-control" name="" 
-                                                id="total_leave_days" style="width:100%" readonly />
-                                                
+                                                <input type="time" class="form-control" name="end_time" 
+                                                id="end_time" style="width:100%" />
                                             </div>
+                                        </div>
+                                    </div>
 
+                                    <div class="col-md-2"> 
+                                        <div class="p-1">
+                                            <div class="mb-3">
+                                                <label for="total_ot_hrs_requested" class="form-label">Total OT Hrs Requested</label>
+                                                <div class="input-group mb-3">
+                                                    <input type="text" class="form-control" name="total_ot_hrs_requested" 
+                                                    id="total_ot_hrs_requested" style="width:100%" readonly />
+                                                    
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
                                     <div class="col-md-3"> 
                                         <div class="p-1">
                                             <div class="mb-3">
-                                            <label for="employee" class="form-label">Leave Status</label>
-                                            <select class="form-select" id="leave_status" name="leave_status">
+                                            <label for="status" class="form-label">Status</label>
+                                            <select class="form-select" id="status" name="status">
                                                 <option selected disabled>Choose...</option>
                                                 <option value="approved">Approved</option>
                                                 <option value="not approved">Not Approved</option>
@@ -208,16 +215,13 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">Reason for Leave</label>
+                                             <label for="department" class="form-label">Reason for OT Request</label>
                                             <div class="input-group mb-3">
-                                                <textarea class="form-control" name="reason_for_leave" 
+                                                <textarea class="form-control" name="reason_for_ot" 
                                                 id="reason_for_leave"></textarea>
-                                                
                                             </div>
-
                                         </div>
                                     </div>
-                                    
                                 </div>
                             </div>
                         </div>
@@ -229,16 +233,13 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">Supporting Documents</label>
+                                             <label for="desc_of_work_to_be_completed" class="form-label">Description of Work To Be Completed</label>
                                             <div class="input-group mb-3">
-                                                <textarea class="form-control" name="supporting_docs" 
-                                                id="supporting_docs"></textarea>
-                                                
+                                                <textarea class="form-control" name="desc_of_work_to_be_completed" 
+                                                id="suppodesc_of_work_to_be_completedrting_docs"></textarea>
                                             </div>
-
                                         </div>
-                                    </div>
-                                    
+                                    </div>                                    
                                 </div>
                             </div>
                         </div>
@@ -250,22 +251,17 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="p-1">
-                                             <label for="department" class="form-label">Comments</label>
+                                             <label for="impact_of_non_approval" class="form-label">Impact of Not Approving Overtime</label>
                                             <div class="input-group mb-3">
-                                                <textarea class="form-control" name="comments" 
-                                                id="comments"></textarea>
-                                                
+                                                <textarea class="form-control" name="impact_of_non_approval" 
+                                                id="impact_of_non_approval"></textarea>                                                
                                             </div>
-
                                         </div>
-                                    </div>
-                                    
+                                    </div>                                    
                                 </div>
                             </div>
                         </div>
                     </div>
-
-                    
                 </div>
                 </div>
             </div>
@@ -277,75 +273,72 @@
                     <div class="row">
                         <div class="col-md-3">
                             <div class="p-1">
-                                    <label for="department" class="form-label">Supervisor</label>
-                                <div class="input-group mb-3">
-                                    <!-- <input type="text" class="form-control" name="" 
-                                    id="total_leave_days" style="width:100%" /> -->
-                                    <select class="form-select" name="supervisor" 
-                                    id="supervisor" style="width:100%"></select>
+                                <label for="requested_by" class="form-label">Requested by</label>
+                                <div class="input-group mb-3">                                   
+                                    <select class="form-select" name="requested_by" 
+                                    id="requested_by" style="width:100%"></select>
                                 </div>
-
                             </div>
                         </div>
 
                         <div class="col-md-3">
                             <div class="p-1">
-                                    <label for="supervisor_date" class="form-label">Date</label>
+                                    <label for="date_requested" class="form-label">Date Requested</label>
                                 <div class="input-group mb-3">
-                                    <input type="date" class="form-control" name="supervisor_date" 
-                                    id="supervisor_date" style="width:100%" />
-                                    
+                                    <input type="date" class="form-control" name="date_requested" 
+                                    id="date_requested" style="width:100%" />                                    
                                 </div>
+                            </div>
+                        </div>
 
+                        <div class="col-md-3">
+                            <div class="p-1">
+                                <label for="approved_by" class="form-label">Approved by</label>
+                                <div class="input-group mb-3">                                   
+                                    <select class="form-select" name="approved_by" 
+                                    id="approved_by" style="width:100%"></select>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="p-1">
-                                    <label for="department" class="form-label">HRO</label>
+                                    <label for="date_approved" class="form-label">Date Approved</label>
                                 <div class="input-group mb-3">
-                                    <!-- <input type="text" class="form-control" name="" 
-                                    id="total_leave_days" style="width:100%" /> -->
-                                    <select class="form-select" name="hro" 
-                                    id="hro" style="width:100%"></select>
+                                    <input type="date" class="form-control" name="date_approved" 
+                                    id="date_approved" style="width:100%" />                                    
                                 </div>
+                            </div>
+                        </div>   
 
+                        <div class="col-md-3">
+                            <div class="p-1">
+                                <label for="reviewed_by" class="form-label">Reviewed by</label>
+                                <div class="input-group mb-3">                                   
+                                    <select class="form-select" name="reviewed_by" 
+                                    id="reviewed_by" style="width:100%"></select>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="p-1">
-                                    <label for="hro_date" class="form-label">Date</label>
+                                    <label for="date_reviewed" class="form-label">Date Reviewed</label>
                                 <div class="input-group mb-3">
-                                    <input type="date" class="form-control" name="hro_date" 
-                                    id="hro_date" style="width:100%" />
-                                    
+                                    <input type="date" class="form-control" name="date_reviewed" 
+                                    id="date_reviewed" style="width:100%" />                                    
                                 </div>
-
                             </div>
-                        </div>
-                        
+                        </div>   
                     </div>
                 </div>
             </div>
         </div>
 
-
-
         <div class="p-3">
             <button type="button" class="btn btn-success btnSave <?=GotAccess('Leaves',0,0,1)?>">Save</button>
             <a href="<?= base_url('leaves') ?>" class="btn btn-secondary">Cancel</a>
         </div>
-
-
     </form>
-
-
-   
-    
-
 <?= $this->endSection() ?>
-
-
-
 
 
 <?= $this->section('scripts') ?>
@@ -359,7 +352,7 @@
 
 
     $(document).ready(function() {
-        $('#employee_name, #supervisor, #hro').select2({
+        $('#requested_by, #approved_by, #reviewed_by').select2({
             placeholder: 'Search or select employee',
             allowClear: true,
             width: 'resolve', // makes it fit input group width
@@ -415,8 +408,6 @@
             });
         });
 
-       
-        
         $('#employee_name').on('change', function() {
             console.log("Employee ID",  $('#employee_name').val());
 

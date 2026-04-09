@@ -9,7 +9,8 @@ class UserModel extends Model
     protected $allowedFields = [
         'username', 'fullname', 'email', 
         'password', 'role_id','status',
-        'access_rights','extra','company_id'];
+        'access_rights','extra','company_id',
+        'payroll_access_type','employee_id'];
     protected $useTimestamps = true;
 
     // Optionally hash passwords

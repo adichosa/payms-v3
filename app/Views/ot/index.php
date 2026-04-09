@@ -10,7 +10,7 @@
     <?php endif; ?>
         
     <a href="<?= base_url('ot/create') ?>" class="btn btn-primary mb-3 <?=GotAccess('OT',0,0,1)?>">
-        <i class="bi bi-plus"></i> New OT
+        <i class="bi bi-plus"></i> New Overtime
     </a>
  
     <?= form_open(base_url('ot/search')) ?>
@@ -35,7 +35,7 @@
 <table class="table table-bordered table-striped">
     <thead>
         <tr>
-            <th class="d-none">ID</th><th>Date</th><th>Start Time</th><th>End Time</th><th>Employee Name</th><th>Status</th><th>Action</th>
+            <th class="d-none">ID</th><th>Name</th><th>Date</th><th>Start Time</th><th>End Time</th><th>Status</th><th>Action</th>
         </tr>
     </thead>
     <tbody>

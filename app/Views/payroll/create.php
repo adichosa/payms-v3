@@ -48,21 +48,27 @@ tabindex="-1">
 
       <div class="modal-header">
         <h5 class="modal-title">Payroll Period</h5>
-        <button type="button" class="close" id="closeBtn" data-dismiss="modal">&times;</button>
+        <!-- <button type="button" class="close" id="closeBtn" data-dismiss="modal">&times;</button> -->
       </div>
 
       <div class="modal-body">
         
-        
+        <?php
+        //payroll access types
+        $pat = unserialize(session()->get('payroll_access_type'));
+        if (empty($pat) || !$pat) $pat=[];
+
+        // dd($pat);
+        ?>
         <div class="row">
           <div class="col col-12">
             <label for="to" class="form-label">Type</label>
             <select class="form-control form-select" name="payroll_type" id="payroll_type" 
             style="width:100%" placeholder="">
               <option value="" disabled selected>- Select Payroll Type -</option>
-              <option value="weekly">Weekly</option>
-              <option value="bi-monthly">Bi-Monthly</option>
-              <option value="13th month">13ᵗʰ Month</option>
+              <option value="weekly" class='<?=(in_array("weekly",$pat))?"":"d-none"?>'>Weekly</option>
+              <option value="bi-monthly" class='<?=(in_array("bi-monthly",$pat))?"":"d-none"?>'>Bi-Monthly</option>
+              <option value="13th month" class='<?=(in_array("13th month",$pat))?"":"d-none"?>'>13ᵗʰ Month</option>
             </select>
           </div>
         </div>

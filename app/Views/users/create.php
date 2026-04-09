@@ -29,34 +29,34 @@ if (GotAccess('Manage Users') == 'd-none'){
             <!-- Left column -->
             <div class="col-12 col-md-6">
                 <div class="p-3 border rounded h-100">
-                    <!-- <h5 class="mb-3">Project Info</h5>
-                    <p class="small text-muted">Below are the basic infor regarding the project.</p> -->
-
                     <div class="row mb-3">
                         <label for="fullname" class="col-sm-4 col-form-label">Full Name</label>
                         <div class="col-sm-8">
-                          <input type="text" class="form-control" id="fullname" name="fullname" placeholder="Enter fullname">
+                          <input type="text" class="form-control" id="fullname" name="fullname" 
+                          placeholder="Enter fullname" required>
                         </div>
                     </div>
 
                     <div class="row mb-3">
                         <label for="username" class="col-sm-4 col-form-label">Username</label>
                         <div class="col-sm-8">
-                          <input type="text" class="form-control" id="username" name="username" placeholder="Enter username">
+                          <input type="text" class="form-control" id="username" name="username" 
+                          placeholder="Enter username" required>
                         </div>
                     </div>
 
                     <div class="row mb-3">
                         <label for="email" class="col-sm-4 col-form-label">Email</label>
                         <div class="col-sm-8">
-                          <input type="email" class="form-control" id="email" name="email" placeholder="Enter email">
+                          <input type="email" class="form-control" id="email" name="email" 
+                          placeholder="Enter email" required>
                         </div>
                     </div>
 
                     <div class="row mb-3">
                         <label for="status" class="col-sm-4 col-form-label">Status</label>
                         <div class="col-sm-8">
-                            <select id="status" name="status" class="form-select">
+                            <select id="status" name="status" class="form-select" required>
                                 <option value="active">Active</option>
                                 <option value="inactive">Inctive</option>
                             </select>
@@ -76,10 +76,14 @@ if (GotAccess('Manage Users') == 'd-none'){
                         </div>
                     </div>
 
+                    <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
                     <div class="row mb-3">
                         <label for="username" class="col-sm-4 col-form-label">Role</label>
                         <div class="col-sm-8">
+                          <!-- <input type="text" class="form-control" id="username" name="username" placeholder="Enter username"> -->
+                          <!-- <label for="role" class="form-label">Status</label> -->
                             <select id="role" name="role" class="form-select">
+
                                 <?php foreach ($roles as $key => $value) {?>
                                     <option value="<?=$value['id']?>"><?=$value['name']?></option>
                                 <?php }?>
@@ -87,6 +91,7 @@ if (GotAccess('Manage Users') == 'd-none'){
                             </select>
                         </div>
                     </div>
+                    <?php }?>
 
                     <div class="row mb-3">
                         <label for="passwrd" class="col-sm-4 col-form-label">Password</label>
@@ -101,8 +106,40 @@ if (GotAccess('Manage Users') == 'd-none'){
                           <input type="password" class="form-control" id="verify_pass" name="verify_pass" placeholder="">
                         </div>
                     </div>
-                    <div class="row mb-3"><div class="col-sm-12">&nbsp;</div></div>
+                    
+                    <div class="row mb-3"><div class="col-sm-12"><p class="small text-muted">NOTE: Leave password field empty if no changes have been made.</p></div></div>
+                </div>
+            </div>           
+        </div>
 
+       
+
+        <div class="row g-3 pb-3">
+            <div class="col-12 col-md-12">
+                <div class="p-3 border rounded h-100 d-flex flex-column justify-content-between">
+                    <h5 class="mb-3">Payroll Access Type</h5>
+                    <p class="small text-muted">Assign which payroll generation this user can access.</p>
+                    
+                    <div class="row p-3">
+                        <div class="form-check col-md-4">
+                            <input class="form-check-input" type="checkbox" value="weekly" id="payroll_type" name="payroll_type">
+                            <label class="form-check-label" for="">
+                                Weekly
+                            </label>
+                        </div>
+                        <div class="form-check col-md-4">
+                            <input class="form-check-input" type="checkbox" value="bi-monthly" id="payroll_type" name="payroll_type">
+                            <label class="form-check-label" for="">
+                                Bi-monthly
+                            </label>
+                        </div>
+                        <div class="form-check col-md-4">
+                            <input class="form-check-input" type="checkbox" value="13th month" id="payroll_type" name="payroll_type">
+                            <label class="form-check-label" for="">
+                                13ᵗʰ Month
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -196,7 +233,27 @@ if (GotAccess('Manage Users') == 'd-none'){
 
             user.push({ name: "access_rights", value: rows});
 
-            console.log(user);
+
+          
+            //consolidate payroll_types
+            const payrollTypes = user
+            .filter(item => item.name === "payroll_type")
+            .map(item => item.value);
+
+            
+            // remove them from original array
+            const clean = user.filter(item => item.name !== "payroll_type");
+
+            user=clean;
+           
+
+
+            user.push({ name:"payroll_type",value:payrollTypes});
+            console.log("User", user);
+
+           
+
+            // return ;
 
             $.ajax({
                 url: "<?= base_url('users/store'); ?>",

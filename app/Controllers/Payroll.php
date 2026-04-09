@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Controllers;
 
 use App\Models\PayrollModel;
@@ -49,6 +48,7 @@ class Payroll extends BaseController
        
         session()->remove('payroll');
         // dd(session()->get('company'));
+        
 
         // Pass pager
         $data['pager'] = $model->pager;

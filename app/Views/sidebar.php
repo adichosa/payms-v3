@@ -52,36 +52,36 @@
             <li class="nav-header">FILE MAINTENANCE</li>
               
                 <!-- Users   -->
-                <li class="nav-item <?=GotAccess('PAYMS-Employees')?>">
+                <li class="nav-item <?=GotAccess('Employees')?>">
                   <a href="<?=base_url('employee/')?>" class="nav-link <?=($page_name=='Employee')?'active':''?>">
                     <i class="bi bi-person"></i></i><p>Employees</p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Companies')?>">
+                <li class="nav-item <?=GotAccess('Companies')?>">
                   <a href="<?=base_url('companies/')?>" class="nav-link <?=($page_name=='Companies')?'active':''?>">
                     <i class="bi bi-building"></i><p>Companies</p> 
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Departments')?>">
+                <li class="nav-item <?=GotAccess('Departments')?>">
                   <a href="<?=base_url('departments/')?>" class="nav-link <?=($page_name=='Departments')?'active':''?>">
                     <i class="bi bi-diagram-3"></i><p>Departments</p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Positions')?>">
+                <li class="nav-item <?=GotAccess('Positions')?>">
                   <a href="<?=base_url('positions/')?>" class="nav-link <?=($page_name=='Positions')?'active':''?>">
                     <i class="bi bi-person-badge"></i><p>Positions</p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('Holidays')?>">
-                  <a href="#" class="nav-link <?=($page_name=='Positions')?'active':''?>">
+                  <a href="<?=base_url('holidays/')?>" class="nav-link <?=($page_name=='Holidays')?'active':''?>">
                     <i class="bi bi-airplane"></i><p>Holidays</p>
                   </a>               
                 </li>
-                <!-- <li class="nav-item <?=GotAccess('PAYMS-SSS,Pag-ibig,Phil-Health')?>">
-                  <a href="<?=base_url('users/')?>" class="nav-link <?=($page_name=='SSS')?'active':''?>">
-                    <i class="bi bi-card-list"></i><p>SSS, Pag-ibig, Phil-Health</p>
+                <li class="nav-item <?=GotAccess('Contributions')?>">
+                  <a href="<?=base_url('contributions/')?>" class="nav-link <?=($page_name=='Contributions')?'active':''?>">
+                    <i class="bi bi-card-list"></i><p>Contributions</p>
                   </a>               
-                </li> -->
+                </li> 
 
                 <!-- Users   -->
                 <li class="nav-item <?=GotAccess('Manage Users')?>">
@@ -91,37 +91,37 @@
                 </li>
 
             <li class="nav-header">TRANSACTIONS</li>
-                <li class="nav-item <?=GotAccess('PAYMS-Leave')?>">
+                <li class="nav-item <?=GotAccess('Leave')?>">
                   <a href="<?=base_url('leaves/')?>" class="nav-link <?=($page_name=='Leave')?'active':''?>">
                     <i class="bi bi-calendar"></i></i><p id="n-leaves-count">Leave <span class="badge badge-danger right" id="ca-count">0</span></p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-OT')?>">
+                <li class="nav-item <?=GotAccess('OT')?>">
                   <a href="<?=base_url('ot/')?>" class="nav-link <?=($page_name=='OT')?'active':''?>">
                     <i class="bi bi-clock"></i><p>OT <span class="badge badge-danger right" id="ca-count">0</span></p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Field Assignment')?>">
-                  <a href="<?=base_url('field_assignment/')?>" class="nav-link <?=($page_name=='Field Assignment')?'active':''?>">
+                <li class="nav-item <?=GotAccess('Field Assignment')?>">
+                  <a href="<?=base_url('fs/')?>" class="nav-link <?=($page_name=='Field Assignment')?'active':''?>">
                     <i class="bi bi-geo-alt"></i><p>Field Assignment <span class="badge badge-danger right" id="ca-count">0</span></p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Presence Check/ Selfie')?>">
+                <li class="nav-item <?=GotAccess('Presence Check/ Selfie')?>">
                   <a href="<?=base_url('selfies/')?>" class="nav-link <?=($page_name=='Presence Check/ Selfie')?'active':''?>">
                    <i class="bi bi-person-circle"></i><p>Selfies</p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('CA')?>">
-                  <a href="ca" class="nav-link <?=($page_name=='CA')?'active':''?>">
-                   <i class="bi bi-cash-stack"></i><p>CA</p>
+                  <a href="<?=base_url('ca/')?>" class="nav-link <?=($page_name=='CA')?'active':''?>">
+                   <i class="bi bi-cash-stack"></i><p>Cash Advance</p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-DTR')?>">
+                <li class="nav-item <?=GotAccess('DTR')?>">
                   <a href="<?=base_url('dtr/')?>" class="nav-link <?=($page_name=='DTR')?'active':''?>">
                     <i class="bi bi-stopwatch"></i><p>Biometric Logs</p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Payroll')?>">
+                <li class="nav-item <?=GotAccess('Payroll')?>">
                   <a href="<?=base_url('payroll/')?>" class="nav-link <?=($page_name=='Payroll')?'active':''?>">
                     <i class="bi bi-cash"></i><p>Payroll</p>
                   </a>               
@@ -135,18 +135,18 @@
 
 
               <li class="nav-header">MISC</li>
-                <li class="nav-item <?=GotAccess('PAYMS-Trainings')?>">
+                <li class="nav-item <?=GotAccess('Trainings')?>">
                   <a href="<?=base_url('trainings/')?>" class="nav-link <?=($page_name=='Trainings')?'active':''?>">
                     <i class="bi bi-book"></i><p>Trainings</p>
                   </a>               
                 </li>
-                <li class="nav-item <?=GotAccess('PAYMS-Performance Eval')?>">
+                <li class="nav-item <?=GotAccess('Performance Eval')?>">
                   <a href="<?=base_url('performance_eval/')?>" class="nav-link <?=($page_name=='Performance Eval')?'active':''?>">
                     <i class="bi bi-card-checklist"></i><p>Performance Eval</p>
                   </a>               
                 </li>
 
-                <li class="nav-item <?=GotAccess('Download')?>">
+                <li class="nav-item <?=GotAccess('Presence Check/ Selfie')?>">
                   <a href="<?=base_url('files/')?>" class="nav-link <?=($page_name=='Download')?'active':''?>">
                     <i class="bi bi-camera"></i><p>Selfie Grabber</p>
                   </a>               

@@ -65,7 +65,8 @@ class Login extends BaseController
             session()->set('username',      $user['username']);
             session()->set('fullname',      $user['fullname']);
             session()->set('role_id',       $user['role_id']);            
-            session()->set('access_rights', $user['access_rights']);      
+            session()->set('access_rights', $user['access_rights']);    
+            session()->set('payroll_access_type', $user['payroll_access_type']);  
             session()->set('created_at',       $user['created_at']);    
             session()->set('company_id',       $user['company_id']);   
             

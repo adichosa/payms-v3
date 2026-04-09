@@ -38,7 +38,6 @@
                                 <input type="date" id="effectivity_date" name="effectivity_date" class="form-control" 
                                 >   
                                 
-                                
                             </div>
                         </div>
                     </div>
@@ -115,8 +114,9 @@
                             <div class="p-1">
                                 <label for="position" class="form-label">Position</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name=""
-                                     id="position" style="width:100%" readonly />
+                                    <input type="text" class="form-control" name="" 
+                                    id="position" style="width:100%" readonly />
+                                    
                                 </div>
                             </div>
                         </div>
@@ -124,9 +124,9 @@
                         <div class="col-md-4">  
                             <div class="p-1">
                                 <label for="supervisor" class="form-label">Supervisor</label>
-                                <div class="input-group mb-3">
-                                    <input type="text" class="form-control" name="supervisor"
-                                     id="supervisor" style="width:100%" readonly />
+                                <div class="input-group mb-3">                                    
+                                    <input type="text" class="form-control" name="" 
+                                    id="supervisor" style="width:100%" readonly />
                                 </div>
                             </div>                            
                         </div>
@@ -138,7 +138,7 @@
         <div class="accordion" id="detailsAccordion">
             <div class="accordion-item">
                 <h2 class="accordion-header">
-                <button class="accordion-button" data-bs-toggle="collapse" data-bs-target="#details">
+                <button type="button" class="accordion-button" data-bs-toggle="collapse" data-bs-target="#details">
                     OT Details
                 </button>
                 </h2>
@@ -334,8 +334,8 @@
         </div>
 
         <div class="p-3">
-            <button type="button" class="btn btn-success btnSave <?=GotAccess('Leaves',0,0,1)?>">Save</button>
-            <a href="<?= base_url('leaves') ?>" class="btn btn-secondary">Cancel</a>
+            <button type="button" class="btn btn-success btnSave <?=GotAccess('OT',0,0,1)?>">Save</button>
+            <a href="<?= base_url('ot') ?>" class="btn btn-secondary">Cancel</a>
         </div>
     </form>
 <?= $this->endSection() ?>
@@ -382,6 +382,8 @@
 
         $('.btnSave').on('click', function() {
             console.log('Save button pressed!');
+
+            $('.btnSave').prop('disabled', true);
             var ot = $('#otForm').serializeArray();
             
             console.log("OT",ot);
@@ -397,7 +399,7 @@
                     if (res.status === 'success') {
                         
                         console.log("success");
-                        // window.location.href = "<?= base_url('ot/'); ?>";
+                        window.location.href = "<?= base_url('ot/'); ?>";
                     
 
 
@@ -406,6 +408,8 @@
                     }
                 }
             });
+
+            $('.btnSave').prop('disabled', false);
         });
 
         $('#employee_name').on('change', function() {
@@ -420,13 +424,16 @@
                 if (response.status === 'success') {
                     console.log("Response", response);
 
+                    // return;
+
                     $("#employee_no").val(response.res.employee_no);
                     $("#contact_no").val(response.res.cellphone_no);
                     $("#email").val(response.res.email_address);
                     $("#department").val(response.res.dep_name);
                     $("#position").val(response.res.pos_name);
+                    $("#supervisor").val(response.res.supervisor);
                 } else {
-                    console.log("Something went wrong saving the contractor!");
+                    console.log("Something went wrong saving this employee!");
                 }
                 },
                 error: function () {
@@ -484,6 +491,8 @@
     const totalHours = document.getElementById('total_ot_hrs_requested'); // rename id if needed
 
     function calculateHours() {
+
+        console.log('Calculating OT hours...');
         if (!startTime.value || !endTime.value) {
             totalHours.value = '';
             return;
@@ -509,7 +518,7 @@
     startTime.addEventListener('change', calculateHours);
     endTime.addEventListener('change', calculateHours);
 
-
+    console.log('End of script');
 
 </script>
 <?= $this->endSection() ?>

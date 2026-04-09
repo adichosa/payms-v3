@@ -107,6 +107,44 @@
                 </div>
             </div>
         </div>
+
+        <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+        <div class="row g-3 pb-3">
+            <div class="col-12 col-md-12">
+                <div class="p-3 border rounded h-100 d-flex flex-column justify-content-between">
+                    <h5 class="mb-3">Payroll Access Type</h5>
+                    <p class="small text-muted">Assign which payroll generation this user can access.</p>
+                    
+                    <div class="row p-3">
+                        <div class="form-check col-md-4">
+                            <input class="form-check-input" type="checkbox" value="weekly" 
+                            <?=(in_array('weekly',$user['payroll_access_type']))?'checked':''?>
+                            id="payroll_type" name="payroll_type">
+                            <label class="form-check-label" for="">
+                                Weekly
+                            </label>
+                        </div>
+                        <div class="form-check col-md-4">
+                            <input class="form-check-input" type="checkbox" value="bi-monthly" 
+                            <?=(in_array('bi-monthly',$user['payroll_access_type']))?'checked':''?>
+                            id="payroll_type" name="payroll_type">
+                            <label class="form-check-label" for="">
+                                Bi-monthly
+                            </label>
+                        </div>
+                        <div class="form-check col-md-4">
+                            <input class="form-check-input" type="checkbox" value="13th month" 
+                            <?=(in_array('13th month',$user['payroll_access_type']))?'checked':''?>
+                            id="payroll_type" name="payroll_type">
+                            <label class="form-check-label" for="">
+                                13ᵗʰ Month
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php }?>
     </form>
     
     <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
@@ -180,6 +218,8 @@
                 $('.access-right-select').val(  'read/write' ).trigger("change");
             }else if ($(this).val() == 3){
                 $('.access-right-select').val(  'read' ).trigger("change");
+            }else if ($(this).val() == 5){
+                $('.access-right-select').val(  'none' ).trigger("change");
             }
             
             
@@ -202,7 +242,24 @@
 
             var user = $('#userForm').serializeArray();
             user.push({ name: "access_rights", value: rows});
-            console.log("User",user);
+
+            //consolidate payroll_types
+            const payrollTypes = user
+            .filter(item => item.name === "payroll_type")
+            .map(item => item.value);
+
+            
+            // remove them from original array
+            const clean = user.filter(item => item.name !== "payroll_type");
+
+            user=clean;
+           
+
+
+            user.push({ name:"payroll_type",value:payrollTypes});
+            console.log("User", user);
+
+            
 
             $.ajax({
                 url: "<?= base_url('users/update/'.$user['id']); ?>",

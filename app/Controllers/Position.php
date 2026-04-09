@@ -30,7 +30,6 @@ class Position extends Controller
         {           
             //do something
         }
-        
       
 
         // Pass pager
@@ -116,19 +115,27 @@ class Position extends Controller
         return redirect()->to(base_url('/positions?search=' . $this->request->getVar('search')));
     }
    
-    // public function getCompanies()
-    // {
-    //     $search = $this->request->getVar('search');
-    //     $companyModel = new CompanyModel();
+    public function getPositions()
+    {
+        $search = $this->request->getVar('search');
+        $positionModel = new PositionModel();
 
-    //     if ($search) {
-    //         $data = $companyModel->like('company_code', $search)->orderBy('company_code', 'ASC')->findAll();
-    //     } else {
-    //         $data = $companyModel->orderBy('company_code', 'ASC')->findAll();
-    //     }
+        if ($search) {
+            $data = $positionModel
+            ->select("*")            
+            ->like('code', $search)
+            ->orlike('name', $search)   
+            ->orderBy('code', 'ASC')  
+            ->findAll();
+        } else {
+            $data = $positionModel
+            ->select("*")   
+            ->orderBy('code', 'ASC')  
+            ->findAll();
+        }
 
-        
-    //     return $this->response->setJSON($data);
-    // }
+        // Return JSON
+        return $this->response->setJSON($data);
+    }
     
 }

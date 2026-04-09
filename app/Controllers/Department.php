@@ -116,19 +116,27 @@ class Department extends Controller
         return redirect()->to(base_url('/departments?search=' . $this->request->getVar('search')));
     }
    
-    // public function getCompanies()
-    // {
-    //     $search = $this->request->getVar('search');
-    //     $companyModel = new CompanyModel();
+    public function getDepartments()
+    {
+        $search = $this->request->getVar('search');
+        $departmentModel = new DepartmentModel();
 
-    //     if ($search) {
-    //         $data = $companyModel->like('company_code', $search)->orderBy('company_code', 'ASC')->findAll();
-    //     } else {
-    //         $data = $companyModel->orderBy('company_code', 'ASC')->findAll();
-    //     }
+        if ($search) {
+            $data = $departmentModel
+            ->select("*")            
+            ->like('code', $search)
+            ->orlike('name', $search)   
+            ->orderBy('code', 'ASC')  
+            ->findAll();
+        } else {
+            $data = $departmentModel
+            ->select("*")   
+            ->orderBy('code', 'ASC')  
+            ->findAll();
+        }
 
-        
-    //     return $this->response->setJSON($data);
-    // }
+        // Return JSON
+        return $this->response->setJSON($data);
+    }
     
 }

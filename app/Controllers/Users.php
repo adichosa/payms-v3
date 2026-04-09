@@ -68,7 +68,11 @@ class Users extends BaseController
         $data['user']['company'] = $this->companyModel->find($data['user']['company_id']);
         $data['roles'] = $this->roleModel->where(['special'=>0])->findAll();
         $data['forms']= $this->formModel->findAll();
+        $data['user']['payroll_access_type'] = unserialize($data['user']['payroll_access_type']);
 
+        if (!$data['user']['payroll_access_type'] ) $data['user']['payroll_access_type']=[];
+
+        // dd ($data);
         return view('users/edit', $data);
     }
 
@@ -83,6 +87,7 @@ class Users extends BaseController
         if ($passwrd !== $verify_pass){
             return $this->response->setJSON(['status' => 'error','msg'=>'User/s password verification failed!']);
         }
+       
         
         $this->userModel->save([
             'username' => $this->getValueByName($data, 'username'),
@@ -90,7 +95,7 @@ class Users extends BaseController
             'email'    => $this->getValueByName($data, 'email'),
             'password' => $passwrd_enc,
             'extra' => $passwrd_enc,
-
+            'payroll_access_type'   => serialize($this->getValueByName($data, 'payroll_type')),
             'company_id' => $this->getValueByName($data, 'company_id'),
             'role_id'  => $this->getValueByName($data, 'role'),
             'status'   => $this->getValueByName($data, 'status'),
@@ -126,6 +131,7 @@ class Users extends BaseController
                     'email'    => $this->getValueByName($data, 'email'),
                     'extra'     => $passwrd_enc,
                     'role_id'  => $this->getValueByName($data, 'role'),
+                    'payroll_access_type'   => serialize($this->getValueByName($data, 'payroll_type')),
                     'status'   => $this->getValueByName($data, 'status'),
                     'access_rights'  => serialize($this->getValueByName($data, 'access_rights'))
             ];

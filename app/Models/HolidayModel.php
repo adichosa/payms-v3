@@ -1,23 +1,24 @@
-<?php 
+<?php
 
 namespace App\Models;
+
 use CodeIgniter\Model;
 
 class HolidayModel extends Model
 {
     protected $table = 'holidays';
-    protected $allowedFields = ['holiday_date','name','type','is_recurring','created_at','updated_at'];
-    protected $useTimestamps = true;
+    protected $allowedFields = ['name', 'date', 'type', 'is_recurring'];
 
-    public function getHolidaysInRange($start, $end)
+    public function search($searchTerm = '')
     {
-        return $this->where('holiday_date >=', $start)
-                    ->where('holiday_date <=', $end)
-                    ->findAll();
-    }
+        if (!empty($searchTerm)) {           
 
-    public function isHoliday($date)
-    {
-        return $this->where('holiday_date', $date)->first();
+            return $this->select('*')                
+                ->like('name', $searchTerm)                    
+                ->orLike('type', $searchTerm)
+                ->orderBy('name','ASC');
+
+        }
+        return $this; // No search term, return all records
     }
 }

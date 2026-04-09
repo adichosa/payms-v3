@@ -57,6 +57,20 @@ if (!function_exists('disp')) {
     }
 }
 
+if (!function_exists('generateRandomEmail')) {
+    function generateRandomEmail() {
+        $characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        $length = rand(6, 12);
+
+        $username = '';
+        for ($i = 0; $i < $length; $i++) {
+            $username .= $characters[rand(0, strlen($characters) - 1)];
+        }
+
+        return $username . '@example.com';
+    }
+}
+
 if (!function_exists('toMoney')){
     function toMoney($amount){
         $fmt = new NumberFormatter('en_PH', NumberFormatter::CURRENCY);

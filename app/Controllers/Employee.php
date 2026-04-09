@@ -179,6 +179,26 @@ class Employee extends Controller
 
             $emp_id = $this->employeeModel->getInsertID();   
 
+            //create entry tot Users table
+            $email = (!empty(getValueByName($data, 'email_address'))? getValueByName($data, 'email_address'): generateRandomEmail());
+            $fullname = getValueByName($data, 'first_name') . " ". getValueByName($data, 'middle_name') . " " . getValueByName($data, 'last_name');
+            $username =(!empty(getValueByName($data, 'nickname'))? 
+                getValueByName($data, 'nickname'): 
+                getValueByName($data, 'first_name').getValueByName($data, 'last_name'));
+            $company_id = (int) getValueByName($data, 'company_id');
+            $this->userModel->save([
+                "company_id"        => $company_id,
+                "fullname"          => $fullname,
+                "username"          => $username,
+                "email"             => $email,
+                "role_id"           => 5,   //worker
+                "status"            => "active",
+                "payroll_access_type"=> "",
+                "password"          => password_hash("jvc123",PASSWORD_DEFAULT),
+                "extra"             => password_hash("jvc123",PASSWORD_DEFAULT),
+                "access_rights"     => 'a:17:{i:0;O:8:"stdClass":2:{s:4:"form";s:13:"Contributions";s:12:"access_right";s:4:"none";}i:1;O:8:"stdClass":2:{s:4:"form";s:14:"Selfie Grabber";s:12:"access_right";s:4:"none";}i:2;O:8:"stdClass":2:{s:4:"form";s:16:"Performance Eval";s:12:"access_right";s:4:"none";}i:3;O:8:"stdClass":2:{s:4:"form";s:9:"Trainings";s:12:"access_right";s:4:"none";}i:4;O:8:"stdClass":2:{s:4:"form";s:7:"Payroll";s:12:"access_right";s:4:"none";}i:5;O:8:"stdClass":2:{s:4:"form";s:3:"DTR";s:12:"access_right";s:4:"none";}i:6;O:8:"stdClass":2:{s:4:"form";s:2:"CA";s:12:"access_right";s:4:"none";}i:7;O:8:"stdClass":2:{s:4:"form";s:22:"Presence Check/ Selfie";s:12:"access_right";s:4:"none";}i:8;O:8:"stdClass":2:{s:4:"form";s:16:"Field Assignment";s:12:"access_right";s:10:"read/write";}i:9;O:8:"stdClass":2:{s:4:"form";s:2:"OT";s:12:"access_right";s:10:"read/write";}i:10;O:8:"stdClass":2:{s:4:"form";s:5:"Leave";s:12:"access_right";s:10:"read/write";}i:11;O:8:"stdClass":2:{s:4:"form";s:12:"Manage Users";s:12:"access_right";s:4:"none";}i:12;O:8:"stdClass":2:{s:4:"form";s:8:"Holidays";s:12:"access_right";s:4:"none";}i:13;O:8:"stdClass":2:{s:4:"form";s:9:"Positions";s:12:"access_right";s:4:"none";}i:14;O:8:"stdClass":2:{s:4:"form";s:11:"Departments";s:12:"access_right";s:4:"none";}i:15;O:8:"stdClass":2:{s:4:"form";s:9:"Companies";s:12:"access_right";s:4:"none";}i:16;O:8:"stdClass":2:{s:4:"form";s:9:"Employees";s:12:"access_right";s:4:"none";}}'
+            ]);
+
             $gov_nos = getValueByName($data, 'gov_nos');   
             $edu = getValueByName($data, 'edu_background');
             $skills = getValueByName($data, 'skills');
@@ -359,6 +379,13 @@ class Employee extends Controller
                         'year_attended'     => $row['year_attended'],
                     
                     ];
+
+                    if (empty($row['id']) || $row['id'] === '—') {
+                        $toInsert[] = $data;
+                    } else {
+                        $data['id'] = $row['id'];
+                        $toUpdate[] = $data;
+                    }
                 }else{
                     $data = [
                         'employee_id'       => $emp_id,
@@ -368,14 +395,15 @@ class Employee extends Controller
                         'year_attended'     => $row->year_attended,
                     
                     ];
+                    if (empty($row->id) || $row->id === '—') {
+                        $toInsert[] = $data;
+                    } else {
+                        $data['id'] = $row->id;
+                        $toUpdate[] = $data;
+                    }
                 }
 
-                if (empty($row->id) || $row->id === '—') {
-                    $toInsert[] = $data;
-                } else {
-                    $data['id'] = $row->id;
-                    $toUpdate[] = $data;
-                }
+                
             }
 
             if (!empty($toInsert)) $this->employeeedubackgroundModel->insertBatch($toInsert);

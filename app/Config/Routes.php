@@ -62,7 +62,7 @@ $routes->group('departments', ['filter' => 'auth'],function ($routes) {
     $routes->get('delete/(:num)', 'Department::delete/$1');
     
     $routes->post('search', 'Department::search');
-    // $routes->get('get-companies', 'Department::GetCompanies');
+    $routes->get('get-departments', 'Department::GetDepartments');
 });
 
 $routes->group('positions', ['filter' => 'auth'],function ($routes) {
@@ -74,7 +74,18 @@ $routes->group('positions', ['filter' => 'auth'],function ($routes) {
     $routes->get('delete/(:num)', 'Position::delete/$1');
     
     $routes->post('search', 'Position::search');
-    // $routes->get('get-positions', 'Position::GetPositions');
+    $routes->get('get-positions', 'Position::GetPositions');
+});
+
+$routes->group('holidays', ['filter' => 'auth'],function ($routes) {
+    $routes->get('/', 'Holiday::index');
+    $routes->get('create', 'Holiday::create');
+    $routes->post('store', 'Holiday::store');
+    $routes->get('edit/(:num)', 'Holiday::edit/$1');
+    $routes->post('update/(:num)', 'Holiday::update/$1');
+    $routes->get('delete/(:num)', 'Holiday::delete/$1');    
+    $routes->post('search', 'Holiday::search');
+    
 });
 
 $routes->group('dtr', ['filter' => 'auth'],function ($routes) {
@@ -167,9 +178,47 @@ $routes->group('ot', ['filter' => 'auth'], function($routes) {
     $routes->get('delete/(:num)', 'Ot::delete/$1');
     $routes->post('search', 'Ot::search');
     $routes->post('get-emp-detail', 'Ot::getEmpDetail');
-    // $routes->get('get-users', 'Leaves::getUsers');
-    // $routes->get('get-workers', 'Leaves::getWorkers');
+});
+
+$routes->group('ca', ['filter' => 'auth'], function($routes) {
+    $routes->get('/', 'Ca::index');
+    $routes->get('create', 'Ca::create');
+    $routes->post('store', 'Ca::store');
+    $routes->get('edit/(:num)', 'Ca::edit/$1');
+    $routes->post('update/(:num)', 'Ca::update/$1');
+    $routes->get('delete/(:num)', 'Ca::delete/$1');
+    $routes->post('search', 'Ca::search');
+    $routes->post('get-emp-detail', 'Ca::getEmpDetail');
     
+});
+
+$routes->group('contributions', ['filter' => 'auth'], function($routes) {
+    $routes->get('/', 'Contributions::index');
+    $routes->get('create', 'Contributions::create');
+    $routes->post('store', 'Contributions::store');
+    $routes->get('edit/(:num)', 'Contributions::edit/$1');
+    $routes->post('update/(:num)', 'Contributions::update/$1');
+    $routes->get('delete/(:num)', 'Contributions::delete/$1');
+    $routes->post('search', 'Contributions::search');
+    $routes->post('get-emp-detail', 'Contributions::getEmpDetail');
+    
+});
+
+$routes->group('fs', ['filter' => 'auth'],function ($routes) {
+    $routes->get('/', 'Fs::index');
+    $routes->get('create', 'Fs::create');
+    $routes->get('fetch/', 'Fs::fetch');
+    $routes->get('fetch-project/', 'Fs::fetchProject');
+    $routes->post('store', 'Fs::store');
+    $routes->get('edit/(:any)/(:num)', 'Fs::edit/$1/$2');
+    $routes->get('edit/(:any)/(:num)/(:any)', 'Fs::edit/$1/$2/$3');
+    $routes->post('update/(:num)', 'Fs::update/$1');
+    $routes->get('delete/(:num)', 'Fs::delete/$1');
+    
+    $routes->post('search', 'Fs::search');
+    $routes->get('items', 'Fs::fetchItems');    
+    $routes->post('delete-selected', 'Fs::delete_selected');
+    $routes->get('get-fs', 'Fs::getFS');
 });
 
 

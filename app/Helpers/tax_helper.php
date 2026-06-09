@@ -1,7 +1,6 @@
 <?php
 
 if (!function_exists('calculate_withholding_tax')) {
-
     /**
      * Compute withholding tax based on progressive tax brackets
      *

@@ -82,7 +82,6 @@ if (! function_exists('computeTotalUndertimeHours')) {
     ): float {
         $amUndertime=0;
         $pmUndertime=0;
-
          
         if (!empty($dtr['am_out'])){
             $amUndertime = computeSessionUndertimeHours(

@@ -7,6 +7,10 @@ use App\Models\EmployeeModel;
 use App\Models\DtrUploadDetailModel;
 use App\Models\EmployeeCompensationModel;
 use App\Models\EmployeeBenefitModel;
+use App\Models\SssModel;
+use App\Models\PagibigModel;
+use App\Models\PhilhealthModel;
+use App\Models\CaModel;
 use DateTime;
 use DatePeriod;
 use DateInterval;
@@ -19,6 +23,10 @@ class Payroll extends BaseController
     protected $dtruploaddetailModel; 
     protected $employeecompensationModel; 
     protected $employeebenefitModel;
+    protected $sssModel;
+    protected $pagibigModel;
+    protected $philhealthModel;
+    protected $caModel;
     protected $helpers = ['form', 'url','text','number'];
 
     public function __construct()
@@ -29,6 +37,10 @@ class Payroll extends BaseController
         $this->dtruploaddetailModel = new DtrUploadDetailModel();
         $this->employeecompensationModel = new EmployeeCompensationModel();
         $this->employeebenefitModel = new EmployeebenefitModel();
+        $this->sssModel = new SssModel();
+        $this->pagibigModel = new PagibigModel();
+        $this->philhealthModel = new PhilhealthModel();
+        $this->caModel = new CaModel();
     }
 
     public function index()
@@ -154,8 +166,30 @@ class Payroll extends BaseController
                 ->where(['employee_id'=>$value['id']])
                 ->findAll()[0];
 
+            $employees[$key]['advances'] = @$this->getCAForPayroll($value['id'],$payroll['from'],$payroll['to'])['amount'];
 
-            $contribs = computeGovContribs( $employees[$key]['compensation']['basic_pay']);
+            $contribs['sss'] = $this->sssModel
+            ->select('employee_share,employer_share')
+            ->where('salary_from <=', $employees[$key]['compensation']['monthly_pay'])
+            ->where('salary_to >=', $employees[$key]['compensation']['monthly_pay'])
+            ->first();
+
+            $contribs['pagibig'] = $this->pagibigModel
+            ->select('employee_share,employer_share')
+            ->first();
+
+            
+            $contribs['philhealth'] = $this->philhealthModel
+            ->select('employee_share,employer_share,rate')
+            ->first();
+
+            $philhealth_rate = $employees[$key]['compensation']['monthly_pay'] * ($contribs['philhealth']['rate'] /100);
+            $contribs['philhealth']['employee_share'] = $philhealth_rate * ($contribs['philhealth']['employee_share']/100);
+            $contribs['philhealth']['employer_share'] = $philhealth_rate * ($contribs['philhealth']['employer_share']/100);
+            $contribs['philhealth']['rate'] = $philhealth_rate;
+
+            // dd($contribs);
+
             $employees[$key]['contributions'] = $contribs;
 
             $employees[$key]['allowance'] = $this->employeebenefitModel
@@ -165,8 +199,8 @@ class Payroll extends BaseController
             ->get()
             ->getRow()->total_amount;
 
-            $employees[$key]['sl'] = 0;
-            $employees[$key]['vl'] = 0;
+            $employees[$key]['leave'] = 0;
+            // $employees[$key]['vl'] = 0;
             $employees[$key]['ot'] = 0;
 
             // if ($holidayService->isHoliday($date)) {
@@ -188,7 +222,7 @@ class Payroll extends BaseController
             
              $employees[$key]['less-2'] = $employees[$key]['advances'] + 
                 $employees[$key]['sss-loan'] +                
-                ($contribs['pagibig']['employee'] + $contribs['sss']['employee'] + $contribs['philhealth']['employee']);
+                (@$contribs['pagibig']['employee_share'] + @$contribs['sss']['employee_share'] + @$contribs['philhealth']['employee_share']);
 
             $employees[$key]['w-tax'] = calculate_withholding_tax($employees[$key]['less-2']);
 
@@ -204,7 +238,7 @@ class Payroll extends BaseController
             $employees[$key]['less-1'] = $totals->late_amt+$totals->undertime_amt+$totals->absences_amt;
 
             $employees[$key]['gross-pay'] = ($employees[$key]['compensation']['basic_pay'] +
-                $employees[$key]['allowance'] + $employees[$key]['sl'] + $employees[$key]['vl'] + $employees[$key]['ot'] + $employees[$key]['holiday']) 
+                $employees[$key]['allowance'] + $employees[$key]['leave']  + $employees[$key]['ot'] + $employees[$key]['holiday']) 
                 - $employees[$key]['less-1'];
 
             
@@ -227,6 +261,14 @@ class Payroll extends BaseController
         // Return the view with the data
         return view('payroll/summary', $data);
     }
+
+    // public function getSSS($salary)
+    // {
+    //     return $this->sssModel
+    //         ->where('salary_from <=', $salary)
+    //         ->where('salary_to >=', $salary)
+    //         ->first();
+    // }
 
     public function totals($payroll_id, $emp_no = null)
     {
@@ -634,5 +676,45 @@ class Payroll extends BaseController
         }
 
         return $this->response->setJSON(['status' => 'success', 'data'=>$data]);
+    }
+
+
+
+    public function getCAForPayroll($employeeId, $startPeriod, $endPeriod)
+    {
+        return $this->caModel
+            ->selectSum('amount')
+            ->where('employee_id', $employeeId)
+            ->where('status', 'approved')
+            ->where('date_issued <=', $endPeriod)
+            ->where('date_issued >=', $startPeriod)
+            ->get()
+            ->getResult();
+    }
+
+    public function getLeavesForPayroll($employeeId, $startPeriod, $endPeriod)
+    {
+        return $this->db->table('leave_requests')
+            ->where('employee_id', $employeeId)
+            ->where('status', 'approved')
+            ->where('start_date <=', $endPeriod)
+            ->where('end_date >=', $startPeriod)
+            ->get()
+            ->getResult();
+    }
+
+    public function computeLeaveDaysInPeriod($leave, $startPeriod, $endPeriod)
+    {
+        $leaveStart = new \DateTime($leave->start_date);
+        $leaveEnd   = new \DateTime($leave->end_date);
+
+        $periodStart = new \DateTime($startPeriod);
+        $periodEnd   = new \DateTime($endPeriod);
+
+        // get overlap
+        $actualStart = $leaveStart > $periodStart ? $leaveStart : $periodStart;
+        $actualEnd   = $leaveEnd < $periodEnd ? $leaveEnd : $periodEnd;
+
+        return $actualStart->diff($actualEnd)->days + 1;
     }
 }

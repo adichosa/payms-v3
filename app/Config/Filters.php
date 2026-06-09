@@ -37,6 +37,7 @@ class Filters extends BaseFilters
 
         'auth'          => \App\Filters\AuthFilter::class,
         // 'authToken'     => \App\Filters\AuthTokenFilter::class,
+        'maintenance'   => \App\Filters\MaintenanceFilter::class,
     ];
 
     /**
@@ -78,7 +79,8 @@ class Filters extends BaseFilters
             // 'honeypot',
             // 'csrf',
             // 'invalidchars',
-            'cors'
+            'cors',
+            'maintenance',
         ],
         'after' => [
             // 'honeypot',

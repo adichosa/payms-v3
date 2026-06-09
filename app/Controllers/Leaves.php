@@ -4,17 +4,20 @@ use CodeIgniter\Controller;
 use Config\Database;
 
 use App\Models\LeaveModel;
+use App\Models\LeaveBalModel;
 use App\Models\EmployeeModel;
 
 class Leaves extends Controller
 {   
     protected $leaveModel;
+    protected $leavebalModel;
     protected $employeeModel;
     protected $helpers = ['form', 'url','text','number'];
 
     public function __construct()
     {
         $this->leaveModel = new LeaveModel();
+        $this->leavebalModel = new LeaveBalModel();
         $this->employeeModel = new EmployeeModel();
     }
 
@@ -117,6 +120,7 @@ class Leaves extends Controller
         $data['page_name'] = 'Leaves';
         $data['employees'] = $this->employeeModel->findAll();       
 
+
         return view('leaves/create', $data);
     }    
     
@@ -124,6 +128,29 @@ class Leaves extends Controller
     {  
         $data=  $this->request->getJSON(); 
         // dd($data);
+
+        $emp_id = $this->getValueByName($data, 'employee_name');
+
+        $start = new \DateTime($this->getValueByName($data, 'start_date_leave'));
+        $end   = new \DateTime($this->getValueByName($data, 'end_date_leave'));
+
+        $interval = $start->diff($end);
+
+        // echo $interval->days; // total days
+
+        $requestedDays = $interval->days +1; // example
+
+     
+        
+
+        $remaining = $this->getRemainingLeaves($emp_id);
+
+        // return $this->response->setJSON(['status' => 'error','requested days'=>$requestedDays,'remaining'=>$remaining]);
+
+        if ($requestedDays > $remaining) {
+            
+            return $this->response->setJSON(['status' => 'error','msg'=>"Not enough leave balance!"]);
+        }
           
         $this->leaveModel->save([
             'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
@@ -146,6 +173,16 @@ class Leaves extends Controller
         ]);
 
         $leave_id = $this->leaveModel->getInsertID(); 
+
+        // $leave_id = @$this->leavebalModel
+        // ->select('id')
+        // ->where(['employee_id'=>$emp_id, 'year'=>date('Y')])
+        // ->findAll()[0];
+
+        // $this->leavebalModel->update($leave_id,[
+        //     'total_leaves' => $remaining-1
+        // ]);
+
         return $this->response->setJSON(['status' => 'success']);
     
     }    
@@ -266,7 +303,61 @@ class Leaves extends Controller
             ->findAll();
         }
 
+        //get leave balance
+        $leave_bal = $this->getRemainingLeaves($emp_id);
+
+        //insert leave balance to array $data
+        $data['leave_balance']= $leave_bal;
+
+
         // Return JSON
         return $this->response->setJSON(['status'=>'success','res'=>$data]);
     }
+
+    public function getOrCreateLeaveBalance($employeeId)
+    {
+        $year = date('Y');
+
+        $balance = $this->leavebalModel
+            ->where('employee_id', $employeeId)
+            ->where('year', $year)
+            ->get()
+            ->getRow();
+
+        if (!$balance) {
+            $this->leavebalModel->save([
+                'employee_id' => $employeeId,
+                'year' => $year,
+                'total_leaves' => 5
+            ]);
+
+            return 5;
+        }
+
+        return $balance->total_leaves;
+    }
+
+    public function getUsedLeaves($employeeId)
+    {
+        $year = date('Y');
+
+        $row = $this->leaveModel
+            ->select("SUM(DATEDIFF(end_date, start_date) + 1) AS total_days", false)
+            ->where('employee_id', $employeeId)
+            ->where('leave_status', 'approved')
+            ->where('YEAR(start_date)', $year)
+            ->get()
+            ->getRow();
+
+        return $row->total_days ?? 0;
+    }
+
+    public function getRemainingLeaves($employeeId)
+    {
+        $total = $this->getOrCreateLeaveBalance($employeeId);
+        $used  = $this->getUsedLeaves($employeeId);
+
+        return $total - $used;
+    }
+
 }

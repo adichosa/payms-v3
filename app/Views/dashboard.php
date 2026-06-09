@@ -13,7 +13,7 @@
               <div class="col-lg-3 col-6">
                 <div class="small-box text-bg-primary">
                   <div class="inner">
-                    <h3><?=$n_employees?></h3>
+                    <h3><?=session()->get('n_employees')?></h3>
                     <p>Employees</p>
                   </div>
 
@@ -29,7 +29,7 @@
                     <path d="M18 20v-1a5 5 0 0 0-2-4 4.5 4.5 0 0 1 6 4v1z"/>
                   </svg>
 
-                  <a href="#" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                  <a href="employees/" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
                     More info <i class="bi bi-link-45deg"></i>
                   </a>
                 </div>
@@ -38,7 +38,7 @@
                 <!--begin::Small Box Widget 2-->
                 <div class="small-box text-bg-success">
                   <div class="inner">
-                    <h3>0</h3>
+                    <h3 class="n_fs"><?=session()->get('n_fs')?></h3>
 
                     <p>Field Assignments</p>
                   </div>
@@ -55,7 +55,7 @@
                   </svg>
 
                   <a
-                    href="<?=base_url('rs/')?>"
+                    href="<?=base_url('fs/')?>"
                     class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover"
                   >
                     More info <i class="bi bi-link-45deg"></i>
@@ -68,7 +68,7 @@
                 <!--begin::Small Box Widget 3-->
                 <div class="small-box text-bg-warning">
                   <div class="inner">
-                    <h3>0</h3>
+                    <h3 class="n_ot"><?=session()->get('n_ot')?></h3>
 
                     <p>Overtime</p>
                   </div>
@@ -88,7 +88,7 @@
                     </svg>
 
                   <a
-                    href="<?=base_url('rir/')?>"
+                    href="<?=base_url('ot/')?>"
                     class="small-box-footer link-dark link-underline-opacity-0 link-underline-opacity-50-hover"
                   >
                     More info <i class="bi bi-link-45deg"></i>
@@ -101,7 +101,7 @@
                 <!--begin::Small Box Widget 4-->
                 <div class="small-box text-bg-danger">
                   <div class="inner">
-                    <h3>0</h3>
+                    <h3 class="n_leaves"><?=session()->get('n_leaves');?></h3>
 
                     <p>Leaves</p>
                   </div>
@@ -124,7 +124,7 @@
                 </svg>
 
                   <a
-                    href="<?=base_url('po/')?>"
+                    href="<?=base_url('leaves/')?>"
                     class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover"
                   >
                     More info <i class="bi bi-link-45deg"></i>

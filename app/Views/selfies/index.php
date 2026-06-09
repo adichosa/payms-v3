@@ -31,7 +31,7 @@
     <table class="table table-bordered table-striped">
         <thead>
             <tr>
-                <th class="d-none">ID</th><th>Date</th><th>Employee</th><th>Action</th>
+                <th class="d-none">ID</th><th>Date</th><th>Employee</th><th>Location</th><th>Action</th>
             </tr>
         </thead>
         <tbody>
@@ -41,7 +41,8 @@
             <tr>
                 <td class="d-none"><?= esc($s['id']) ?></td>
                 <td><?= esc($s['created_at']) ?></td>                
-                <td><?= esc($s['employee_name']) ?></td>                
+                <td><?= esc($s['employee_name']) ?></td>       
+                <td><?= esc($s['location']) ?></td>              
                 <td>
                     <a href="<?= base_url('selfies/edit/'.$s['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-geo-alt"></i></a>
                     

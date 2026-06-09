@@ -99,7 +99,7 @@
             <div class="col-12 col-md-12">  
                 <div class="p-1">  
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-5">
                             <div class="p-1">
                                 <label for="department" class="form-label">Department</label>
                                 <div class="input-group mb-3">
@@ -110,16 +110,24 @@
                             </div>
                         </div>
                     
-                        <div class="col-md-6">  
+                        <div class="col-md-5">  
                             <div class="p-1">
                                 <label for="position" class="form-label">Position</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name="position"
                                      id="position" style="width:100%" readonly />
-                                    
                                 </div>
                             </div>
-                            
+                        </div>
+
+                        <div class="col-md-2">  
+                            <div class="p-1">
+                                <label for="remaining_leaves" class="form-label">Remaining Leaves</label>
+                                <div class="input-group mb-3">
+                                    <input type="text" class="form-control" name=""
+                                     id="remaining_leaves" style="width:100%" readonly />
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -129,7 +137,7 @@
         <div class="accordion" id="detailsAccordion">
             <div class="accordion-item">
                 <h2 class="accordion-header">
-                <button class="accordion-button" data-bs-toggle="collapse" data-bs-target="#details" type="button">
+                <button type="button" class="accordion-button" data-bs-toggle="collapse" data-bs-target="#details" type="button">
                     Leave Details
                 </button>
                 </h2>
@@ -212,10 +220,21 @@
                                             <div class="mb-3">
                                             <label for="employee" class="form-label">Leave Status</label>
                                             <select class="form-select" id="leave_status" name="leave_status">
-                                                <option selected disabled>Choose...</option>
-                                                <option value="approved" <?=($leave['leave_status']=="approved")?"selected":""?>>Approved</option>
-                                                <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
-                                                <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
+                                                <?php if((session()->get('role_id')==1 || session()->get('role_id')==4
+                                                || ($leave['leave_status']=="approved")
+                                                ||($leave['leave_status']=="not approved"))){  ?>
+                                                    <option selected disabled>Choose...</option>
+                                                    <option value="approved" <?=($leave['leave_status']=="approved")?"selected":""?>>Approved</option>
+                                                    
+                                                    <?php if (session()->get('role_id')==1 || session()->get('role_id')==4){?>
+                                                        <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
+                                                        <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
+                                                    <?php }?>
+                                                <?php }else {?>
+
+                                                    <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
+                                                    <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
+                                                <?php }?>
                                             </select>
                                             </div>
 
@@ -417,6 +436,8 @@
                     $("#email").val(response.res.email_address);
                     $("#department").val(response.res.dep_name);
                     $("#position").val(response.res.pos_name);
+
+                    $("#remaining_leaves").val(response.res.leave_balance);
                 } else {
                     console.log("Something went wrong saving the contractor!");
                 }
@@ -488,7 +509,7 @@
         // convert to days
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-        daysDiff.value = diffDays >= 0 ? diffDays : 0;
+        daysDiff.value = diffDays >= 0 ? diffDays+1 : 0;
     }
 
     startDate.addEventListener('change', calculateDays);

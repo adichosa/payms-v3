@@ -18,29 +18,46 @@ class LeaveModel extends Model
 
     public function search($searchTerm = '')
     {
-        if (!empty($searchTerm)) {           
-
-            // return $this->select('rs.*, projects.code')
-            //     ->join('projects','projects.id=rs.project_id')
-            //     ->like('rs.rs_no', $searchTerm)
-            //     ->orLike('projects.code', $searchTerm)
-            //     ->orderBy('rs.date_requested','DESC');
-
+        //Admin can access all leaves
+        if(session()->get('role_id')==1 || session()->get('role_id')==4){  
+            if (!empty($searchTerm)) {  
                 return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
-                ->join('employees','employees.id=leaves.employee_id') 
-                ->like('employees.last_name', $searchTerm)     
-                ->orLike('employees.first_name', $searchTerm)            
-                ->orderBy('leaves.date','DESC')
-                ->orderBy('employees.last_name')
-                ->orderBy('employees.first_name');
+                    ->join('employees','employees.id=leaves.employee_id') 
+                    ->like('employees.last_name', $searchTerm)     
+                    ->orLike('employees.first_name', $searchTerm)            
+                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
 
+            }else{
+                return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=leaves.employee_id')                
+                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+            }
+
+        //Current logged-in non-admin users can only see their leaves
         }else{
-            return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
-                ->join('employees','employees.id=leaves.employee_id')                
-                ->orderBy('leaves.date','DESC')
-                ->orderBy('employees.last_name')
-                ->orderBy('employees.first_name');
+            if (!empty($searchTerm)) {  
+                return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=leaves.employee_id') 
+                    ->where('employees.id', session()->get('employee_id'))  
+                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+
+            }else{
+                return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=leaves.employee_id')
+                    ->where('employees.id', session()->get('employee_id'))                 
+                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+            }
         }
+
+
         return $this; // No search term, return all records
     }
 }

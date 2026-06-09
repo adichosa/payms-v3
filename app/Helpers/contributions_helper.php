@@ -1,8 +1,7 @@
 <?php
 
 if (!function_exists('computeGovContribs')) {
-    function computeGovContribs(float $monthlySalary): array
-    {
+    function computeGovContribs(float $monthlySalary): array    {
         // --- SSS (TABLE BASED) ---
         $sss = getSssContribution($monthlySalary);
 

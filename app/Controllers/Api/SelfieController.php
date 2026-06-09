@@ -53,6 +53,7 @@ class SelfieController extends ResourceController
             'employee_name'=> $this->request->getPost('employee_name'),
             'latitude'     => $this->request->getPost('latitude'),
             'longitude'    => $this->request->getPost('longitude'),
+            'location'    => $this->request->getPost('location'),
             'created_at'   => $this->request->getPost('created_at'),
         ];
 

@@ -43,7 +43,7 @@
             <tr>
                 <td class="d-none"><?= esc($h['id']) ?></td>
                 <td><?= esc($h['name']) ?></td>                
-                <td><?= esc($h['type']) ?></td>                
+                <td><?= esc(strtoupper( str_replace('_',' ', $h['type']))) ?></td>                
                 <td>
                     <a href="<?= base_url('holidays/edit/'.$h['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
                     <a href="<?= base_url('holidays/delete/'.$h['id']) ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this holiday?')"><i class="bi bi-trash"></i></a>

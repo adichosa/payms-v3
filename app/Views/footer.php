@@ -132,31 +132,33 @@
       ></script>
 
       <script src="<?=base_url('public/js/custom.js')?>"></script>
-
-
-
       <script>
-        
         function runTask() {
             
+            $.ajax({
+                url: "<?= base_url('login/notif'); ?>",
+                method: "POST",
+                contentType: "application/json",
+                // data: '',
+                success: function(res) {
+                    // console.log("From JSON response: ", res);
+                    // console.log("From session: ","<?=session()->get('n_fs')?> - <?=session()->get('n_ot')?> - <?=session()->get('n_leaves')?>");
+                    
+                    $(".n_fs").html(res.message.n_fs);
+                    $(".n_ot").html(res.message.n_ot);
+                    $(".n_leaves").html(res.message.n_leaves);
 
-            
-
-            console.log('Here');
+                    $(".n_fs").text(res.message.n_fs);
+                    $(".n_ot").text(res.message.n_ot);
+                    $(".n_leaves").text(res.message.n_leaves);
+                }
+            });
         }
 
-        // Run every 10 seconds
-        setInterval(runTask, 10000);
-
-
+        // Run every 30 seconds to check for updates
+        setInterval(runTask, 30000);
       </script>
-
-
-
-          
-          
       <?= $this->renderSection('scripts') ?>
-      
   </body>
   <!--end::Body-->
 </html>

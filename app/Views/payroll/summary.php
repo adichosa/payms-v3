@@ -25,8 +25,8 @@
             <th rowspan="2">Rate</th>
             <th rowspan="2">Regular Pay</th>
             <th rowspan="2">Allowances</th>  
-            <th rowspan="2">SL</th>
-            <th rowspan="2">VL</th>
+            <th rowspan="2">Leave</th>
+            <!-- <th rowspan="2">VL</th> -->
             <th rowspan="2">OT</th>
             <th rowspan="2">Holiday</th>
             <th colspan="3">Less</th>
@@ -40,7 +40,8 @@
             <th rowspan="2">TOTAL DEDUCTION</th>
             <th rowspan="2">NET TAKE HOME PAY</th>           
             </tr>
-             <tr>            
+            <tr>            
+
                
             <th>Late</th>
             <th>Undertime</th>
@@ -65,8 +66,8 @@
                 <td><?=toMoney(@$value2['rate'])?></td>
                 <td><?=toMoney(@$value2['compensation']['basic_pay'])?></td>
                 <td><?=toMoney(@$value2['allowance'])?></td>
-                <td><?=toMoney($value2['sl'])?></td>
-                <td><?=toMoney($value2['vl'])?></td>
+                <td><?=toMoney($value2['leave'])?></td>
+               
                 <td><?=toMoney($value2['ot'])?></td>
                 <td><?=toMoney($value2['holiday'])?></td>
                 <td><?=toMoney($value2['totals']->late_amt)?></td>
@@ -74,15 +75,15 @@
                 <td><?=toMoney($value2['totals']->absences_amt)?></td>
                 <td><?=toMoney($value2['gross-pay'])?></td>
                 <td><?=toMoney($value2['advances'])?></td>
-                <td><?=toMoney($value2['contributions']['pagibig']['employer'])?></td>
-                <td><?=toMoney($value2['contributions']['pagibig']['employee'])?></td>
-                <td><?=toMoney($value2['contributions']['sss']['employer'])?></td>
-                <td><?=toMoney($value2['contributions']['sss']['employee'])?></td>
-                <td><?=toMoney($value2['contributions']['philhealth']['employer'])?></td>
-                <td><?=toMoney($value2['contributions']['philhealth']['employee'])?></td>
+                <td><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
+                <td><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
+                <td><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
+                <td><?=toMoney(@$value2['contributions']['sss']['employee_share'])?></td>
+                <td><?=toMoney($value2['contributions']['philhealth']['employer_share'])?></td>
+                <td><?=toMoney($value2['contributions']['philhealth']['employee_share'])?></td>
                 <td contenteditable="true" class="sss-loan"><?=$value2['sss-loan']?></td>
                 <td><?=toMoney($value2['w-tax'])?></td>
-                <td><?=toMoney($value2['less-2'])?></td>
+                <td class="less-2"><?=toMoney($value2['less-2'])?></td>
                 <td><?=toMoney($value2['net-pay'])?></td>
             </tr>
             <?php }?>
@@ -120,7 +121,7 @@ $(document).ready(function()
         if (!e.target || !e.target.closest) return;
 
         if (e.target.closest('.sss-loan')) {
-
+            e.target.closest('.less-2') = $(this).text();
             console.log("SSS-Loan", $(this).text());
         }
         // let id = $(this).val();                     

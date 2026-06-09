@@ -31,6 +31,9 @@ class Employee extends Controller
 
     public function __construct()
     {
+
+        
+
         $this->employeeModel = new EmployeeModel(); 
         $this->employeegovtnosModel = new EmployeeGovtNosModel();     
         $this->employeeedubackgroundModel = new EmployeeEduBackgroundModel();    
@@ -46,7 +49,11 @@ class Employee extends Controller
 
     public function index()
     {
-        // dd(session()->get());
+        if (GotAccess('Employees')=="d-none"){
+            header('Location:'.base_url('/logout'));
+            exit; 
+        }
+
         $company_id = session()->get('company_id');// session()->get('company')['id'];
         $data['title'] = 'Employee List';       
 
@@ -192,6 +199,7 @@ class Employee extends Controller
                 "username"          => $username,
                 "email"             => $email,
                 "role_id"           => 5,   //worker
+                "employee_id"       => $emp_id,
                 "status"            => "active",
                 "payroll_access_type"=> "",
                 "password"          => password_hash("jvc123",PASSWORD_DEFAULT),

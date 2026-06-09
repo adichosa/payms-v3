@@ -14,6 +14,7 @@
         "ext-intl": "*",
         "ext-mbstring": "*",
         "dompdf/dompdf": "^3.1",
+        "endroid/qr-code": "^6.1",
         "firebase/php-jwt": "^7.0",
         "laminas/laminas-escaper": "^2.17",
         "psr/log": "^3.0"

@@ -57,6 +57,55 @@
             <div class="card card-secondary card-outline mb-4">
                 <!--begin::Header-->
                 <div class="card-header">
+                <div class="card-title">Regular Working Days</div>
+                </div>
+                <!--end::Header-->
+                <!--begin::Body-->
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col col-6">
+                            <div class="form-group">
+                                <label>From</label>
+                                <select class="form-select" id="working_day_from" name="working_day_from">
+                                    <option value="">Select Day</option>
+                                    <option value="1">Monday</option>
+                                    <option value="2">Tuesday</option>
+                                    <option value="3">Wednesday</option>
+                                    <option value="4">Thursday</option>
+                                    <option value="5">Friday</option>
+                                    <option value="6">Saturday</option>
+                                    <option value="7">Sunday</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col col-6">
+                            <div class="form-group">
+                                <label>To</label>
+                                <select class="form-select" id="working_day_to" name="working_day_to">
+                                    <option value="">Select Day</option>
+                                    <option value="1">Monday</option>
+                                    <option value="2">Tuesday</option>
+                                    <option value="3">Wednesday</option>
+                                    <option value="4">Thursday</option>
+                                    <option value="5">Friday</option>
+                                    <option value="6">Saturday</option>
+                                    <option value="7">Sunday</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                    </div>
+                </div>
+                <!--end::Body-->
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col">
+            <div class="card card-secondary card-outline mb-4">
+                <!--begin::Header-->
+                <div class="card-header">
                 <div class="card-title">Regular Working Hours</div>
                 </div>
                 <!--end::Header-->
@@ -97,6 +146,8 @@
             </div>
         </div>
     </div>
+
+    
    
 
     <button type="submit" class="btn btn-success">Update</button>
@@ -104,3 +155,16 @@
 </form>
 
 <?= $this->endSection() ?>
+
+
+<?= $this->section('scripts') ?>
+<script>
+    $(document).ready(function() {
+        $('#working_day_from').val('<?=@$company['working_day_from']?>');
+        $('#working_day_to').val('<?=@$company['working_day_to']?>');
+    });
+
+
+</script>
+<?= $this->endSection() ?>
+

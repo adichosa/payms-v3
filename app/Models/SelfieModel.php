@@ -13,6 +13,7 @@ class SelfieModel extends Model
         'employee_name',
         'latitude',
         'longitude',
+        'location',
         'created_at',
     ];
 

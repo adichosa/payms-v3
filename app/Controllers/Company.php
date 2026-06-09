@@ -42,6 +42,7 @@ class Company extends Controller
         return view('company/index', $data);
     }
 
+
     public function fetch()
     {
         $project_id = $this->request->getGet('project_id');
@@ -80,6 +81,8 @@ class Company extends Controller
             'out_am' => $this->request->getPost('out_am'),
             'in_pm' => $this->request->getPost('in_pm'),
             'out_pm' => $this->request->getPost('out_pm'),
+            'working_day_from' => $this->request->getPost('working_day_from'),
+            'working_day_to' => $this->request->getPost('working_day_to'),
             
         ]);
 
@@ -107,6 +110,8 @@ class Company extends Controller
             'out_am' => $this->request->getPost('out_am'),
             'in_pm' => $this->request->getPost('in_pm'),
             'out_pm' => $this->request->getPost('out_pm'),
+            'working_day_from' => $this->request->getPost('working_day_from'),
+            'working_day_to' => $this->request->getPost('working_day_to'),
             
         ]);
 

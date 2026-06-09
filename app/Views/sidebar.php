@@ -93,19 +93,33 @@
             <li class="nav-header">TRANSACTIONS</li>
                 <li class="nav-item <?=GotAccess('Leave')?>">
                   <a href="<?=base_url('leaves/')?>" class="nav-link <?=($page_name=='Leave')?'active':''?>">
-                    <i class="bi bi-calendar"></i></i><p id="n-leaves-count">Leave <span class="badge badge-danger right" id="ca-count">0</span></p>
+                    <i class="bi bi-calendar"></i></i><p id="n-leaves-count">Leave 
+                      <span class="badge badge-danger right n_leaves 
+                      <?=(session()->get('role_id')==1 || session()->get('role_id')==4)?'':'d-none' ?>" 
+                      id="ca-count"><?=session()->get('n_leaves');?></span></p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('OT')?>">
                   <a href="<?=base_url('ot/')?>" class="nav-link <?=($page_name=='OT')?'active':''?>">
-                    <i class="bi bi-clock"></i><p>OT <span class="badge badge-danger right" id="ca-count">0</span></p>
+                    <i class="bi bi-clock"></i><p>Overtime 
+                      <span class="badge badge-danger right n_ot  
+                      <?=(session()->get('role_id')==1 || session()->get('role_id')==4)?'':'d-none' ?>" 
+                      id="ca-count"><?=session()->get('n_ot')?></span></p>
                   </a>               
                 </li>
                 <li class="nav-item <?=GotAccess('Field Assignment')?>">
                   <a href="<?=base_url('fs/')?>" class="nav-link <?=($page_name=='Field Assignment')?'active':''?>">
-                    <i class="bi bi-geo-alt"></i><p>Field Assignment <span class="badge badge-danger right" id="ca-count">0</span></p>
+                    <i class="bi bi-geo-alt"></i><p>Field Assignment 
+                      <span class="badge badge-danger right n_fs 
+                      <?=(session()->get('role_id')==1 || session()->get('role_id')==4)?'':'d-none' ?>" 
+                      id="ca-count"><?=session()->get('n_fs')?></span></p>
                   </a>               
                 </li>
+
+
+
+
+
                 <li class="nav-item <?=GotAccess('Presence Check/ Selfie')?>">
                   <a href="<?=base_url('selfies/')?>" class="nav-link <?=($page_name=='Presence Check/ Selfie')?'active':''?>">
                    <i class="bi bi-person-circle"></i><p>Selfies</p>

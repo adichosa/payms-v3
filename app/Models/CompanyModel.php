@@ -10,8 +10,8 @@ class CompanyModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = [
         'company_code','company_name','company_email',
-        'grace_period',
-        'in_am','out_am','in_pm','out_pm'
+        'grace_period', 'in_am','out_am','in_pm','out_pm',
+        'working_day_from','working_day_to'
     ];
 
     public function search($searchTerm = '')

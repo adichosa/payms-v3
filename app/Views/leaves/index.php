@@ -45,8 +45,8 @@
         <td class="d-none"><?= esc($l['id']) ?></td>
         
         <td><?= esc($l['employee']['last_name']) . ', '. esc($l['employee']['first_name']) . ' ' . esc($l['employee']['middle_name']) ?></td>    
-        <td><?= esc($l['start_date']) ?></td>
-        <td><?= esc($l['end_date']) ?></td>
+        <td><?= esc(date('m/d/Y',strtotime($l['start_date']))) ?></td>
+        <td><?= esc(date('m/d/Y',strtotime($l['end_date']))) ?></td>
         <td>
             <?php if (strtoupper( esc($l['leave_status'])) == "APPROVED"){      ?>      
                 <span class="badge bg-success">Approved</span>

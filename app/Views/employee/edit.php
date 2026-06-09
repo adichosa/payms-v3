@@ -590,7 +590,7 @@
                                 </div>  
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
-                                        <label for="rate" class="form-label">Monthly Pay</label>
+                                        <label for="rate" class="form-label">Rate</label>
                                         <input type="number" class="form-control" id="rate" name="rate" 
                                         value="<?=@$employee['compensation']['monthly_pay']?>">
                                     </div>

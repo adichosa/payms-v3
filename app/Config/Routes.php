@@ -1,7 +1,6 @@
 <?php
 use CodeIgniter\Router\RouteCollection;
 
-
 // dd(config('Filters')->aliases);
 
 /**
@@ -15,6 +14,8 @@ $routes->get('/login/hash', 'Login::test');
 $routes->get('/logout', 'Login::logout');
 $routes->get('/login/arrtojson', 'Login::arr_to_json');
 $routes->get('/admin/login-logs', 'LoginLogs::index', ['filter' => 'auth']);
+
+$routes->post('/login/notif', 'Login::notif');
 
 $routes->get('/sso/login', 'Login::sso_login');
 
@@ -142,17 +143,9 @@ $routes->group('api', function($routes) {
 });
 
 $routes->group('selfies', ['filter' => 'auth'], function($routes) {
-    $routes->get('/', 'Selfies::index');
-    // $routes->get('create', 'Selfies::create');
-    // $routes->post('store', 'Selfies::store');
-    $routes->get('edit/(:num)', 'Selfies::edit/$1');
-    // $routes->post('update/(:num)', 'Selfies::update/$1');
-    // $routes->get('delete/(:num)', 'Selfies::delete/$1');
+    $routes->get('/', 'Selfies::index');    
+    $routes->get('edit/(:num)', 'Selfies::edit/$1');    
     $routes->post('search', 'Selfies::search');
-
-    // $routes->get('get-users', 'Selfies::getUsers');
-    // $routes->get('get-workers', 'Selfies::getWorkers');
-    
 });
 
 $routes->group('leaves', ['filter' => 'auth'], function($routes) {
@@ -164,9 +157,6 @@ $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     $routes->get('delete/(:num)', 'Leaves::delete/$1');
     $routes->post('search', 'Leaves::search');
     $routes->post('get-emp-detail', 'Leaves::getEmpDetail');
-    // $routes->get('get-users', 'Leaves::getUsers');
-    // $routes->get('get-workers', 'Leaves::getWorkers');
-    
 });
 
 $routes->group('ot', ['filter' => 'auth'], function($routes) {

@@ -104,7 +104,7 @@ class DtrUpload extends BaseController
             $this->dtruploadModel->save([
                 'upload_date'   => date('Y-m-d H:i:s'),
                 'source_file'   => $file,
-                'company_id'    => (session()->get('role_id')==4)?0:session()->get('company_id')
+                'company_id'    => session()->get('company_id')//(session()->get('role_id')==4)?0:session()->get('company_id')
             ]);
             $dtr_id = $this->dtruploadModel->getInsertID();            
 

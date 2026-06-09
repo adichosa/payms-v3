@@ -19,22 +19,46 @@ class OtModel extends Model
 
     public function search($searchTerm = '') 
     {
-        if (!empty($searchTerm)) {     
-                return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')
-                ->join('employees','employees.id=ot.employee_id') 
-                ->like('employees.last_name', $searchTerm)     
-                ->orLike('employees.first_name', $searchTerm)            
-                ->orderBy('ot.date','DESC')
-                ->orderBy('employees.last_name')
-                ->orderBy('employees.first_name');
 
+        //Admin can access all Overtime
+        if(session()->get('role_id')==1 || session()->get('role_id')==4){ 
+            if (!empty($searchTerm)) {     
+                    return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=ot.employee_id') 
+                    ->like('employees.last_name', $searchTerm)     
+                    ->orLike('employees.first_name', $searchTerm)            
+                    ->orderBy('ot.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+
+            }else{
+                return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=ot.employee_id')                
+                    ->orderBy('ot.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+            }
+
+        //Current logged-in non-admin users can only see their overtimes
         }else{
-            return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')
-                ->join('employees','employees.id=ot.employee_id')                
-                ->orderBy('ot.date','DESC')
-                ->orderBy('employees.last_name')
-                ->orderBy('employees.first_name');
+            if (!empty($searchTerm)) {     
+                    return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=ot.employee_id') 
+                    ->where('employees.id', session()->get('employee_id'))             
+                    ->orderBy('ot.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+
+            }else{
+                return $this->select('ot.*, employees.last_name, employees.first_name, employees.middle_name')
+                    ->join('employees','employees.id=ot.employee_id')    
+                    ->where('employees.id', session()->get('employee_id'))              
+                    ->orderBy('ot.date','DESC')
+                    ->orderBy('employees.last_name')
+                    ->orderBy('employees.first_name');
+            }
         }
+
         return $this; // No search term, return all records
     }
 }

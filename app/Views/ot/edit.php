@@ -194,10 +194,20 @@
                                             <div class="mb-3">
                                             <label for="status" class="form-label">Status</label>
                                             <select class="form-select" id="status" name="status">
-                                                <option selected disabled>Choose...</option>
-                                                <option value="approved" <?=($ot['status']=="approved")?'selected':''?>>Approved</option>
-                                                <option value="not approved" <?=($ot['status']=="not approved")?'selected':''?>>Not Approved</option>
-                                                <option value="pending" <?=($ot['status']=="pending")?'selected':''?>>Pending</option>
+                                                <?php if((session()->get('role_id')==1 || session()->get('role_id')==4
+                                                || ($ot['status']=="approved")
+                                                ||($ot['status']=="not approved"))){  ?>
+
+                                                    <option selected disabled>Choose...</option>
+                                                    <option value="approved" <?=($ot['status']=="approved")?'selected':''?>>Approved</option>
+                                                    <?php if (session()->get('role_id')==1 || session()->get('role_id')==4){?>
+                                                        <option value="not approved" <?=($ot['status']=="not approved")?"selected":""?>>Not Approved</option>
+                                                        <option value="pending" <?=($ot['status']=="pending")?"selected":""?>>Pending</option>
+                                                    <?php }?>
+                                                <?php }else{?>
+                                                    <option value="not approved" <?=($ot['status']=="not approved")?"selected":""?>>Not Approved</option>
+                                                    <option value="pending" <?=($ot['status']=="pending")?"selected":""?>>Pending</option>
+                                                <?php }?>
                                             </select>
                                             </div>
 
@@ -411,18 +421,25 @@
         var defaultClient= new Option('<?=@$ot['employee']['last_name'] . ', ' . @$ot['employee']['first_name']?>', '<?=@$ot['employee']['id']?>', true, true);
         $('#employee_name').append(defaultClient).trigger('change');
         
-        var defaultClient= new Option('<?=@$ot['supervisor']['last_name'] . ', ' . @$ot['supervisor']['first_name']?>', '<?=@$ot['supervisor']['id']?>', true, true);
-        $('#supervisor').append(defaultClient).trigger('change');
+        <?php if ($ot['supervisor']){?>
+            var defaultClient= new Option('<?=@$ot['supervisor']['last_name'] . ', ' . @$ot['supervisor']['first_name']?>', '<?=@$ot['supervisor']['id']?>', true, true);
+            $('#supervisor').append(defaultClient).trigger('change');
+        <?php }?>
 
-        var defaultClient= new Option('<?=@$ot['requested_by']['last_name'] . ', ' . @$ot['requested_by']['first_name']?>', '<?=@$ot['requested_by']['id']?>', true, true);
-        $('#requested_by').append(defaultClient).trigger('change');
-
-        var defaultClient= new Option('<?=@$ot['reviewed_by']['last_name'] . ', ' . @$ot['reviewed_by']['first_name']?>', '<?=@$ot['reviewed_by']['id']?>', true, true);
-        $('#reviewed_by').append(defaultClient).trigger('change');
-
-        var defaultClient= new Option('<?=@$ot['approved_by']['last_name'] . ', ' . @$ot['approved_by']['first_name']?>', '<?=@$ot['approved_by']['id']?>', true, true);
-        $('#approved_by').append(defaultClient).trigger('change');
+        <?php if ($ot['requested_by'] != "0"){ ?>
+            var defaultClient= new Option('<?=@$ot['requested_by']['last_name'] . ', ' . @$ot['requested_by']['first_name']?>', '<?=@$ot['requested_by']['id']?>', true, true);
+            $('#requested_by').append(defaultClient).trigger('change');
+        <?php } ?>
         
+        <?php if ($ot['reviewed_by']){?>
+            var defaultClient= new Option('<?=@$ot['reviewed_by']['last_name'] . ', ' . @$ot['reviewed_by']['first_name']?>', '<?=@$ot['reviewed_by']['id']?>', true, true);
+            $('#reviewed_by').append(defaultClient).trigger('change');
+        <?php }?>
+
+        <?php if ($ot['approved_by']){?>
+            var defaultClient= new Option('<?=@$ot['approved_by']['last_name'] . ', ' . @$ot['approved_by']['first_name']?>', '<?=@$ot['approved_by']['id']?>', true, true);
+            $('#approved_by').append(defaultClient).trigger('change');
+        <?php }?>
 
         $('.btnSave').on('click', function() {
             console.log('Save button pressed!');

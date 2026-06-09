@@ -4,6 +4,11 @@ namespace App\Controllers;
 use App\Models\CompanyModel;
 use App\Models\UserModel;
 use App\Models\LoginLogModel;
+use App\Models\EmployeeModel;
+use App\Models\LeaveModel;
+use App\Models\OtModel;
+use App\Models\FsModel;
+
 use CodeIgniter\Controller;
 use CodeIgniter\I18n\Time;
 use Firebase\JWT\JWT;
@@ -11,6 +16,18 @@ use Firebase\JWT\Key;
 
 class Login extends BaseController
 {
+    protected $employeeModel;
+    protected $leaveModel;
+    protected $otModel;
+    protected $fsModel;
+
+    public function __construct()    {
+        $this->leaveModel = new LeaveModel();
+        $this->otModel = new OtModel();
+        $this->fsModel = new FsModel();
+        $this->employeeModel = new EmployeeModel();
+    }
+
     public function index(): string
     {
         return view('login');
@@ -59,6 +76,8 @@ class Login extends BaseController
                 ]);
             }
 
+            
+
             // Store user session if passess falidation
             session()->set('logged_in',     true);
             session()->set('user_id',       $user['id']);
@@ -68,7 +87,10 @@ class Login extends BaseController
             session()->set('access_rights', $user['access_rights']);    
             session()->set('payroll_access_type', $user['payroll_access_type']);  
             session()->set('created_at',       $user['created_at']);    
-            session()->set('company_id',       $user['company_id']);   
+            session()->set('company_id',       $user['company_id']); 
+            session()->set('employee_id', $user['employee_id']); 
+            
+            
             
             $model = new CompanyModel();
             session()->set('company',       $model->find($user['company_id']));    
@@ -95,6 +117,45 @@ class Login extends BaseController
             'status' => 'error',
             'message' => 'Invalid request type.'
         ]);
+    }
+
+
+    //Being called via AJAX to update the notification in both dashboard and sidebar
+    public function notif()
+    {
+        if(session()->get('role_id')==1 || session()->get('role_id')==4){  
+            session()->set('n_employees', $this->employeeModel
+                ->where(['company_id'=>session()->get('company_id')])
+                ->countAllResults());
+            
+            $n_leaves = $this->leaveModel
+                ->join('employees', 'employees.id=leaves.employee_id', 'LEFT')
+                ->where(['leaves.leave_status'=>'pending', 'employees.company_id'=>session()->get('company_id')])
+                ->countAllResults();
+            
+            $n_fs = $this->otModel
+                ->join('employees', 'employees.id=ot.employee_id', 'LEFT')
+                ->where(['ot.status'=>'pending', 'employees.company_id'=>session()->get('company_id')])
+                ->countAllResults();
+            
+            $n_ot = $this->fsModel
+                ->join('employees', 'employees.id=field_assignment.employee_id', 'LEFT')
+                ->where(['employees.company_id'=>session()->get('company_id')])
+                ->countAllResults();
+
+            session()->set('n_leaves', $n_leaves);
+            session()->set('n_ot', $n_fs);
+            session()->set('n_fs', $n_ot);
+            
+            return $this->response->setJSON([
+                'status' => 'success',
+                'message' => [
+                    'n_ot' => $n_ot,
+                    'n_fs' => $n_fs,
+                    'n_leaves'  => $n_leaves
+                ]
+            ]);
+        }
     }
 
     public function sso_login(){

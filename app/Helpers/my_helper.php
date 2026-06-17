@@ -16,15 +16,6 @@ if (!function_exists('GotAccess')) {
                         return "d-none";
                         
                     }
-                    
-                    
-                    // else{
-                    //     if (in_array(session()->get('role_id'),[1,4])){
-                    //         return;
-                    //     }else{
-                    //         return "d-none";
-                    //     }
-                    // }
 
                     if ($save && !in_array(@$ar->access_right,['read/write'])){ //For save button
                         return "d-none";
@@ -73,16 +64,24 @@ if (!function_exists('generateRandomEmail')) {
 
 if (!function_exists('toMoney')){
     function toMoney($amount){
-        $fmt = new NumberFormatter('en_PH', NumberFormatter::CURRENCY);
+        // $fmt = new NumberFormatter('en_PH', NumberFormatter::CURRENCY);
 
+
+        // if ($amount < 0) {
+        //     return '(' . $fmt->formatCurrency(abs($amount), 'PHP') . ')';
+        // }
+        // return $fmt->formatCurrency($amount, 'PHP');
+
+
+        $fmt = new NumberFormatter('en_PH', NumberFormatter::DECIMAL);
+        $fmt->setAttribute(NumberFormatter::MIN_FRACTION_DIGITS, 2);
+        $fmt->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, 2);
 
         if ($amount < 0) {
-            return '(' . $fmt->formatCurrency(abs($amount), 'PHP') . ')';
+            return '(' . $fmt->format(abs($amount)) . ')';
         }
-        return $fmt->formatCurrency($amount, 'PHP');
 
-
-        // return $fmt->formatCurrency($amount, 'PHP');
+        return $fmt->format($amount);
    
     }
 }

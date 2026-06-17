@@ -616,6 +616,31 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" 
+                        data-bs-target="#others" aria-expanded="false" aria-controls="others">
+                        <b>Others</b>
+                        </button>
+                    </h2>
+                    <div id="others" class="accordion-collapse collapse" data-bs-parent="#accordFlows" style="">
+                        <div class="accordion-body">                                
+                            <div class="row g-3 mb-3">           
+                                <div class="col-2 col-md-2">                                        
+                                    <div class=" p-2">
+                                        <label for="" class="form-label">Leave Balance</label>
+                                        <input type="number" class="form-control" id="" name="" 
+                                        value="<?=@$employee['remaining_leaves']['total_leaves']?>" disabled>
+                                    </div> 
+                                </div>
+                                                                
+                            </div>
+
+                            
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

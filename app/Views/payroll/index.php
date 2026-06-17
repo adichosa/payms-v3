@@ -7,7 +7,7 @@
         <div class="alert alert-success"><?= session()->getFlashdata('success') ?></div>
     <?php endif; ?>
         
-    <a href="<?= base_url('payroll/create') ?>" class="btn btn-primary mb-3">
+    <a href="<?= base_url('payroll/create') ?>" class="btn btn-primary mb-3 <?=GotAccess('Payroll',0,0,1)?>">
         <i class="fas fa-plus"></i> Create Payroll
     </a>
 

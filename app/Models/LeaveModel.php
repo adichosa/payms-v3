@@ -13,7 +13,7 @@ class LeaveModel extends Model
         'start_date','end_date','reason','supporting_docs',
         'leave_status','comments','supervisor','supervisor_date',
         'hro','hro_date','equipment_operator_id',
-        'employee_id','date'
+        'employee_id','date','ndays'
     ];
 
     public function search($searchTerm = '')
@@ -25,14 +25,14 @@ class LeaveModel extends Model
                     ->join('employees','employees.id=leaves.employee_id') 
                     ->like('employees.last_name', $searchTerm)     
                     ->orLike('employees.first_name', $searchTerm)            
-                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('leaves.start_date','DESC')
                     ->orderBy('employees.last_name')
                     ->orderBy('employees.first_name');
 
             }else{
                 return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
                     ->join('employees','employees.id=leaves.employee_id')                
-                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('leaves.start_date','DESC')
                     ->orderBy('employees.last_name')
                     ->orderBy('employees.first_name');
             }
@@ -43,7 +43,7 @@ class LeaveModel extends Model
                 return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
                     ->join('employees','employees.id=leaves.employee_id') 
                     ->where('employees.id', session()->get('employee_id'))  
-                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('leaves.start_date','DESC')
                     ->orderBy('employees.last_name')
                     ->orderBy('employees.first_name');
 
@@ -51,7 +51,7 @@ class LeaveModel extends Model
                 return $this->select('leaves.*, employees.last_name, employees.first_name, employees.middle_name')
                     ->join('employees','employees.id=leaves.employee_id')
                     ->where('employees.id', session()->get('employee_id'))                 
-                    ->orderBy('leaves.date','DESC')
+                    ->orderBy('leaves.start_date','DESC')
                     ->orderBy('employees.last_name')
                     ->orderBy('employees.first_name');
             }

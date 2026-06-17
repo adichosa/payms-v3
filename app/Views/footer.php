@@ -144,19 +144,48 @@
                     // console.log("From JSON response: ", res);
                     // console.log("From session: ","<?=session()->get('n_fs')?> - <?=session()->get('n_ot')?> - <?=session()->get('n_leaves')?>");
                     
-                    $(".n_fs").html(res.message.n_fs);
-                    $(".n_ot").html(res.message.n_ot);
-                    $(".n_leaves").html(res.message.n_leaves);
+                    let n_employees = res.message?.n_employees ?? 0;
+                    let n_fs = res.message?.n_fs ?? 0;
+                    let n_ot = res.message?.n_ot ?? 0;
+                    let n_leaves = res.message?.n_leaves ?? 0;
+                    
+                    $(".n_employees").html(n_employees);
+                    $(".n_fs").html(n_fs);
+                    $(".n_ot").html(n_ot);
+                    $(".n_leaves").html(n_leaves);
 
-                    $(".n_fs").text(res.message.n_fs);
-                    $(".n_ot").text(res.message.n_ot);
-                    $(".n_leaves").text(res.message.n_leaves);
+                    if (n_fs == 0) {
+                        $(".n_fs").addClass('d-none');
+                    } else {
+                        $(".n_fs").text(res.message.n_fs)
+                          .removeClass('d-none')
+                          .fadeOut(100)
+                          .fadeIn(200);
+                    }
+                    
+                    if (n_ot == 0) {
+                        $(".n_ot").addClass('d-none');
+                    } else {
+                        $(".n_ot").text(res.message.n_ot)
+                          .removeClass('d-none')
+                          .fadeOut(100)
+                          .fadeIn(200);
+                    }
+
+                    if (n_leaves == 0) {
+                        $(".n_leaves").addClass('d-none');
+                    } else {
+                        $(".n_leaves").text(res.message.n_leaves)
+                          .removeClass('d-none')
+                          .fadeOut(100)
+                          .fadeIn(200);
+                    }
                 }
             });
         }
 
         // Run every 30 seconds to check for updates
-        setInterval(runTask, 30000);
+        setInterval(runTask, 10000);
       </script>
       <?= $this->renderSection('scripts') ?>
   </body>

@@ -380,6 +380,7 @@ $(document).ready(function()
     });
 
     document.addEventListener('input', function (e) {
+      if (!e.target || !e.target.classList) return;
       if (!e.target.classList.contains('time-cell')) return;
 
       let value = e.target.innerText.trim();
@@ -403,6 +404,7 @@ $(document).ready(function()
 
     // Validate on blur
     document.addEventListener('blur', function (e) {
+      if (!e.target || !e.target.classList) return;
         if (!e.target.classList.contains('time-cell')) return;
 
         const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;

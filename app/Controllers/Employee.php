@@ -11,6 +11,8 @@ use App\Models\CompanyModel;
 use App\Models\DepartmentModel;
 use App\Models\PositionModel;
 use App\Models\UserModel;
+use App\Models\LeaveModel;
+use App\Models\LeaveBalModel;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -26,6 +28,8 @@ class Employee extends Controller
     protected $companyModel;
     protected $departmentModel;
     protected $positionModel;
+    protected $leaveModel;
+    protected $leavebalModel;
     protected $userModel;    
     protected $helpers = ['form', 'url','text','number'];
 
@@ -44,7 +48,9 @@ class Employee extends Controller
         $this->companyModel = new CompanyModel();   
         $this->departmentModel = new DepartmentModel();
         $this->positionModel = new PositionModel();      
-        $this->userModel = new UserModel();       
+        $this->userModel = new UserModel();     
+        $this->leaveModel = new LeaveModel();    
+        $this->leavebalModel = new LeaveBalModel(); 
     }
 
     public function index()
@@ -472,29 +478,34 @@ class Employee extends Controller
     {          
         $toInsert = [];
         $toUpdate = [];
+        log_message('debug','Running storeBenefits function');
 
         if (!empty($rows)){
             foreach ($rows as $row) {
-                if (is_array($row)){
+                // if (is_array($row)){
                     $data = [
                         'employee_id'           => $emp_id,
                         'name'                  => $row['name'],
                         'frequency'             => $row['frequency'],
                         'amount'                => $row['amount'],
                     ];
-                }else{
-                    $data = [
-                        'employee_id'           => $emp_id,
-                        'name'                  => $row->name,
-                        'frequency'             => $row->frequency,
-                        'amount'                => $row->amount,
-                    ];
-                }
 
-                if (empty($row->id) || $row->id === '—') {
+                    log_message('debug',"Row is an array. Row: {$row['id']}");
+                // }else{
+                //     $data = [
+                //         'employee_id'           => $emp_id,
+                //         'name'                  => $row->name,
+                //         'frequency'             => $row->frequency,
+                //         'amount'                => $row->amount,
+                //     ];
+
+                //     log_message('debug',"Row is an object. Row: {$row->id}");
+                // }
+
+                if (empty($row['id']) || $row['id'] === '—') {
                     $toInsert[] = $data;
                 } else {
-                    $data['id'] = $row->id;
+                    $data['id'] = $row['id'];
                     $toUpdate[] = $data;
                 }
             }
@@ -542,6 +553,17 @@ class Employee extends Controller
         $data['employee']['skills']             = @$this->employeeskillModel->where(['employee_id'=>$id])->findAll();   
           
         // dd($data);
+
+        $year = date('Y');
+
+        $data['employee']['remaining_leaves'] = $this->leavebalModel
+            ->select('total_leaves')
+            ->where('employee_id', $id)
+            ->where('year', $year)
+            ->first();
+        // dd($data);
+
+        
 
         $data['page_name']                  = 'Employee';
         

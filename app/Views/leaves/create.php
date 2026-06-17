@@ -187,7 +187,7 @@
                                         <div class="p-1">
                                              <label for="department" class="form-label">Start Date of Leave</label>
                                             <div class="input-group mb-3">
-                                                <input type="date" class="form-control" name="start_date_leave" 
+                                                <input type="datetime-local" class="form-control" name="start_date_leave" 
                                                 id="start_date_leave" style="width:100%" />
                                                 
                                             </div>
@@ -198,7 +198,7 @@
                                         <div class="p-1">
                                              <label for="department" class="form-label">End Date of Leave</label>
                                             <div class="input-group mb-3">
-                                                <input type="date" class="form-control" name="end_date_leave" 
+                                                <input type="datetime-local" class="form-control" name="end_date_leave" 
                                                 id="end_date_leave" style="width:100%" />
                                                 
                                             </div>
@@ -209,7 +209,7 @@
                                         <div class="p-1">
                                              <label for="department" class="form-label">Total Nos. of Leave Days</label>
                                             <div class="input-group mb-3">
-                                                <input type="text" class="form-control" name="" 
+                                                <input type="text" class="form-control" name="total_leave_days" 
                                                 id="total_leave_days" style="width:100%" readonly />
                                                 
                                             </div>
@@ -429,6 +429,8 @@
             var leave = $('#leaveForm').serializeArray();
             
             console.log("Leave",leave);
+            // return;
+
             $.ajax({
                 url: "<?= base_url('leaves/store'); ?>",
                 method: "POST",
@@ -532,23 +534,70 @@
     const startDate = document.getElementById('start_date_leave');
     const endDate = document.getElementById('end_date_leave');
     const daysDiff = document.getElementById('total_leave_days');
+   
+    function getWorkingHours(start, end) {
+        let totalMinutes = 0;
+
+        let current = new Date(start);
+
+        while (current < end) {
+            const day = new Date(current);
+
+            // Morning shift: 8AM - 12PM
+            const morningStart = new Date(day);
+            morningStart.setHours(8, 0, 0, 0);
+
+            const morningEnd = new Date(day);
+            morningEnd.setHours(12, 0, 0, 0);
+
+            // Afternoon shift: 1PM - 5PM
+            const afternoonStart = new Date(day);
+            afternoonStart.setHours(13, 0, 0, 0);
+
+            const afternoonEnd = new Date(day);
+            afternoonEnd.setHours(17, 0, 0, 0);
+
+            // Morning overlap
+            const mStart = new Date(Math.max(current, morningStart));
+            const mEnd = new Date(Math.min(end, morningEnd));
+
+            if (mStart < mEnd) {
+                totalMinutes += (mEnd - mStart) / 60000;
+            }
+
+            // Afternoon overlap
+            const aStart = new Date(Math.max(current, afternoonStart));
+            const aEnd = new Date(Math.min(end, afternoonEnd));
+
+            if (aStart < aEnd) {
+                totalMinutes += (aEnd - aStart) / 60000;
+            }
+
+            // Next day
+            current.setDate(current.getDate() + 1);
+            current.setHours(0, 0, 0, 0);
+        }
+
+        return totalMinutes / 60;
+    }
 
     function calculateDays() {
         if (!startDate.value || !endDate.value) {
-        daysDiff.value = '';
-        return;
+            daysDiff.value = '';
+            return;
         }
 
         const start = new Date(startDate.value);
         const end = new Date(endDate.value);
 
-        // difference in milliseconds
-        const diffTime = end - start;
+        const workingHours = getWorkingHours(start, end);
 
-        // convert to days
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        console.log('Working Hours:', workingHours);
 
-        daysDiff.value = diffDays >= 0 ? diffDays+1 : 0;
+        // daysDiff.value = workingHours;
+        const leaveDays = workingHours / 8;
+        console.log('Leave Days: ', leaveDays);
+        daysDiff.value =leaveDays;
     }
 
     startDate.addEventListener('change', calculateDays);

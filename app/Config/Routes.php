@@ -15,6 +15,7 @@ $routes->get('/logout', 'Login::logout');
 $routes->get('/login/arrtojson', 'Login::arr_to_json');
 $routes->get('/admin/login-logs', 'LoginLogs::index', ['filter' => 'auth']);
 
+
 $routes->post('/login/notif', 'Login::notif');
 
 $routes->get('/sso/login', 'Login::sso_login');

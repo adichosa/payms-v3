@@ -124,9 +124,10 @@ class Login extends BaseController
     public function notif()
     {
         if(session()->get('role_id')==1 || session()->get('role_id')==4){  
-            session()->set('n_employees', $this->employeeModel
+            $n_employees = $this->employeeModel
                 ->where(['company_id'=>session()->get('company_id')])
-                ->countAllResults());
+                ->countAllResults();
+            session()->set('n_employees', $n_employees);
             
             $n_leaves = $this->leaveModel
                 ->join('employees', 'employees.id=leaves.employee_id', 'LEFT')
@@ -150,9 +151,10 @@ class Login extends BaseController
             return $this->response->setJSON([
                 'status' => 'success',
                 'message' => [
-                    'n_ot' => $n_ot,
-                    'n_fs' => $n_fs,
-                    'n_leaves'  => $n_leaves
+                    'n_ot' => $n_ot ?? 0,
+                    'n_fs' => $n_fs ?? 0,
+                    'n_leaves'  => $n_leaves ?? 0,
+                    'n_employees' => $n_employees ?? 0
                 ]
             ]);
         }

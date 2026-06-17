@@ -150,8 +150,8 @@ $(document).ready(function()
         console.log('Retreive only');
         retreive_dtr();
       <?php }else{?>
-        console.log('Generate');
-        generate_dtr(session()->get('payroll')['id']);
+        console.log('Generate', '<?=session()->get("company_id")?>');
+        generate_dtr(<?=session()->get('payroll')['id']?>);
       <?php }?>
     <?php }?>
     
@@ -351,7 +351,7 @@ $(document).ready(function()
               
               setTimeout(function () {
                     $(".btnSave").prop("disabled", false);
-                }, 4000); //delay 4sec to finish row computation
+                }, 3000); //delay 4sec to finish row computation
                 
              
           }
@@ -374,7 +374,7 @@ $(document).ready(function()
             success: function(res) {
 
                 // $('#page-loader').addClass('d-none');    // hide 
-                console.log("generate_dtr",res);
+                console.log("generate_dtr successful",res);
                 if (res.status === 'success') {
                     
                   // console.log("Payroll",res);
@@ -434,10 +434,13 @@ $(document).ready(function()
       if (!e.target || !e.target.classList) return;
       if (!e.target.classList.contains('time-cell')) return;
 
+      
+
       e.preventDefault();
     });
 
     document.addEventListener('input', function (e) {
+      if (!e.target || !e.target.classList) return;
       if (!e.target.classList.contains('time-cell')) return;
 
       let value = e.target.innerText.trim();
@@ -461,6 +464,7 @@ $(document).ready(function()
 
     // Validate on blur
     document.addEventListener('blur', function (e) {
+        if (!e.target || !e.target.classList) return;
         if (!e.target.classList.contains('time-cell')) return;
 
         const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -725,6 +729,11 @@ $(document).ready(function()
 $(document).on("click", function () {
     $("#cellMenu").hide();
 });
+
+
+
+
+
 
 
 

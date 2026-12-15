@@ -1,0 +1,83 @@
+
+# ==========================================
+# Environment and sensitive configuration
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# Dependencies
+# ==========================================
+/vendor/
+/node_modules/
+
+# ==========================================
+# CodeIgniter writable files
+# ==========================================
+/writable/cache/*
+!/writable/cache/index.html
+
+/writable/logs/*
+!/writable/logs/index.html
+
+/writable/session/*
+!/writable/session/index.html
+
+/writable/debugbar/*
+!/writable/debugbar/index.html
+
+/writable/uploads/*
+!/writable/uploads/index.html
+
+# ==========================================
+# Temporary and generated files
+# ==========================================
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.orig
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# IDE and editor files
+# ==========================================
+.idea/
+.vscode/
+*.code-workspace
+
+# ==========================================
+# Operating system files
+# ==========================================
+Desktop.ini
+ehthumbs.db
+
+# ==========================================
+# Test and coverage output
+# ==========================================
+/build/
+/coverage/
+.phpunit.cache/
+.phpunit.result.cache
+
+# ==========================================
+# Local development
+# ==========================================
+/docker-compose.override.yml
+/.phpenv/
+
+# ==========================================
+# Local database exports
+# ==========================================
+*.sql
+*.sql.gz
+*.dump
+
+# ==========================================
+# Local server configuration
+# ==========================================
+/.htaccess.local

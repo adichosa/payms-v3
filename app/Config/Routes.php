@@ -7,6 +7,7 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 
+
 $routes->get('/', 'Home::index', ['filter' => 'auth']);
 $routes->get('/login', 'Login::index');
 $routes->post('/login/auth', 'Login::auth');
@@ -14,7 +15,6 @@ $routes->get('/login/hash', 'Login::test');
 $routes->get('/logout', 'Login::logout');
 $routes->get('/login/arrtojson', 'Login::arr_to_json');
 $routes->get('/admin/login-logs', 'LoginLogs::index', ['filter' => 'auth']);
-
 
 $routes->post('/login/notif', 'Login::notif');
 
@@ -40,6 +40,7 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     
     $routes->post('upload-photo/', 'Employee::uploadPhoto');
     $routes->get('get-employees/', 'Employee::getEmployees');
+    $routes->get('get-employees-by-payfrequency/', 'Employee::getEmployeesByPayFrequency');
 });
 
 $routes->group('companies', ['filter' => 'auth'],function ($routes) {

@@ -2,7 +2,7 @@
 namespace App\Controllers;
 use CodeIgniter\Controller;
 use Config\Database;
-
+use App\Models\CompanyModel;
 use App\Models\LeaveModel;
 use App\Models\LeaveBalModel;
 use App\Models\EmployeeModel;
@@ -12,6 +12,7 @@ class Leaves extends Controller
     protected $leaveModel;
     protected $leavebalModel;
     protected $employeeModel;
+    protected $companyModel;
     protected $helpers = ['form', 'url','text','number'];
 
     public function __construct()
@@ -19,6 +20,7 @@ class Leaves extends Controller
         $this->leaveModel = new LeaveModel();
         $this->leavebalModel = new LeaveBalModel();
         $this->employeeModel = new EmployeeModel();
+        $this->companyModel = new CompanyModel();
     }
 
     public function index()
@@ -36,11 +38,7 @@ class Leaves extends Controller
         foreach ($data['leaves'] as $key => $value) {
             $data['leaves'][$key]['employee'] = $this->employeeModel->find($value['employee_id']);            
 
-            // if (empty($data['rs'][$key]['jo'])){
-            //     $data['rs'][$key]['project'] = $this->projectModel->find($value['project_id']);
-            // }else{
-            //     $data['rs'][$key]['project'] = $this->projectModel->find(@$data['rs'][$key]['jo']['project_id']);
-            // }
+            
 
             
         }
@@ -122,7 +120,7 @@ class Leaves extends Controller
         $data['page_name'] = 'Leaves';
         $data['employees'] = $this->employeeModel->findAll();       
 
-
+        // dd(session()->get());
         return view('leaves/create', $data);
     }    
     
@@ -130,6 +128,7 @@ class Leaves extends Controller
     {  
         $data=  $this->request->getJSON(); 
         $emp_id = $this->getValueByName($data, 'employee_name');
+        $leave_type = $this->getValueByName($data, 'leave_type');
 
         $start = new \DateTime(
             date('Y-m-d H:i:s', strtotime($this->getValueByName($data, 'start_date_leave')))
@@ -139,21 +138,28 @@ class Leaves extends Controller
             date('Y-m-d H:i:s', strtotime($this->getValueByName($data, 'end_date_leave')))
         );
 
-        $workingHours = getWorkingHours($start, $end);
+        $working_days = $this->companyModel->find(session()->get('company_id'));
+
+        $workingHours = getWorkingHours($start, $end, [
+            'working_day_from'=>$working_days['working_day_from'],
+            'working_day_to'=>$working_days['working_day_to'],
+        ]);
+
+        
 
         // Convert to equivalent working days (8 hrs/day)
         $requestedDays = $workingHours / 8;
 
-        $remaining = $this->getRemainingLeaves($emp_id);        
-        // return $this->response->setJSON(['status' => 'error',
-        //     'workingHours'=>$workingHours,
-        //     'requestedDays'=>$requestedDays,
-        //     'remaining'=> $remaining
-        // ]);
+        // return $this->response->setJSON(['status'=>'debug', 'Requested no. of Days'=>$requestedDays]);
 
-        if ($requestedDays > $remaining) {            
+        $remaining = $this->getRemainingLeaves($emp_id);        
+        
+        if (($leave_type=='sl' && $requestedDays > $remaining['total_leaves_sl'])
+            || ($leave_type=='vl' && $requestedDays > $remaining['total_leaves_vl'])) {  
+            
+            $leave_with_pay=['sl'=>'Sick Leave', 'vl'=>'Vacation Leave'];
             return $this->response->setJSON(['status' => 'error',
-                'msg'=>"Not enough leave balance!",
+                'msg'=>"Not enough {$leave_with_pay[$leave_type]} balance!",
                 'workingHours'=>$workingHours,
                 'requestedDays'=>$requestedDays,
                 'remaining'=> $remaining
@@ -265,6 +271,8 @@ class Leaves extends Controller
         }else{
             $n_old = 0;
         }
+
+        $leave_type = $this->getValueByName($data, 'leave_type');
        
         $this->leaveModel->update($id, [
             'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
@@ -273,7 +281,7 @@ class Leaves extends Controller
 
             'date'                      => date('Y-m-d'),
             'employee_id'               => $this->getValueByName($data, 'employee_name'),      
-            'leave_type'                => $this->getValueByName($data, 'leave_type'),
+            'leave_type'                => $leave_type,
             
             
             'start_date'                => $start->format('Y-m-d H:i'),
@@ -296,27 +304,32 @@ class Leaves extends Controller
         $year = date('Y');
         $n_new = $this->getValueByName($data, 'total_leave_days');
 
-        if ($this->getValueByName($data, 'leave_status') == "approved"){
-            $res['update_result'] = $this->leavebalModel->where(['employee_id'=>$emp_id, 'year'=>$year])
-                ->set('total_leaves', "total_leaves + {$n_old} - {$n_new}", false)
-                ->update();
+
+        if (in_array($leave_type,['sl','vl'])){
+            if ($this->getValueByName($data, 'leave_status') == "approved"){
             
-        }else{
-            if ($n_old == $n_new) {
                 $res['update_result'] = $this->leavebalModel->where(['employee_id'=>$emp_id, 'year'=>$year])
-                    ->set('total_leaves', "total_leaves + {$n_old}", false)
+                    ->set("total_leaves_{$leave_type}", "total_leaves_{$leave_type} + {$n_old} - {$n_new}", false)
                     ->update();
             }else{
-                $res['update_result'] = $this->leavebalModel->where(['employee_id'=>$emp_id, 'year'=>$year])
-                ->set('total_leaves', "total_leaves + {$n_old} - {$n_new}", false)
-                ->update();
+                if ($n_old == $n_new) {
+                    $res['update_result'] = $this->leavebalModel->where(['employee_id'=>$emp_id, 'year'=>$year])
+                        ->set("total_leaves_{$leave_type}", "total_leaves_{$leave_type} + {$n_old}", false)
+                        ->update();
+                }else{
+                    $res['update_result'] = $this->leavebalModel->where(['employee_id'=>$emp_id, 'year'=>$year])
+                    ->set("total_leaves_{$leave_type}", "total_leaves_{$leave_type} + {$n_old} - {$n_new}", false)
+                    ->update();
+                }
+
             }
+            $res['n_old'] = $n_old;
+            $res['n_new'] = $n_new;
 
+            log_message('error', 'Update result: ' . json_encode($res));
         }
-        $res['n_old'] = $n_old;
-        $res['n_new'] = $n_new;
 
-        log_message('error', 'Update result: ' . json_encode($res));
+
         
         return $this->response->setJSON(['status' => 'success']);
     }
@@ -327,13 +340,14 @@ class Leaves extends Controller
 
 
         //Update only those are marked approved
-        if ($leave['leave_status'] == "approved"){
+        if (@$leave['leave_status'] == "approved"){
             $emp_id = $leave['employee_id'];
             $year = date('Y');
             $n = $leave['ndays'];
+            $leave_type = $leave['leave_type'];            
 
             $this->leavebalModel->where(['employee_id'=>$emp_id, 'year'=>$year])
-                ->set('total_leaves', "total_leaves+{$n}", false)
+                ->set("total_leaves_{$leave_type}", "total_leaves_{$leave_type} + {$n}", false)
                 ->update();
         }
         
@@ -371,9 +385,7 @@ class Leaves extends Controller
             ->where(['employees.id'=> $emp_id])
             ->findAll()[0];
         } else {
-            $data = $employeeModel         
-            // ->orderBy('rs_no', 'ASC')
-            ->findAll();
+            $data = $employeeModel->findAll();
         }
 
         //get leave balance
@@ -401,34 +413,27 @@ class Leaves extends Controller
             $this->leavebalModel->save([
                 'employee_id' => $employeeId,
                 'year' => $year,
-                'total_leaves' => 5
+                'total_leaves_sl' => 5,
+                'total_leaves_vl' => 5,
             ]);
 
-            return 5;
+            return ['total_leaves_sl'=>5, 'total_leaves_vl'=>5];
         }
 
-        return $balance->total_leaves;
+        // return $balance->total_leaves;
+        return ['total_leaves_sl'=>$balance->total_leaves_sl, 
+            'total_leaves_vl'=>$balance->total_leaves_vl];
     }
 
-    public function getUsedLeaves($employeeId)
+    public function getUsedLeaves($employeeId, $leave_type)
     {
         $year = date('Y');
-
-        // $row = $this->leaveModel
-        //     ->select("SUM(DATEDIFF(end_date, start_date) + 1) AS total_days", false)
-        //     ->where('employee_id', $employeeId)
-        //     ->where('leave_status', 'approved')
-        //     ->where('YEAR(start_date)', $year)
-        //     ->get()
-        //     ->getRow();
-
-        // return $row->total_days ?? 0;
-
 
         $row = $this->leaveModel
             ->selectSum('ndays', 'total_days')
             ->where('employee_id', $employeeId)
             ->where('leave_status', 'approved')
+            ->where('leave_type', $leave_type)
             ->where('YEAR(start_date)', $year)
             ->get()
             ->getRow();
@@ -439,14 +444,12 @@ class Leaves extends Controller
     public function getRemainingLeaves($employeeId)
     {
         $total = $this->getOrCreateLeaveBalance($employeeId);
-        $used  = $this->getUsedLeaves($employeeId);
+
+        $used_sl  = $this->getUsedLeaves($employeeId, 'sl');
+        $used_vl  = $this->getUsedLeaves($employeeId, 'vl');
 
         return $total;
-        // return [
-        //     'total' => $total,
-        //     'used' => $used,
-        //     'remaining' => $total - $used
-        // ];
+        
     }
 
 }

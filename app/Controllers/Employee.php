@@ -140,7 +140,7 @@ class Employee extends Controller
         $data['departments'] = $this->departmentModel->findAll();
         $data['positions'] = $this->positionModel->findAll();
 
-        // dd($data);
+        // dd(session()->get());
 
         return view('employee/create', $data);
     }    
@@ -557,7 +557,7 @@ class Employee extends Controller
         $year = date('Y');
 
         $data['employee']['remaining_leaves'] = $this->leavebalModel
-            ->select('total_leaves')
+            ->select('total_leaves_sl,total_leaves_vl')
             ->where('employee_id', $id)
             ->where('year', $year)
             ->first();
@@ -653,7 +653,7 @@ class Employee extends Controller
         $employeeModel = new EmployeeModel();
         $company_id = session()->get('company_id');
 
-      
+        
 
         if ($search) {
             $data = $employeeModel
@@ -673,6 +673,24 @@ class Employee extends Controller
             ->orderBy('first_name', 'ASC')
             ->findAll();
         }
+
+        // Return JSON
+        return $this->response->setJSON($data);
+    }
+
+    public function getEmployeesByPayFrequency()
+    {
+        $pay_frequency = $this->request->getVar('pay_frequency');
+        $employeeModel = new EmployeeModel();
+        $company_id = session()->get('company_id');
+     
+        $data = $employeeModel
+        ->select("employees.id, employees.bio_id, CONCAT(employees.last_name, ', ', employees.first_name) AS fullname")
+        ->join('employee_compensation', 'employee_compensation.employee_id=employees.id', 'LEFT')
+        ->where(['employees.company_id'=>$company_id, 'employee_compensation.pay_frequency'=>$pay_frequency])             
+        ->orderBy('employees.last_name', 'ASC')         
+        ->orderBy('employees.first_name', 'ASC')
+        ->findAll();
 
         // Return JSON
         return $this->response->setJSON($data);

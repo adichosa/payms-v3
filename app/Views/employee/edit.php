@@ -627,11 +627,19 @@
                     <div id="others" class="accordion-collapse collapse" data-bs-parent="#accordFlows" style="">
                         <div class="accordion-body">                                
                             <div class="row g-3 mb-3">           
-                                <div class="col-2 col-md-2">                                        
+                                <div class="col-6 col-md-6">                                        
                                     <div class=" p-2">
-                                        <label for="" class="form-label">Leave Balance</label>
-                                        <input type="number" class="form-control" id="" name="" 
-                                        value="<?=@$employee['remaining_leaves']['total_leaves']?>" disabled>
+                                        <label for="" class="form-label">Sick Leave Balance</label>
+                                        <input type="text" class="form-control" id="" name="" 
+                                        value="<?=@$employee['remaining_leaves']['total_leaves_sl']?>" disabled>
+                                    </div> 
+                                </div>
+
+                                <div class="col-6 col-md-6">                                        
+                                    <div class=" p-2">
+                                        <label for="" class="form-label">Vacation Leave Balance</label>
+                                        <input type="text" class="form-control" id="" name="" 
+                                        value="<?=@$employee['remaining_leaves']['total_leaves_vl']?>" disabled>
                                     </div> 
                                 </div>
                                                                 

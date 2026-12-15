@@ -1,5 +1,7 @@
+<?php
+// dd(session()->get());
+?>
 <?= $this->extend('main') ?>
-
 <?= $this->section('styles') ?>
 <style>
   
@@ -11,8 +13,7 @@
         <div class="row g-3 mb-3">           
             <div class="col-12 col-md-12">
                 <div class="p-3 border rounded h-100">
-                    <!-- <h5 class="mb-3">Project Info</h5>
-                    <p class="small text-muted">Below are the basic infor regarding the project.</p> -->
+                    
                     <div class="row">
                         <div class="col-md-4">
                             <div class=" p-2">
@@ -66,7 +67,7 @@
                                 <label for="employee_no" class="form-label">Employee No.</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name="employee_no" 
-                                    id="employee_no" style="width:100%" readonly />
+                                    id="employee_no" style="width:100%" disabled />
                                     
                                 </div>
                             </div>
@@ -76,7 +77,7 @@
                                 <label for="contact_no" class="form-label">Contact No.</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name="contact_no" 
-                                    id="contact_no" style="width:100%" readonly />
+                                    id="contact_no" style="width:100%" disabled />
                                     
                                 </div>
                             </div>
@@ -86,7 +87,7 @@
                                 <label for="email" class="form-label">Email</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name="email" 
-                                    id="email" style="width:100%" readonly />
+                                    id="email" style="width:100%" disabled />
                                     
                                 </div>
                             </div>
@@ -105,28 +106,38 @@
                                 <label for="department" class="form-label">Department</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name="department" 
-                                    id="department" style="width:100%" readonly />
+                                    id="department" style="width:100%" disabled />
                                     
                                 </div>
                             </div>
                         </div>
                     
-                        <div class="col-md-5">  
+                        <div class="col-md-3">  
                             <div class="p-1">
                                 <label for="position" class="form-label">Position</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name="position"
-                                     id="position" style="width:100%" readonly />
+                                     id="position" style="width:100%" disabled />
                                 </div>
                             </div>
                         </div>
 
                         <div class="col-md-2">  
                             <div class="p-1">
-                                <label for="remaining_leaves" class="form-label">Remaining Leaves</label>
+                                <label for="remaining_sl" class="form-label">Remaining Sick Leaves</label>
                                 <div class="input-group mb-3">
                                     <input type="text" class="form-control" name=""
-                                     id="remaining_leaves" style="width:100%" readonly />
+                                     id="remaining_sl" style="width:100%" disabled />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-2">  
+                            <div class="p-1">
+                                <label for="remaining_vl" class="form-label">Remaining Vacation Leaves</label>
+                                <div class="input-group mb-3">
+                                    <input type="text" class="form-control" name=""
+                                     id="remaining_vl" style="width:100%" disabled />
                                 </div>
                             </div>
                         </div>
@@ -437,9 +448,10 @@
                 contentType: "application/json",
                 data: JSON.stringify(leave),
                 success: function(res) {
+                    console.log("Store",res);
+                    // return;
 
 
-                    console.log("res",res);
                     if (res.status === 'success') {
                         
                         console.log("success");
@@ -476,7 +488,8 @@
                     $("#department").val(response.res.dep_name);
                     $("#position").val(response.res.pos_name);
 
-                    $("#remaining_leaves").val(response.res.leave_balance);
+                    $("#remaining_sl").val(response.res.leave_balance.total_leaves_sl);
+                    $("#remaining_vl").val(response.res.leave_balance.total_leaves_vl);
                 } else {
                     console.log("Something went wrong saving the contractor!");
                 }
@@ -541,6 +554,19 @@
         let current = new Date(start);
 
         while (current < end) {
+            // 1=Monday ... 7=Sunday
+            let dayNumber = current.getDay();
+            dayNumber = dayNumber === 0 ? 7 : dayNumber; // Convert Sunday from 0 to 7
+
+            // Skip non-working days
+            if (dayNumber < <?=session()->get('company')['working_day_from']?> 
+                || dayNumber > <?=session()->get('company')['working_day_to']?>) {
+
+                current.setHours(0, 0, 0, 0);
+                current.setDate(current.getDate() + 1);
+                continue;
+            }
+
             const day = new Date(current);
 
             // Morning shift: 8AM - 12PM

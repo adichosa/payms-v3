@@ -61,7 +61,7 @@ tabindex="-1">
         // dd($pat);
         ?>
         <div class="row">
-          <div class="col col-12">
+          <div class="col col-7">
             <label for="to" class="form-label">Type</label>
             <select class="form-control form-select" name="payroll_type" id="payroll_type" 
             style="width:100%" placeholder="">
@@ -71,8 +71,18 @@ tabindex="-1">
               <option value="13th month" class='<?=(in_array("13th month",$pat))?"":"d-none"?>'>13ᵗʰ Month</option>
             </select>
           </div>
+          <div class="col-5 d-flex align-items-center ">
+            <div class="form-check mb-0">
+                <p>&nbsp;</p>
+                <input type="checkbox" class="form-check-input" id="include_contrib">
+                <label class="form-check-label" for="include_contrib">
+                    Include Contributions
+                </label>
+            </div>
         </div>
-        <div class="row pt-5">
+
+        </div>
+        <div class="row pt-3">
           <div class="col col-6">
             <label for="from" class="form-label">From</label>
             <input class="form-control" type="date" name="from" id="from" style="width:100%" />
@@ -82,6 +92,20 @@ tabindex="-1">
             <input class="form-control" type="date" name="to" id="to" style="width:100%" />
           </div>
         </div>
+      </div>
+
+      <div class="row pt-5 emp-select d-none">
+          <div class="col col-12">
+            <div class="emp-list" style="max-height: 50vh; overflow-y: auto;">
+              <div class="d-flex justify-content-center align-items-center" style="height: 10vh;">
+                <div class="spinner-border text-secondary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+        
       </div>
 
       <div class="modal-footer">
@@ -141,7 +165,76 @@ $(document).ready(function()
         allowClose = true;
         $('#myModal').modal('hide');
     });
- 
+
+    $('#payroll_type').on('change', function() {
+       
+        console.log("Payroll type changed...", $(this).val());        
+
+        if ($(this).val() == 'bi-monthly'){
+          $('.emp-select').removeClass('d-none');
+          $('#include_contrib').prop('disabled', false);
+          $('#include_contrib').prop('checked', true);
+
+          $.ajax({
+            url: "<?= site_url('employee/get-employees-by-payfrequency') ?>",
+            type: "GET",
+            dataType: "json",
+            data: {
+              pay_frequency: 'semi-monthly'
+            },
+            success: function (res) {
+              console.log('Employees', res);
+
+            
+              let t = `<div class="table-responsive" style="max-height: 400px; width:95%;  overflow-y: auto; margin:0 10px">
+              <p><small>You may specifically limit this Payroll to the selected employee only.</small></p>
+              <table class="table table-bordered table-striped">
+                <thead>
+                  <tr>
+                    <th class="d-none">ID</th><th width="40">
+                <input type="checkbox" id="checkAll">
+                </th><th>Employee Name</th>
+                  </tr>
+                </thead>
+                <tbody>`;
+
+                res.forEach(function(employee) {
+                
+                  t += `<tr>
+                      <td class="d-none">${employee.id}</td>       
+                      <td>
+                        <input type="checkbox" class="employee-check" value="${employee.id}">
+                      </td>             
+                      <td>${employee.fullname}</td>    
+                      
+                  </tr>`;
+                });
+
+            t += `</tbody></table></div>`;
+            $('.emp-list').html(t);
+
+                
+            },
+            error: function (res) {
+              console.log('Failed to set company.' ,   res);
+            }
+          });
+        }else{
+          $('#include_contrib').prop('checked', false);
+          $('#include_contrib').prop('disabled', true);
+
+
+        }
+
+
+        
+        
+    });
+
+    $(document).on('change', '#checkAll', function() {
+        $('.employee-check').prop('checked', $(this).is(':checked'));
+    });
+    
     
     <?php if(!session()->get('payroll')){?>
       $('#myModal').modal('show');

@@ -90,13 +90,25 @@ if (! function_exists('computeLateMinutes')) {
 }
 
 if (! function_exists('getWorkingHours')) {
-    function getWorkingHours(DateTime $start, DateTime $end): float
+    function getWorkingHours(DateTime $start, DateTime $end, $working_days): float
     {
         $totalHours = 0;
 
         $current = clone $start;
 
         while ($current < $end) {
+            
+
+            $dayNumber = (int)$current->format('N'); // 1=Mon ... 7=Sun
+
+            // Skip non-working days
+            if ($dayNumber < $working_days['working_day_from'] 
+                || $dayNumber > $working_days['working_day_to']) {
+
+                $current->setTime(0, 0, 0);
+                $current->modify('+1 day');
+                continue;
+            }
 
             $date = $current->format('Y-m-d');
 
@@ -194,34 +206,3 @@ if (!function_exists('computeHourlyRate')) {
 
 
 
-
-
-// if (!function_exists('getLeavesForPayroll')) {
-//     function getLeavesForPayroll($employeeId, $startPeriod, $endPeriod)
-//     {
-//         return $this->db->table('leave_requests')
-//             ->where('employee_id', $employeeId)
-//             ->where('status', 'approved')
-//             ->where('start_date <=', $endPeriod)
-//             ->where('end_date >=', $startPeriod)
-//             ->get()
-//             ->getResult();
-//     }
-// }
-
-// if (!function_exists('computeLeaveDaysInPeriod')) {
-//     function computeLeaveDaysInPeriod($leave, $startPeriod, $endPeriod)
-//     {
-//         $leaveStart = new \DateTime($leave->start_date);
-//         $leaveEnd   = new \DateTime($leave->end_date);
-
-//         $periodStart = new \DateTime($startPeriod);
-//         $periodEnd   = new \DateTime($endPeriod);
-
-//         // get overlap
-//         $actualStart = $leaveStart > $periodStart ? $leaveStart : $periodStart;
-//         $actualEnd   = $leaveEnd < $periodEnd ? $leaveEnd : $periodEnd;
-
-//         return $actualStart->diff($actualEnd)->days + 1;
-//     }
-// }

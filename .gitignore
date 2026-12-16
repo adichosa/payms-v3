@@ -81,3 +81,11 @@ ehthumbs.db
 # Local server configuration
 # ==========================================
 /.htaccess.local
+
+
+
+# Local backups and dated source snapshots
+/backups/
+
+# Packaged project snapshots
+*.zip

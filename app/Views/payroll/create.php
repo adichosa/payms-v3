@@ -52,7 +52,6 @@ tabindex="-1">
       </div>
 
       <div class="modal-body">
-        
         <?php
         //payroll access types
         $pat = unserialize(session()->get('payroll_access_type'));
@@ -68,7 +67,7 @@ tabindex="-1">
               <option value="" disabled selected>- Select Payroll Type -</option>
               <option value="weekly" class='<?=(in_array("weekly",$pat))?"":"d-none"?>'>Weekly</option>
               <option value="bi-monthly" class='<?=(in_array("bi-monthly",$pat))?"":"d-none"?>'>Bi-Monthly</option>
-              <option value="13th month" class='<?=(in_array("13th month",$pat))?"":"d-none"?>'>13ᵗʰ Month</option>
+              <option value="3th month" class='<?=(in_array("13th month",$pat))?"":"d-none"?>'>13ᵗʰ Month</option>
             </select>
           </div>
           <div class="col-5 d-flex align-items-center ">
@@ -82,7 +81,7 @@ tabindex="-1">
         </div>
 
         </div>
-        <div class="row pt-3">
+        <div class="row pt-3" id="payroll-date-range">
           <div class="col col-6">
             <label for="from" class="form-label">From</label>
             <input class="form-control" type="date" name="from" id="from" style="width:100%" />
@@ -90,6 +89,14 @@ tabindex="-1">
           <div class="col col-6">
             <label for="to" class="form-label">To</label>
             <input class="form-control" type="date" name="to" id="to" style="width:100%" />
+          </div>
+        </div>
+        <div class="row pt-3 d-none" id="payroll-year-field">
+          <div class="col col-6">
+            <label for="payroll_year" class="form-label">Payroll Year</label>
+            <input class="form-control" type="number" name="year" id="payroll_year"
+                   min="2000" max="2100" step="1" value="<?= date('Y') ?>" />
+            <div class="form-text">13th month payroll covers January 1 through December 31 of this year.</div>
           </div>
         </div>
       </div>
@@ -130,6 +137,23 @@ $(document).ready(function()
     let allowClose = false;
     let payrollId = $('#payroll_id').val(); 
     let selectedCell = null;
+    let payrollCsrfHash = <?= json_encode(csrf_hash()) ?>;
+    const refreshPayrollCsrfHash = function(response) {
+      if (response && response.csrf_hash) {
+        payrollCsrfHash = response.csrf_hash;
+      }
+    };
+
+    $.ajaxSetup({
+      beforeSend: function(xhr, settings) {
+        if (String(settings.type).toUpperCase() === 'POST') {
+          xhr.setRequestHeader('<?= esc(config('Security')->headerName) ?>', payrollCsrfHash);
+        }
+      },
+      complete: function(xhr) {
+        refreshPayrollCsrfHash(xhr.responseJSON);
+      }
+    });
 
     $('#page-loader').hide(); 
     $('#company_id').select2({
@@ -166,10 +190,14 @@ $(document).ready(function()
         $('#myModal').modal('hide');
     });
 
-    $('#payroll_type').on('change', function() {
-       
-        console.log("Payroll type changed...", $(this).val());        
+    function updatePayrollPeriodFields() {
+      const is13thMonth = $('#payroll_type').val() === '3th month';
+      $('#payroll-date-range').toggleClass('d-none', is13thMonth);
+      $('#payroll-year-field').toggleClass('d-none', !is13thMonth);
+    }
 
+    $('#payroll_type').on('change', function() {
+        updatePayrollPeriodFields();
         if ($(this).val() == 'bi-monthly'){
           $('.emp-select').removeClass('d-none');
           $('#include_contrib').prop('disabled', false);
@@ -183,9 +211,6 @@ $(document).ready(function()
               pay_frequency: 'semi-monthly'
             },
             success: function (res) {
-              console.log('Employees', res);
-
-            
               let t = `<div class="table-responsive" style="max-height: 400px; width:95%;  overflow-y: auto; margin:0 10px">
               <p><small>You may specifically limit this Payroll to the selected employee only.</small></p>
               <table class="table table-bordered table-striped">
@@ -198,20 +223,19 @@ $(document).ready(function()
                 </thead>
                 <tbody>`;
 
+                t += `</tbody></table></div>`;
+                const $list = $(t);
                 res.forEach(function(employee) {
-                
-                  t += `<tr>
-                      <td class="d-none">${employee.id}</td>       
-                      <td>
-                        <input type="checkbox" class="employee-check" value="${employee.id}">
-                      </td>             
-                      <td>${employee.fullname}</td>    
-                      
-                  </tr>`;
+                  const $row = $('<tr>');
+                  $('<td>').addClass('d-none').text(employee.id).appendTo($row);
+                  $('<td>').append($('<input>', {
+                    type: 'checkbox', class: 'employee-check', value: employee.id,
+                    'aria-label': 'Select ' + employee.fullname
+                  })).appendTo($row);
+                  $('<td>').text(employee.fullname).appendTo($row);
+                  $list.find('tbody').append($row);
                 });
-
-            t += `</tbody></table></div>`;
-            $('.emp-list').html(t);
+                $('.emp-list').empty().append($list);
 
                 
             },
@@ -220,6 +244,8 @@ $(document).ready(function()
             }
           });
         }else{
+          $('.emp-select').addClass('d-none');
+          $('.emp-list').empty();
           $('#include_contrib').prop('checked', false);
           $('#include_contrib').prop('disabled', true);
 
@@ -255,7 +281,9 @@ $(document).ready(function()
             window.location.href = "<?= base_url('payroll/'); ?>";
         }
 
-      if (!$("#payroll_type").val() || !$("#from").val() || !$("#to").val()) {
+      const is13thMonth = $('#payroll_type').val() === '3th month';
+      if (!$('#payroll_type').val()
+          || (is13thMonth ? !$('#payroll_year').val() : (!$('#from').val() || !$('#to').val()))) {
         e.preventDefault();
         // alert('Please select a company first.');
       }
@@ -320,7 +348,10 @@ $(document).ready(function()
         '</div>');
       // console.log('here');
       
-      if ($("#payroll_type").val()=='' || $("#from").val()=='' || $("#to").val()==''){
+      const payrollType = $('#payroll_type').val();
+      const is13thMonth = payrollType === '3th month';
+      const payrollYear = $('#payroll_year').val();
+      if (!payrollType || (is13thMonth ? !payrollYear : (!$('#from').val() || !$('#to').val()))) {
         $('.payroll').html('');
         return;
       }
@@ -328,11 +359,17 @@ $(document).ready(function()
 
 
 
-      var payroll = [];      
-      payroll.push({ name: "payroll_type", value: $("#payroll_type").val()});
-      payroll.push({ name: "date_created", value: "<?=date('Y-m-d m:i:s')?>"});
-      payroll.push({ name: "from", value: $("#from").val()});
-      payroll.push({ name: "to", value: $("#to").val()});            
+      const payroll = {
+        payroll_type: payrollType,
+        year: is13thMonth ? payrollYear : null,
+        from: is13thMonth ? `${payrollYear}-01-01` : $('#from').val(),
+        to: is13thMonth ? `${payrollYear}-12-31` : $('#to').val(),
+        include_contributions: $('#include_contrib').is(':checked') ? 1 : 0,
+        selected_employee_ids: payrollType === 'bi-monthly'
+          ? $('.employee-check:checked').map(function(){ return Number(this.value); }).get()
+          : [],
+        <?= json_encode(csrf_token()) ?>: <?= json_encode(csrf_hash()) ?>
+      };
       
       $("#proceed").prop("disabled", true);
       console.log("Payroll Period",payroll);
@@ -343,7 +380,7 @@ $(document).ready(function()
           contentType: "application/json",
           data: JSON.stringify(payroll),
           success: function(res) {
-
+              refreshPayrollCsrfHash(res);
 
               // console.log("res",res);
               if (res.status === 'success') {
@@ -359,6 +396,13 @@ $(document).ready(function()
                 $('.payroll').html('');
                 alert('Save failed. '+ res.msg);
               }
+              $("#proceed").prop("disabled", false);
+          },
+          error: function(xhr) {
+              refreshPayrollCsrfHash(xhr.responseJSON);
+              const message = xhr.responseJSON?.msg || 'Payroll could not be created. Please try again.';
+              alert(message);
+              $('.payroll').empty();
               $("#proceed").prop("disabled", false);
           }
       });
@@ -465,6 +509,7 @@ $(document).ready(function()
                 
             },
             success: function(res) {
+                refreshPayrollCsrfHash(res);
 
                 // $('#page-loader').addClass('d-none');    // hide 
                 console.log("generate_dtr successful",res);

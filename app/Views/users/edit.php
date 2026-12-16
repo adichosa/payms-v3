@@ -30,21 +30,21 @@
                     <div class="row mb-3">
                         <label for="fullname" class="col-sm-4 col-form-label">Full Name</label>
                         <div class="col-sm-8">
-                          <input type="text" class="form-control" id="fullname" name="fullname" value="<?=$user['fullname']?>" placeholder="Enter fullname">
+                          <input type="text" class="form-control" id="fullname" name="fullname" value="<?=esc($user['fullname'], 'attr')?>" placeholder="Enter fullname">
                         </div>
                     </div>
 
                     <div class="row mb-3">
                         <label for="username" class="col-sm-4 col-form-label">Username</label>
                         <div class="col-sm-8">
-                          <input type="text" class="form-control" id="username" name="username" value="<?=$user['username']?>" placeholder="Enter username">
+                          <input type="text" class="form-control" id="username" name="username" value="<?=esc($user['username'], 'attr')?>" placeholder="Enter username">
                         </div>
                     </div>
 
                     <div class="row mb-3">
                         <label for="email" class="col-sm-4 col-form-label">Email</label>
                         <div class="col-sm-8">
-                          <input type="email" class="form-control" id="email" name="email" value="<?=$user['email']?>" placeholder="Enter email">
+                          <input type="email" class="form-control" id="email" name="email" value="<?=esc($user['email'], 'attr')?>" placeholder="Enter email">
                         </div>
                     </div>
                     <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
@@ -155,7 +155,7 @@
                 <h5 class="mb-3">Access Rights</h5>
                 <p class="small text-muted">Below you can grant user role's access rights to all pages.</p>
                                      
-                <?=view('users/create-priv',[])?> 
+                <?=view('users/create-priv', ['forms' => $forms, 'access_rights' => $access_rights])?>
             </div>
         </div>
     </div>
@@ -286,49 +286,7 @@
         });
         
         
-        <?php
-        $access_rights = unserialize($user['access_rights']);
-        ?>
-
-        //Populate access right table with pages
-        <?php foreach ($forms as $key => $form) {?>
-            var newRow = `<tr data-id="—" class="new-row">`;
-                newRow += `<td contenteditable="false" class="form"><?=$form['name']?></td>`;      
-                
-                
-                <?php
-                if (!empty($access_rights)){
-                    foreach ($access_rights as $key2 => $ac) {
-                        if ($form['name']==$ac->form){
-                            ?>
-                                newRow += `<td>${createDropdown('<?=@$ac->access_right?>')}</td>`;
-                            <?php
-                        }else{
-                            ?>
-                            // newRow += `<td></td>`;
-                            <?php
-                        }
-                    }
-                }else{?>
-                    newRow += `<td>${createDropdown()}</td>`;
-                <?php }
-                ?>
-                
-                newRow += `</tr>`;
-            $('#accessrightTable tbody').prepend(newRow);
-        <?php }?>
     });
- 
-    function createDropdown(selectedValue = '') {
-        let html = `<select class="form-select form-select-sm access-right-select">`;
-        
-        html += `<option value="none" ${'none' === selectedValue ? 'selected' : ''}>None</option>`;
-        html += `<option value="read" ${'read' === selectedValue ? 'selected' : ''}>Read</option>`;
-        html += `<option value="read/write" ${'read/write' === selectedValue ? 'selected' : ''}>Read/Write</option>`;
-        
-        html += `</select>`;
-        return html;
-    }  
 
 </script>
 <?= $this->endSection() ?>

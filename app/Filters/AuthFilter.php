@@ -21,6 +21,51 @@ class AuthFilter implements FilterInterface
             // Redirect to login page if not logged in
             return redirect()->to(base_url('/logout'));
         }else{
+            $segments = $request->getUri()->getSegments();
+            $module = strtolower($segments[0] ?? '');
+            $formByModule = [
+                'employee'      => 'Employees',
+                'companies'     => 'Companies',
+                'departments'   => 'Departments',
+                'positions'     => 'Positions',
+                'holidays'      => 'Holidays',
+                'dtr'           => 'DTR',
+                'payroll'       => 'Payroll',
+                'contributions' => 'Contributions',
+                'leaves'        => 'Leave',
+                'ot'            => 'OT',
+                'ca'            => 'CA',
+                'fs'            => 'Field Assignment',
+                'selfies'       => 'Presence Check/ Selfie',
+                'admin'         => 'Manage Users',
+                'trainings'     => 'Trainings',
+                'performance_eval' => 'Performance Eval',
+            ];
+
+            if ($module === 'users') {
+                $action = strtolower($segments[1] ?? '');
+                $isAdmin = in_array((int) $session->get('role_id'), [1, 4], true);
+
+                // Users::edit/update enforce ownership for regular profile edits.
+                if (! $isAdmin && ! in_array($action, ['edit', 'update'], true)) {
+                    return service('response')->setStatusCode(403)->setBody('Forbidden');
+                }
+            } elseif (isset($formByModule[$module]) && ! in_array((int) $session->get('role_id'), [1, 4], true)) {
+                $action = strtolower($segments[1] ?? '');
+                $readActions = ['search', 'fetch', 'get-users', 'get-workers', 'get-employees', 'get-companies', 'get-departments', 'get-positions', 'get-emp-detail'];
+                $isWrite = in_array($action, ['create', 'store', 'update', 'delete', 'import', 'generate', 'bulk-update', 'bulk-delete'], true)
+                    || str_starts_with($action, 'delete-')
+                    || ($request->getMethod() === 'POST' && ! in_array($action, $readActions, true));
+                $isEmployeeAcknowledgment = $module === 'performance_eval'
+                    && $action === 'acknowledge'
+                    && $request->getMethod() === 'POST';
+                $operation = $isWrite && ! $isEmployeeAcknowledgment ? 'write' : 'read';
+
+                if (! hasPageAccess($formByModule[$module], $operation)) {
+                    return service('response')->setStatusCode(403)->setBody('Forbidden');
+                }
+            }
+
             // $token = session()->get('token');
 
             // if (!$token) {

@@ -77,6 +77,12 @@
                 
 
                 <div class="box-body table-responsive">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <span class="text-secondary small">
+                            Showing <?= count($dtr['detail']) ?> records on this page · <?= number_format($detail_count) ?> records in this upload
+                        </span>
+                        <span class="text-secondary small">50 records per page</span>
+                    </div>
                     <?php if (session()->getFlashdata('success')): ?>
                         <div class="alert alert-success">
                             <?= session()->getFlashdata('success') ?>
@@ -118,6 +124,11 @@
                         <?php endforeach; ?>
                         </tbody>
                     </table>
+                    <?php if ($pager->getPageCount() > 1): ?>
+                        <div class="d-flex justify-content-end mt-3">
+                            <?= $pager->links() ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <br />

@@ -44,6 +44,16 @@
     border-right: 1px solid #dee2e6;
 }
 
+#timesheetTable.thirteenth-summary th:nth-child(2),
+#timesheetTable.thirteenth-summary td:nth-child(2) {
+    left: 0;
+}
+
+#timesheetTable.thirteenth-summary th:nth-child(3),
+#timesheetTable.thirteenth-summary td:nth-child(3) {
+    left: 110px;
+}
+
 </style>
 <?= $this->endSection() ?>
 
@@ -52,50 +62,90 @@
 <div class="card card-primary card-outline mb-4">
 <!--begin::Header-->
 <div class="card-header">
-<div class="card-title">Period: <?=$payroll['from'] . " to ". $payroll['to']?></div>
+<div class="card-title">Period: <?=esc($payroll['from'] . ' to ' . $payroll['to'])?></div>
 </div>
 <!--end::Header-->
 <!--begin::Body-->
 <div class="card-body">
 
+<?php if (session()->getFlashdata('success')): ?>
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <?= esc(session()->getFlashdata('success')) ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+<?php endif; ?>
+<?php if (session()->getFlashdata('error')): ?>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <?= esc(session()->getFlashdata('error')) ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+<?php endif; ?>
+
+<?php if (! empty($summary_warning)): ?>
+    <div class="alert alert-warning" role="alert"><?= esc($summary_warning) ?></div>
+<?php endif; ?>
+
+<?php
+$isThirteenthMonth = ! empty($is_thirteenth_month);
+$hideForThirteenthMonth = $isThirteenthMonth ? 'd-none' : '';
+$periodStatus = $payroll_status ?? ($payroll['status'] ?? 'Draft');
+$isPayrollLocked = in_array($periodStatus, ['Finalized', 'Paid'], true);
+$nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalized' => 'Paid'][$periodStatus] ?? null;
+?>
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <span class="text-secondary">Status:</span>
+    <span class="badge text-bg-<?= $periodStatus === 'Paid' ? 'success' : ($periodStatus === 'Finalized' ? 'primary' : ($periodStatus === 'Reviewed' ? 'warning' : 'secondary')) ?> fs-6"><?= esc($periodStatus) ?></span>
+    <?php if ($nextPeriodStatus !== null): ?>
+        <?= form_open(base_url('payroll/status/' . $payroll_id), ['class' => 'd-inline', 'id' => 'payrollStatusForm']) ?>
+            <?= csrf_field() ?>
+            <input type="hidden" name="status" value="<?= esc($nextPeriodStatus) ?>">
+            <button type="submit" class="btn btn-sm <?= $nextPeriodStatus === 'Finalized' || $nextPeriodStatus === 'Paid' ? 'btn-primary' : 'btn-outline-primary' ?>"
+                    onclick="return confirm('Change payroll status to <?= esc($nextPeriodStatus, 'attr') ?>?<?= $nextPeriodStatus === 'Finalized' ? ' This will lock payroll edits.' : '' ?>')">
+                Mark <?= esc($nextPeriodStatus) ?>
+            </button>
+        <?= form_close() ?>
+    <?php endif; ?>
+    <?php if ($isPayrollLocked): ?><span class="text-secondary small">Payroll edits and attendance regeneration are locked.</span><?php endif; ?>
+</div>
 <div class="table-responsive">
-        <table class="table table-bordered align-middle w-10" id="timesheetTable">
+        <table class="table table-bordered align-middle w-10 <?= $isThirteenthMonth ? 'thirteenth-summary' : '' ?>" id="timesheetTable">
         <thead class="">
             <tr>
-            <th rowspan="2" class="" style="z-index:99999999;">ID</th>   
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>" style="z-index:99999999;">ID</th>   
             <th rowspan="2" style="z-index:999999;">Employee No</th>
             <th rowspan="2" style="z-index:999999;">Name of Employee</th>
-            <th rowspan="2">Rate</th>
-            <th rowspan="2">Regular Pay</th>
-            <th rowspan="2">Allowances</th>  
-            <th rowspan="2">SL/VL<br />PAY</th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Rate</th>
+            <th rowspan="2"><?= $isThirteenthMonth ? 'Basic Earned' : 'Regular Pay' ?></th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Allowances</th>  
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">SL/VL<br />PAY</th>
             <!-- <th rowspan="2">VL</th> -->
-            <th rowspan="2">OT</th>
-            <th rowspan="2">Holiday</th>
-            <th colspan="3">Less</th>
-            <th rowspan="2">GROSS <br />PAY</th>
-            <th rowspan="2">Advances</th>
-            <th colspan="2">Pag-ibig</th>
-            <th colspan="2">SSS</th>
-            <th colspan="2">Philhealth</th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">OT</th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Holiday</th>
+            <th colspan="3" class="<?= $hideForThirteenthMonth ?>">Less</th>
+            <th rowspan="2"><?= $isThirteenthMonth ? '13th Month Pay' : 'GROSS <br />PAY' ?></th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Advances</th>
+            <th colspan="2" class="<?= $hideForThirteenthMonth ?>">Pag-ibig</th>
+            <th colspan="2" class="<?= $hideForThirteenthMonth ?>">SSS</th>
+            <th colspan="2" class="<?= $hideForThirteenthMonth ?>">Philhealth</th>
             <th rowspan="2">HDMF Loan</th>
             <th rowspan="2">SSS Loan</th>
             <th rowspan="2">Income Tax <br />W/held</th>
             <th rowspan="2">TOTAL <br />DEDUCTION</th>
             <th rowspan="2">NET <br />TAKE HOME PAY</th>           
+            <th rowspan="2">Payslip</th>
             </tr>
             <tr>            
 
                
-            <th>Late</th>
-            <th>Undertime</th>
-            <th>Absences</th>
-            <th>Employer</th>
-            <th>Employee</th>
-            <th>Employer</th>
-            <th>Employee</th>
-            <th>Employer</th>
-            <th>Employee</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Late</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Undertime</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Absences</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Employer</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Employee</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Employer</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Employee</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Employer</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Employee</th>
             <!-- <th>Payment</th> -->
             <!-- <th>W/held</th> -->
             </tr>
@@ -104,43 +154,39 @@
            <?php foreach ($employees as $key2 => $value2) {
             ?>
             <tr data-id="<?=@$value2['id']?>" class="new-row">
-                <td class="id"><?=@$value2['id']?></td>
-                <td class="employee-no"><?=@$value2['employee_no']?></td>
-                <td class="employee-name"><?=@$value2['last_name'].", ".@$value2['first_name']?></td>
-                <td><?=toMoney(@$value2['monthly_pay'])?></td>
+                <td class="id <?= $hideForThirteenthMonth ?>"><?=esc($value2['id'])?></td>
+                <td class="employee-no"><?=esc($value2['employee_no'])?></td>
+                <td class="employee-name"><?=esc($value2['last_name'] . ', ' . $value2['first_name'])?></td>
+                <td class="salary-rate <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['monthly_pay'])?></td>
                 <td class="regular_pay"><?=toMoney(@$value2['regular_pay'])?></td>
-                <td class="allowances"><?=toMoney(@$value2['allowance'])?></td>
-                <td class="leave"><?=toMoney($value2['leave_in_amt'])?></td>
+                <td class="allowances <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['allowance'])?></td>
+                <td class="leave <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['leave_in_amt'])?></td>
                
-                <td class="ot"><?=toMoney($value2['ot'])?></td>
-                <td class="holiday"><?=toMoney($value2['holiday'])?></td>
-                <td class="late"><?=toMoney($value2['late'])?></td>
-                <td class="undertime"><?=toMoney(@$value2['dtr']['total_undertime'])?></td>
-                <td class="absences"><?=toMoney($value2['dtr']['total_absences_amt'])?></td>
+                <td class="ot <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['ot'])?></td>
+                <td class="holiday <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['holiday'])?></td>
+                <td class="late <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['late'])?></td>
+                <td class="undertime <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['undertime_amount'] ?? 0)?></td>
+                <td class="absences <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['dtr']['total_absences_amt'])?></td>
                 <td class="gross-pay"><?=toMoney(@$value2['gross_pay'])?></td>
-                <td class="advances"><?=toMoney($value2['advances'])?></td>
-                <td class="pagibig-employer" contenteditable="true"><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
-                <td class="pagibig-employee" contenteditable="true"><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
-                <td class="sss-employer" contenteditable="true"><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
-                <td class="sss-employee" contenteditable="true"><?=toMoney(@$value2['contributions']['sss']['employee_share'])?></td>
-                <td class="philhealth-employer" contenteditable="true"><?=toMoney($value2['contributions']['philhealth']['employer_share'])?></td>
-                <td class="philhealth-employee" contenteditable="true"><?=toMoney($value2['contributions']['philhealth']['employee_share'])?></td>
-                <td class="hdmf-loan" contenteditable="true"><?=toMoney(@$value2['hdmf-loan'])?></td>
-                <td class="sss-loan" contenteditable="true"><?=toMoney($value2['sss-loan'])?></td>
+                <td class="advances <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['advances'])?></td>
+                <td class="pagibig-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
+                <td class="pagibig-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
+                <td class="sss-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
+                <td class="sss-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['contributions']['sss']['employee_share'])?></td>
+                <td class="philhealth-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['philhealth']['employer_share'])?></td>
+                <td class="philhealth-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['philhealth']['employee_share'])?></td>
+                <td class="hdmf-loan" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['hdmf-loan'])?></td>
+                <td class="sss-loan" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['sss-loan'])?></td>
                 
-                <td class="w-tax" contenteditable="true"><?=toMoney($value2['w-tax'])?></td>
+                <td class="w-tax" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['w-tax'])?></td>
                 <td class="less-2"><?=toMoney($value2['less-2'])?></td>
                 <td class="net-pay"><?=toMoney(@$value2['net-pay'])?></td>
+                <td><button type="button" class="btn btn-sm btn-outline-primary generate-payslip <?= GotAccess('Payroll', 0, 0, 1) ?>" aria-label="Generate payslip for <?= esc($value2['first_name'] . ' ' . $value2['last_name']) ?>" title="Generate Payslip">
+                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Generate Payslip
+                </button></td>
             </tr>
             <?php }?>
-            <tr>
-            <td>&nbsp;</td><td></td><td></td><td></td><td></td>
-            <td></td><td></td><td></td><td></td><td></td>
-            <td></td><td></td><td></td><td></td><td></td>
-            <td></td><td></td><td></td><td></td><td></td>
-            <td></td><td></td><td></td><td></td><td></td>
-            </tr>   
-            <tr>
+            <tr class="<?= $hideForThirteenthMonth ?>">
             <td colspan="3" class="fw-bold">TOTAL:</td><td></td>
             <td class="total_regular_pay"></td>
             <td class="total_allowances"></td>
@@ -163,6 +209,7 @@
             <td class="total_wtax"></td>
             <td class="total_deduction"></td>
             <td class="total_net_pay"></td>
+            <td></td>
             </tr> 
         </tbody>
         <tfoot class="table"></tfoot>
@@ -170,17 +217,24 @@
         
 </div>
 <div class="col-auto">                
-    <button type="button" id="btnPay1" class="btn btn-primary  btnSave <?=GotAccess('Payroll',0,0,1)?>">
+    <button type="button" id="btnPay1" class="btn btn-primary btnSave <?=GotAccess('Payroll',0,0,1)?>" <?= $employees === [] || $isPayrollLocked ? 'disabled' : '' ?> aria-label="Save payroll adjustments" title="Save payroll adjustments">
         <i class="bi bi-floppy"></i>
     </button>
-    <!-- <button type="button" class="btn btn-primary  btnNext <?=GotAccess('Payroll',0,0,1)?>">Next >></button> -->
-
-    <a href="<?= base_url() ?>" class="btn btn-default me-1 <?=GotAccess('Payroll',0,0,1)?>">
-        Re-build from DTR
+    <span id="summary-save-status" class="ms-2 text-secondary" role="status" aria-live="polite"></span>
+    <?php if (! $isThirteenthMonth && ! $isPayrollLocked): ?>
+        <a href="<?= base_url('payroll/edit/' . $payroll_id) ?>" class="btn btn-outline-secondary me-1">
+            Review attendance
+        </a>
+    <?php endif; ?>
+    <a href="<?= base_url('payroll/') ?>" class="btn btn-outline-primary">
+        Back to payroll
     </a>
-    <a href="<?= base_url('payroll/summary/'.@session()->get('payroll')['id']) ?>" class="btn btn-primary <?=GotAccess('Payroll',0,0,1)?>">
-        Finalize
-    </a>
+    <button type="button" id="btnGeneratePayslips" class="btn btn-primary ms-1" <?= $employees === [] ? 'disabled' : '' ?>>
+        <i class="bi bi-files me-1" aria-hidden="true"></i> Generate All Payslips
+    </button>
+    <button type="button" id="btnPrintPeriodSummary" class="btn btn-outline-primary ms-1" <?= $employees === [] ? 'disabled' : '' ?>>
+        <i class="bi bi-printer me-1" aria-hidden="true"></i> Print Period Summary
+    </button>
 </div>
 </div>
 <!--end::Body-->
@@ -192,25 +246,21 @@
 <script>
 $(document).ready(function() 
 { 
-
-    
-
-    document.addEventListener('change', function (e) {
-      
-        // Safety check
-        if (!e.target || !e.target.closest) return;
-
-        if (e.target.closest('.sss-loan')) {
-            e.target.closest('.less-2') = $(this).text();
-            console.log("SSS-Loan", $(this).text());
-        }
-        
+    let payrollCsrfHash = <?= json_encode(csrf_hash()) ?>;
+    const updateCsrfHash = (response) => {
+        if (response && response.csrf_hash) payrollCsrfHash = response.csrf_hash;
+    };
+    $('#payrollStatusForm').on('submit', function() {
+        const csrfFieldName = <?= json_encode(csrf_token()) ?>;
+        $(this).find('input[name="' + csrfFieldName + '"]').val(payrollCsrfHash);
     });
 
     function toNumber(value) {
         value = $.trim(value);
-        value = value.replace(/,/g, '');
-        return parseFloat(value) || 0;
+        const negative = value.startsWith('(') && value.endsWith(')');
+        value = value.replace(/[(),]/g, '');
+        const amount = parseFloat(value);
+        return Number.isFinite(amount) ? amount * (negative ? -1 : 1) : 0;
     }
 
     function computeNetPay(row) {
@@ -404,6 +454,182 @@ $(document).ready(function()
 
     $('#timesheetTable tbody tr.new-row').each(function () {
         computeNetPay($(this));
+    });
+
+    $('#btnPay1').on('click', function() {
+        const button = $(this);
+        const updates = [];
+        $('#timesheetTable tbody tr.new-row').each(function() {
+            const row = $(this);
+            const amount = (selector) => toNumber(row.find(selector).text());
+            updates.push({
+                employee_id: Number(row.data('id')),
+                basic_salary_earned: (amount('.regular_pay') + amount('.leave') - amount('.late') - amount('.undertime') - amount('.absences')).toFixed(2),
+                pagibig_employer: row.find('.pagibig-employer').text().trim(),
+                pagibig_employee: row.find('.pagibig-employee').text().trim(),
+                sss_employer: row.find('.sss-employer').text().trim(),
+                sss_employee: row.find('.sss-employee').text().trim(),
+                philhealth_employer: row.find('.philhealth-employer').text().trim(),
+                philhealth_employee: row.find('.philhealth-employee').text().trim(),
+                hdmf_loan: row.find('.hdmf-loan').text().trim(),
+                sss_loan: row.find('.sss-loan').text().trim(),
+                withholding_tax: row.find('.w-tax').text().trim()
+            });
+        });
+
+        button.prop('disabled', true);
+        $('#summary-save-status').text('Saving…');
+        $.ajax({
+            url: <?= json_encode(base_url('payroll/summary/' . $payroll_id . '/save')) ?>,
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                adjustments: updates,
+                net_total: $('.total_net_pay').text().trim()
+            }),
+            beforeSend: function(xhr) {
+                xhr.setRequestHeader(<?= json_encode(config('Security')->headerName) ?>, payrollCsrfHash);
+            },
+            success: function(response) {
+                updateCsrfHash(response);
+                $('#summary-save-status').text(response.msg || 'Saved.');
+            },
+            error: function(xhr) {
+                updateCsrfHash(xhr.responseJSON);
+                $('#summary-save-status').text(xhr.responseJSON?.msg || 'Could not save summary adjustments.');
+            },
+            complete: function(xhr) {
+                updateCsrfHash(xhr.responseJSON);
+                button.prop('disabled', false);
+            }
+        });
+    });
+
+    function payslipData(row) {
+        const amount = (selector) => toNumber(row.find(selector).text());
+        return {
+            employee_id: Number(row.data('id')),
+            salary_rate: amount('.salary-rate'),
+            regular_pay: amount('.regular_pay'),
+            allowances: amount('.allowances'),
+            leave: amount('.leave'),
+            overtime: amount('.ot'),
+            holiday: amount('.holiday'),
+            late: amount('.late'),
+            undertime: amount('.undertime'),
+            absences: amount('.absences'),
+            gross_pay: amount('.gross-pay'),
+            advances: amount('.advances'),
+            sss: amount('.sss-employee'),
+            philhealth: amount('.philhealth-employee'),
+            pagibig: amount('.pagibig-employee'),
+            pagibig_loan: amount('.hdmf-loan'),
+            sss_loan: amount('.sss-loan'),
+            withholding_tax: amount('.w-tax'),
+            total_deductions: amount('.less-2'),
+            net_pay: amount('.net-pay')
+        };
+    }
+
+    function payrollSummaryRowData(row) {
+        const amount = (selector) => toNumber(row.find(selector).text());
+        return {
+            employee_id: Number(row.data('id')),
+            salary_rate: amount('.salary-rate'),
+            regular_pay: amount('.regular_pay'),
+            allowances: amount('.allowances'),
+            leave: amount('.leave'),
+            overtime: amount('.ot'),
+            holiday: amount('.holiday'),
+            late: amount('.late'),
+            undertime: amount('.undertime'),
+            absences: amount('.absences'),
+            gross_pay: amount('.gross-pay'),
+            advances: amount('.advances'),
+            pagibig_employer: amount('.pagibig-employer'),
+            pagibig_employee: amount('.pagibig-employee'),
+            sss_employer: amount('.sss-employer'),
+            sss_employee: amount('.sss-employee'),
+            philhealth_employer: amount('.philhealth-employer'),
+            philhealth_employee: amount('.philhealth-employee'),
+            hdmf_loan: amount('.hdmf-loan'),
+            sss_loan: amount('.sss-loan'),
+            withholding_tax: amount('.w-tax'),
+            total_deductions: amount('.less-2'),
+            net_pay: amount('.net-pay')
+        };
+    }
+
+    async function openPayslipPdf(button, url, body) {
+        const pdfWindow = window.open('', '_blank');
+        if (!pdfWindow) {
+            alert('Allow pop-ups to open the printable PDF.');
+            return false;
+        }
+
+        button.prop('disabled', true);
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    <?= json_encode(config('Security')->headerName) ?>: payrollCsrfHash
+                },
+                body: JSON.stringify(body)
+            });
+            const nextCsrfHash = response.headers.get('X-CSRF-Hash');
+            if (nextCsrfHash) payrollCsrfHash = nextCsrfHash;
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.message || 'Could not generate the PDF.');
+            }
+            const pdfUrl = URL.createObjectURL(await response.blob());
+            pdfWindow.location = pdfUrl;
+            setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+        } catch (error) {
+            pdfWindow.close();
+            alert(error.message || 'Could not generate the PDF.');
+        } finally {
+            button.prop('disabled', false);
+        }
+        return true;
+    }
+
+    $('#timesheetTable').on('click', '.generate-payslip', function() {
+        const row = $(this).closest('tr');
+        openPayslipPdf(
+            $(this),
+            <?= json_encode(base_url('payroll/summary/' . $payroll_id . '/payslip/')) ?> + encodeURIComponent(row.data('id')),
+            payslipData(row)
+        );
+    });
+
+    $('#btnGeneratePayslips').on('click', function() {
+        const rows = $('#timesheetTable tbody tr.new-row');
+        const payslips = rows.map(function() { return payslipData($(this)); }).get();
+        openPayslipPdf(
+            $(this),
+            <?= json_encode(base_url('payroll/summary/' . $payroll_id . '/payslips')) ?>,
+            { payslips: payslips }
+        );
+    });
+
+    $('#btnPrintPeriodSummary').on('click', function() {
+        const rows = $('#timesheetTable tbody tr.new-row');
+        const summaryRows = rows.map(function() { return payrollSummaryRowData($(this)); }).get();
+        openPayslipPdf(
+            $(this),
+            <?= json_encode(base_url('payroll/summary/' . $payroll_id . '/report')) ?>,
+            { rows: summaryRows }
+        );
+    });
+
+    $('#fab-bottom').on('click', function() {
+        window.scrollTo({
+            top: document.documentElement.scrollHeight,
+            behavior: 'smooth'
+        });
     });
 
 }); 

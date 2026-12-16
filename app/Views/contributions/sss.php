@@ -11,10 +11,18 @@
         <th><input type="checkbox" id="selectAll"></th>
         <th class="d-none">ID</th>   
         <th class="">Salary From</th>
-        <th class="">Salary To</th>        
-        <th class="">Employee Share</th>
-        <th class="">Employer Share</th>
-        <th class="">EC</th>
+        <th class="">Salary To</th>
+        <th>Regular SS MSC</th>
+        <th>MPF MSC</th>
+        <th>Employee Regular SS</th>
+        <th>Employer Regular SS</th>
+        <th>Employee MPF</th>
+        <th>Employer MPF</th>
+        <th>Employer EC</th>
+        <th>Effective From</th>
+        <th>Effective To</th>
+        <th>Previous Employee Share</th>
+        <th>Previous Employer Share</th>
         </tr>
     </thead>
     <tbody></tbody>

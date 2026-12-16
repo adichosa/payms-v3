@@ -2,31 +2,95 @@
 
 <?= $this->section('styles') ?>
 <style>
+    .employee-edit-view { --employee-accent: #0d6efd; }
+    .employee-edit-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1rem;
+        background: #fff;
+        border: 1px solid #e8edf3;
+        border-radius: .75rem;
+        box-shadow: 0 .15rem .6rem rgba(31, 45, 61, .05);
+    }
+    .employee-edit-heading h1 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+    .employee-edit-heading p { margin: .25rem 0 0; color: #6c757d; }
+    .employee-edit-number {
+        display: inline-flex;
+        align-items: center;
+        padding: .4rem .7rem;
+        color: #315b86;
+        background: #eef5fc;
+        border-radius: 999px;
+        font-size: .875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    #accordFlows { display: grid; gap: .65rem; }
+    #accordFlows .accordion-item {
+        overflow: hidden;
+        border: 1px solid #e5eaf0;
+        border-radius: .65rem;
+        box-shadow: 0 .1rem .4rem rgba(31, 45, 61, .035);
+    }
+    #accordFlows .accordion-button { padding: 1rem 1.15rem; font-weight: 600; }
+    #accordFlows .accordion-button:not(.collapsed) {
+        color: #174f86;
+        background: #f3f8fd;
+        box-shadow: inset 0 -1px 0 #e5eaf0;
+    }
+    #accordFlows .accordion-body { padding: 1.25rem; }
+    #accordFlows .form-label { color: #45515e; font-size: .9rem; font-weight: 550; }
+    #accordFlows .form-control, #accordFlows .form-select { min-height: 2.55rem; border-color: #d9e0e7; }
+    #accordFlows .form-control:focus, #accordFlows .form-select:focus {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .12);
+    }
     .file-btn {
-  display: inline-block;
-  padding: 10px 16px;
-  background: #0d6efd;
-  color: #fff;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.file-btn:hover {
-  background: #0b5ed7;
-}
-
-.file-name {
-  margin-left: 10px;
-  font-size: 14px;
-  color: #555;
-}
-
-
+        display: inline-block;
+        padding: 9px 15px;
+        color: #fff;
+        background: var(--employee-accent);
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 500;
+    }
+    .file-btn:hover { background: #0b5ed7; }
+    .file-name { margin-left: 10px; color: #555; font-size: 14px; }
+    .employee-edit-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        display: flex;
+        justify-content: flex-end;
+        gap: .6rem;
+        padding: .85rem 1rem;
+        margin-top: 1rem;
+        background: rgba(255, 255, 255, .96);
+        border: 1px solid #e5eaf0;
+        border-radius: .65rem;
+        box-shadow: 0 -.2rem .8rem rgba(31, 45, 61, .06);
+        backdrop-filter: blur(8px);
+    }
+    @media (max-width: 575.98px) {
+        .employee-edit-heading { align-items: flex-start; padding: 1rem; }
+        #accordFlows .accordion-body { padding: .8rem; }
+        .employee-edit-actions { margin-left: -.5rem; margin-right: -.5rem; }
+    }
 </style>
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+    <div class="employee-edit-view">
+    <div class="employee-edit-heading">
+        <div>
+            <h1>Edit Employee</h1>
+            <p><?= esc(trim(($employee['first_name'] ?? '') . ' ' . ($employee['middle_name'] ?? '') . ' ' . ($employee['last_name'] ?? ''))) ?></p>
+        </div>
+        <span class="employee-edit-number">No. <?= esc($employee['employee_no'] ?? '—') ?></span>
+    </div>
     <div class="row g-3 mb-3" >           
         <div class="col-12 col-md-12">
             <div class="accordion" id="accordFlows">
@@ -34,7 +98,7 @@
                 <!-- Employee Information-->
                 <div class="accordion-item">
                     <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" 
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" 
                         data-bs-target="#info" aria-expanded="true" aria-controls="info">
                         <b>Employee Information</b>
                         </button>
@@ -49,15 +113,17 @@
                                         <div class="mb-2 text-center">
                                             <?php
                                             $photo = $employee['photo']; // filename from DB
-                                            $uploadPath = FCPATH . 'public/uploads/employees/'; // filesystem path
+                                            $uploadPath = WRITEPATH . 'uploads/employees/';
+                                            $legacyUploadPath = FCPATH . 'public/uploads/employees/';
                                             $defaultImage = base_url('public/images/placeholder-profile-icon-8qmjk1094ijhbem9.png'); // default holder
+                                            $photoUrl = $defaultImage;
+                                            if (!empty($photo) && file_exists($uploadPath . $photo)) {
+                                                $photoUrl = base_url('employee/photo/' . rawurlencode($photo));
+                                            } elseif (!empty($photo) && file_exists($legacyUploadPath . $photo)) {
+                                                $photoUrl = base_url('public/uploads/employees/' . rawurlencode($photo));
+                                            }
                                             ?>
-                                            <img id="photoPreview" src="<?php 
-                                                // Check if photo exists and is not empty
-                                                echo (!empty($photo) && file_exists($uploadPath . $photo)) 
-                                                    ? base_url('public/uploads/employees/' . $photo) 
-                                                    : $defaultImage; 
-                                            ?>" alt="Employee Photo" style="width:150px;height:150px;object-fit:cover;"
+                                            <img id="photoPreview" src="<?= esc($photoUrl) ?>" alt="Employee Photo" style="width:150px;height:150px;object-fit:cover;"
                                             class="img-thumbnail">
                                         </div>
                                         
@@ -439,6 +505,57 @@
                     </div>
                 </div>
 
+                <!-- Employee Training History -->
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#trainings" aria-expanded="false" aria-controls="trainings">
+                        <b>Trainings</b>
+                        </button>
+                    </h2>
+                    <div id="trainings" class="accordion-collapse collapse" data-bs-parent="#accordFlows">
+                        <div class="accordion-body">
+                            <?= view('employee/trainings_table', ['employee' => $employee]) ?>
+                        </div>
+                    </div>
+                </div>
+
+                <?php if (hasPageAccess('Performance Eval', 'read')): ?>
+                <!-- Performance Evaluation History -->
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#performance-history" aria-expanded="false" aria-controls="performance-history">
+                        <b>Performance Evaluation History</b>
+                        </button>
+                    </h2>
+                    <div id="performance-history" class="accordion-collapse collapse" data-bs-parent="#accordFlows">
+                        <div class="accordion-body">
+                            <?php if (empty($employee['performance_reviews'])): ?>
+                                <p class="text-secondary mb-0">No evaluations have been recorded for this employee.</p>
+                            <?php else: ?>
+                                <div class="table-responsive">
+                                    <table class="table table-hover table-striped align-middle mb-0">
+                                        <thead class="table-light"><tr><th>Period</th><th>Overall rating</th><th>Score</th><th>Status</th><th>Action</th></tr></thead>
+                                        <tbody>
+                                            <?php foreach ($employee['performance_reviews'] as $review): ?>
+                                                <tr>
+                                                    <td><?= esc($review['period_start']) ?> – <?= esc($review['period_end']) ?></td>
+                                                    <td><?= esc($review['overall_rating'] ?? '—') ?></td>
+                                                    <td><?= $review['overall_score'] !== null ? esc(number_format((float) $review['overall_score'], 2)) . ' / 5' : '—' ?></td>
+                                                    <td><?= esc($review['status']) ?></td>
+                                                    <td><a class="btn btn-sm btn-outline-primary" href="<?= base_url('performance_eval/view/' . (int) $review['id']) ?>">View</a></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <!-- Employment Details-->
                 <div class="accordion-item">
                     <h2 class="accordion-header">
@@ -658,9 +775,11 @@
 
 
 
-    <br />
-    <button type="submit" class="btn btn-success btnSave <?=GotAccess('Employee',0,0,1)?>">Save</button>
-    <a href="<?= base_url('employee') ?>" class="btn btn-secondary">Cancel</a>
+    <div class="employee-edit-actions">
+        <a href="<?= base_url('employee') ?>" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-success btnSave <?=GotAccess('Employee',0,0,1)?>">Save Changes</button>
+    </div>
+    </div>
 
 
 <?= $this->endSection() ?>
@@ -699,6 +818,26 @@
     });
 
     $(document).ready(function() {
+        if (window.location.hash === '#trainings') {
+            const trainingsAccordion = document.getElementById('trainings');
+            if (trainingsAccordion && window.bootstrap) {
+                bootstrap.Collapse.getOrCreateInstance(trainingsAccordion, { toggle: false }).show();
+                setTimeout(() => trainingsAccordion.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+            }
+        }
+
+        $('#addTrainingRow').on('click', function() {
+            $('#trainingTable .training-empty').remove();
+            const newRow = document.getElementById('trainingRowTemplate').content.firstElementChild.cloneNode(true);
+            $('#trainingTable tbody').append(newRow);
+        });
+        $('#trainingTable').on('click', '.remove-training', function() {
+            $(this).closest('tr').remove();
+            if ($('#trainingTable tbody tr').length === 0) {
+                $('#trainingTable tbody').append('<tr class="training-empty"><td colspan="11" class="text-center text-secondary py-4">No training records yet.</td></tr>');
+            }
+        });
+
         $('#company_id').select2({
             placeholder: 'Search or select a company',
             allowClear: true,
@@ -877,6 +1016,28 @@
                 }
                 
             }); emp.push({ name: "skills", value: rows});
+
+            rows=[];
+            $('#trainingTable tbody tr:not(.training-empty)').each(function() {
+                const row = $(this);
+                const title = row.find('.training-title').val().trim();
+                if (title !== '') {
+                    rows.push({
+                        id: row.attr('data-id'),
+                        training_title: title,
+                        provider: row.find('.training-provider').val().trim(),
+                        category: row.find('.training-category').val().trim(),
+                        start_date: row.find('.training-start').val(),
+                        end_date: row.find('.training-end').val(),
+                        duration_hours: row.find('.training-hours').val(),
+                        delivery_type: row.find('.training-delivery').val(),
+                        status: row.find('.training-status').val(),
+                        certificate_url: row.find('.training-certificate').val().trim(),
+                        notes: row.find('.training-notes').val().trim()
+                    });
+                }
+            });
+            emp.push({ name: "trainings", value: rows});
 
             rows=[];
             //Push employment details

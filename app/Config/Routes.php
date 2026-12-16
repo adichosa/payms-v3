@@ -20,11 +20,29 @@ $routes->post('/login/notif', 'Login::notif');
 
 $routes->get('/sso/login', 'Login::sso_login');
 
+$routes->group('performance_eval', ['filter' => 'auth'], function ($routes) {
+    $routes->get('/', 'PerformanceEval::index');
+    $routes->get('create', 'PerformanceEval::create');
+    $routes->post('store', 'PerformanceEval::store', ['filter' => 'csrf']);
+    $routes->get('edit/(:num)', 'PerformanceEval::edit/$1');
+    $routes->get('correct/(:num)', 'PerformanceEval::correct/$1');
+    $routes->post('update/(:num)', 'PerformanceEval::update/$1', ['filter' => 'csrf']);
+    $routes->get('view/(:num)', 'PerformanceEval::view/$1');
+    $routes->post('submit/(:num)', 'PerformanceEval::submit/$1', ['filter' => 'csrf']);
+    $routes->post('acknowledge/(:num)', 'PerformanceEval::acknowledge/$1', ['filter' => 'csrf']);
+    $routes->post('close/(:num)', 'PerformanceEval::close/$1', ['filter' => 'csrf']);
+});
+
+$routes->group('trainings', ['filter' => 'auth'], function ($routes) {
+    $routes->get('/', 'Employee::trainings');
+});
+
 $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->get('/', 'Employee::index');
     $routes->get('create', 'Employee::create');
     $routes->post('store', 'Employee::store');
     $routes->get('edit/(:num)', 'Employee::edit/$1');
+    $routes->get('photo/(:segment)', 'Employee::photo/$1');
     $routes->post('update/(:num)', 'Employee::update/$1');
     $routes->get('delete/(:num)', 'Employee::delete/$1');
     
@@ -94,7 +112,7 @@ $routes->group('holidays', ['filter' => 'auth'],function ($routes) {
 $routes->group('dtr', ['filter' => 'auth'],function ($routes) {
     $routes->get('/', 'DtrUpload::index');
     $routes->get('upload', 'DtrUpload::upload');
-    $routes->post('import', 'DtrUpload::import');
+    $routes->post('import', 'DtrUpload::import', ['filter' => 'csrf']);
     $routes->post('store', 'DtrUpload::store');
     $routes->get('edit/(:num)', 'DtrUpload::edit/$1');
     // $routes->post('update/(:num)', 'DtrUpload::update/$1');
@@ -109,14 +127,19 @@ $routes->group('payroll', ['filter' => 'auth'],function ($routes) {
     $routes->get('/', 'Payroll::index');
     $routes->get('create', 'Payroll::create');
     $routes->post('import', 'Payroll::import');
-    $routes->post('store', 'Payroll::store');
+    $routes->post('store', 'Payroll::store', ['filter' => 'csrf']);
     $routes->get('edit/(:num)', 'Payroll::edit/$1');
-    $routes->post('store/dtr', 'Payroll::storeDTR');
+    $routes->post('store/dtr', 'Payroll::storeDTR', ['filter' => 'csrf']);
     $routes->get('delete/(:num)', 'Payroll::delete/$1');
     $routes->get('summary/(:num)', 'Payroll::summary/$1');
+    $routes->post('status/(:num)', 'Payroll::updateStatus/$1', ['filter' => 'csrf']);
+    $routes->post('summary/(:num)/save', 'Payroll::saveSummary/$1', ['filter' => 'csrf']);
+    $routes->post('summary/(:num)/report', 'Payroll::summaryReport/$1', ['filter' => 'csrf']);
+    $routes->post('summary/(:num)/payslip/(:num)', 'Payroll::payslip/$1/$2', ['filter' => 'csrf']);
+    $routes->post('summary/(:num)/payslips', 'Payroll::payslips/$1', ['filter' => 'csrf']);
 
     $routes->post('search', 'Payroll::search');
-    $routes->post('generate', 'Payroll::generate');
+    $routes->post('generate', 'Payroll::generate', ['filter' => 'csrf']);
     $routes->post('retreive', 'Payroll::retreive');
     $routes->get('compute', 'Payroll::compute');
     $routes->post('compute2', 'Payroll::compute2');

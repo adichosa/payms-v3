@@ -12,6 +12,7 @@ class PayrollModel extends Model
     protected $allowedFields = [
         'id', 'company_id','date_created',
         'from', 'to', 'payroll_type',
+        'include_contributions', 'selected_employee_ids', 'dtr_generated', 'net', 'status',
         'created_at','created_by','modified_by','modified_at'
     ];
 
@@ -45,18 +46,13 @@ class PayrollModel extends Model
 
     public function isDuplicate($type, $from, $to)
     {
-        if (session()->get('role_id') == 4){
-            return $this->where('payroll_type', $type)
-                    ->where('from', $from)
-                    ->where('to', $to)                    
-                    ->countAllResults() > 0;
-        }else{
-            return $this->where('payroll_type', $type)
-                    ->where('from', $from)
-                    ->where('to', $to)
-                    ->where('company_id',session()->get('company')['id'])
-                    ->countAllResults() > 0;
-        }
+        $companyId = session()->get('company')['id'] ?? session()->get('company_id') ?? 0;
+
+        return $this->where('payroll_type', $type)
+            ->where('from', $from)
+            ->where('to', $to)
+            ->where('company_id', $companyId)
+            ->countAllResults() > 0;
     }
 
     

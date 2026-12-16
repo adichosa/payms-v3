@@ -100,26 +100,44 @@ class Contributions extends Controller
 
         foreach ($sss as $key => $value) {
             $value = (array) $value;
+            $employeeRegularSs = (float) ($value['employee_regular_ss'] ?? 0);
+            $employerRegularSs = (float) ($value['employer_regular_ss'] ?? 0);
+            $employeeMpf = (float) ($value['employee_mpf'] ?? 0);
+            $employerMpf = (float) ($value['employer_mpf'] ?? 0);
+            $ec = (float) ($value['ec'] ?? 0);
+            $hasBreakdown = false;
+            foreach (['employee_regular_ss', 'employer_regular_ss', 'employee_mpf', 'employer_mpf'] as $field) {
+                if (isset($value[$field]) && trim((string) $value[$field]) !== '') {
+                    $hasBreakdown = true;
+                    break;
+                }
+            }
+            $sssFields = [
+                'salary_from'          => (float) ($value['salary_from'] ?? 0),
+                'salary_to'            => (float) ($value['salary_to'] ?? 0),
+                'regular_ss_msc'       => $this->nullableNumber($value['regular_ss_msc'] ?? null),
+                'mpf_msc'              => $this->nullableNumber($value['mpf_msc'] ?? null),
+                'employee_regular_ss'  => $employeeRegularSs,
+                'employer_regular_ss'  => $employerRegularSs,
+                'employee_mpf'         => $employeeMpf,
+                'employer_mpf'         => $employerMpf,
+                'ec'                   => $ec,
+                'effective_from'       => $this->nullableDate($value['effective_from'] ?? null),
+                'effective_to'         => $this->nullableDate($value['effective_to'] ?? null),
+            ];
+
+            // Keep existing payroll totals until a row has an explicit breakdown.
+            if ($hasBreakdown || empty($value['id']) || $value['id'] === '—') {
+                $sssFields['employee_share'] = $employeeRegularSs + $employeeMpf;
+                $sssFields['employer_share'] = $employerRegularSs + $employerMpf;
+            }
+
             if ($value['id'] != '' && $value['id'] != "—"){
-                $this->sssModel->update($value['id'],
-                    [
-                        "salary_from"   => $value['salary_from'],
-                        "salary_to"     => $value['salary_to'],
-                        "employee_share"=> $value['employee_share'],
-                        "employer_share"=> $value['employer_share'],
-                        "ec"            => $value['ec'],
-                        'modified_by'    => (int) session()->get('user_id')
-                    ]
-                );
+                $sssFields['modified_by'] = (int) session()->get('user_id');
+                $this->sssModel->update($value['id'], $sssFields);
             }else{
-                $this->sssModel->save([
-                    "salary_from"   => $value['salary_from'],
-                    "salary_to"     => $value['salary_to'],
-                    "employee_share"=> $value['employee_share'],
-                    "employer_share"=> $value['employer_share'],
-                    "ec"            => $value['ec'],
-                    'added_by'      => (int) session()->get('user_id')
-                ]);
+                $sssFields['added_by'] = (int) session()->get('user_id');
+                $this->sssModel->save($sssFields);
             }
         }
 
@@ -165,6 +183,17 @@ class Contributions extends Controller
 
         return $this->response->setJSON(['status' => 'success']);
     }        
+
+    private function nullableNumber($value): ?float
+    {
+        return $value === null || trim((string) $value) === '' ? null : (float) $value;
+    }
+
+    private function nullableDate($value): ?string
+    {
+        $value = trim((string) $value);
+        return $value === '' ? null : $value;
+    }
 
    
 

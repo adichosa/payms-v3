@@ -65,61 +65,89 @@ class DtrUpload extends BaseController
     public function import()
     {
         $file = $this->request->getFile('dat_file');
-        if ($file && $file->isValid() && ! $file->hasMoved()) {
-
-            $newName = $file->getRandomName();
-            $file->move(WRITEPATH . 'uploads', $newName);
-
-            echo "File uploaded successfully: " . $newName;        
-
-            $file = WRITEPATH . 'uploads/' . $newName;
-            
-            $handle = fopen($file, 'r');
-
-            $insertData = [];
-
-            while (($line = fgets($handle)) !== FALSE) {
-
-                // Split by TAB
-                $row = explode("\t", trim($line));              
-
-                // Validate column count (VERY IMPORTANT)
-                if (count($row) !== 6) {
-                    continue;
-                }
-
-                $insertData[] = [
-                    'bio_emp_no'         => $row[0],
-                    'timestamp' => $row[1],
-                    'field1'       => $row[2],
-                    'field2'       => $row[3],
-                    'field3'       => $row[4],
-                    'field4'       => $row[5]
-                    
-                ];
-                
-            }           
-
-           
-            $this->dtruploadModel->save([
-                'upload_date'   => date('Y-m-d H:i:s'),
-                'source_file'   => $file,
-                'company_id'    => session()->get('company_id')//(session()->get('role_id')==4)?0:session()->get('company_id')
-            ]);
-            $dtr_id = $this->dtruploadModel->getInsertID();            
-
-            $res = $this->dtruploaddetailModel->insertOrUpdate($dtr_id,$insertData);
-
-            fclose($handle);            
-
-            $session = session(); // get session service
-
-            // Example: after saving a record
-            $session->setFlashdata('success', 'DTR uploaded successfully!');
-
-            // Redirect to another page
-            return redirect()->to('/dtr/upload');
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            return redirect()->back()->withInput()->with('error', 'Select a valid DTR file and try again.');
         }
+
+        if ($file->getSize() > 20 * 1024 * 1024) {
+            return redirect()->back()->withInput()->with('error', 'The DTR file must be 20 MB or smaller.');
+        }
+
+        $lines = file($file->getTempName(), FILE_IGNORE_NEW_LINES);
+        if ($lines === false) {
+            return redirect()->back()->withInput()->with('error', 'The uploaded file could not be read.');
+        }
+
+        $insertData = [];
+        foreach ($lines as $lineNumber => $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+
+            $row = explode("\t", $line);
+            if (count($row) !== 6) {
+                return redirect()->back()->withInput()->with('error', 'Invalid DTR row at line ' . ($lineNumber + 1) . ': expected 6 tab-separated columns.');
+            }
+            $row = array_map('trim', $row);
+            if (! ctype_digit($row[0]) || ! preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $row[1])) {
+                return redirect()->back()->withInput()->with('error', 'Invalid employee number or timestamp at line ' . ($lineNumber + 1) . '.');
+            }
+            $timestamp = \DateTime::createFromFormat('!Y-m-d H:i:s', $row[1]);
+            if (! $timestamp || $timestamp->format('Y-m-d H:i:s') !== $row[1]) {
+                return redirect()->back()->withInput()->with('error', 'Invalid timestamp at line ' . ($lineNumber + 1) . '.');
+            }
+
+            $fields = [];
+            foreach (array_slice($row, 2) as $value) {
+                if (! preg_match('/^-?\d+$/', $value)) {
+                    return redirect()->back()->withInput()->with('error', 'Invalid DTR value at line ' . ($lineNumber + 1) . '.');
+                }
+                $fields[] = (int) $value;
+            }
+            $insertData[] = [
+                'bio_emp_no' => (int) $row[0], 'timestamp' => $row[1],
+                'field1' => $fields[0], 'field2' => $fields[1],
+                'field3' => $fields[2], 'field4' => $fields[3],
+            ];
+        }
+
+        if ($insertData === []) {
+            return redirect()->back()->withInput()->with('error', 'The uploaded file contains no DTR records.');
+        }
+
+        $newName = $file->getRandomName();
+        if (! $file->move(WRITEPATH . 'uploads', $newName)) {
+            return redirect()->back()->withInput()->with('error', 'The uploaded file could not be stored.');
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            if (! $this->dtruploadModel->save([
+                'upload_date' => date('Y-m-d H:i:s'),
+                'source_file' => $newName,
+                'company_id' => session()->get('company_id'),
+            ])) {
+                throw new \RuntimeException('Could not save the DTR upload record.');
+            }
+
+            $dtrId = $this->dtruploadModel->getInsertID();
+            if (! $dtrId || ! $this->dtruploaddetailModel->insertOrUpdate($dtrId, $insertData)) {
+                throw new \RuntimeException('Could not save the DTR records.');
+            }
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('The DTR import transaction failed.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            @unlink(WRITEPATH . 'uploads/' . $newName);
+            log_message('error', 'DTR import failed: {message}', ['message' => $exception->getMessage()]);
+            return redirect()->back()->withInput()->with('error', 'DTR import failed. No records were saved.');
+        }
+
+        return redirect()->to('/dtr/upload')->with('success', 'DTR uploaded successfully (' . count($insertData) . ' records).');
     }
 
     public function delete($id)    {
@@ -180,66 +208,70 @@ class DtrUpload extends BaseController
 
     public function edit($id)
     {
-        $data['title'] = 'Edit DTR';       
-
+        $data['title'] = 'Edit DTR';
         $company_id = session()->get('company')['id'] ?? 0;
-
-        $bio_emp_no = $this->request->getGet('bio_emp_no');
-        $employee = $this->request->getGet('employee');
-        $s_date = $this->request->getGet('s-date');
-
+        $bio_emp_no = trim((string) ($this->request->getGet('bio_emp_no') ?? ''));
+        $employeeId = trim((string) ($this->request->getGet('employee') ?? ''));
+        $s_date = trim((string) ($this->request->getGet('s-date') ?? ''));
         $data['bio_emp_no'] = $bio_emp_no;
-        $data['employee'] = $this->employeeModel->find($employee);
         $data['s_date'] = $s_date;
-        
         $data['dtr'] = $this->dtruploadModel->find($id);
-        if (!empty($bio_emp_no) || !empty($employee) || !empty($s_date) ) {
-           
-            $filters = array_filter([
-                "dtr_detail.dtr_id"=>$id, 
-                'dtr.company_id'=>$company_id,
-                "employees.id"=> $employee,
-                "DATE(dtr_detail.timestamp)"=>$s_date,                
-                "dtr_detail.bio_emp_no"=>$bio_emp_no
-            ]);
-
-            $data['dtr']['detail'] = $this->dtruploaddetailModel
-            ->select('dtr.*, dtr_detail.id AS dtrd_id, dtr_detail.bio_emp_no, dtr_detail.timestamp')
-            ->join('dtr','dtr.id=dtr_detail.dtr_id', 'left')
-            ->join('employees','dtr_detail.bio_emp_no=employees.bio_id', 'right')
-            ->where($filters)
-            ->orderBy('dtr_detail.bio_emp_no','ASC')
-            ->orderBy('dtr_detail.timestamp','ASC')
-            ->findAll();
-        }else{
-            $data['dtr']['detail'] = $this->dtruploaddetailModel
-            ->select('dtr.*, dtr_detail.id AS dtrd_id, dtr_detail.bio_emp_no, dtr_detail.timestamp')
-            ->join('dtr','dtr.id=dtr_detail.dtr_id', 'left')
-            ->join('employees','dtr_detail.bio_emp_no=employees.bio_id', 'right')
-            ->where(["dtr_detail.dtr_id"=>$id, 'dtr.company_id'=>$company_id])
-            ->orderBy('dtr_detail.bio_emp_no','ASC')
-            ->orderBy('dtr_detail.timestamp','ASC')
-            ->findAll();
+        if (! $data['dtr'] || (session()->get('role_id') != 4 && (int) $data['dtr']['company_id'] !== (int) $company_id)) {
+            return redirect()->to('/dtr')->with('error', 'DTR upload not found.');
         }
 
-        // $data = [
-        //     'dtrs'        => $builder->orderBy('timestamp', 'DESC')->findAll(),
-        //     'employee_no' => $employeeNo
-        // ];
+        $data['employee'] = ctype_digit($employeeId) && $employeeId !== ''
+            ? $this->employeeModel->find((int) $employeeId)
+            : null;
 
-        foreach ($data['dtr']['detail'] as $key => $value) 
-        {           
-            $data['dtr']['detail'][$key]['employee'] = @$this->employeeModel->where(['bio_id'=>$value['bio_emp_no']])->findAll()[0];
+        $details = $this->dtruploaddetailModel
+            ->select('dtr_detail.id AS dtrd_id, dtr_detail.bio_emp_no, dtr_detail.timestamp')
+            ->where('dtr_detail.dtr_id', (int) $id);
+
+        if (! ctype_digit($bio_emp_no) && $bio_emp_no !== '') {
+            $details->where('dtr_detail.id', -1);
+        } elseif ($bio_emp_no !== '') {
+            $details->where('dtr_detail.bio_emp_no', (int) $bio_emp_no);
         }
-        
-      
-        // dd($data);
-        // Pass pager
-        // $data['pager'] = $this->dtruploaddetailModel->pager;
+        if (ctype_digit($employeeId) && $employeeId !== '') {
+            if ($data['employee']) {
+                $details->where('dtr_detail.bio_emp_no', $data['employee']['bio_id']);
+            } else {
+                $details->where('dtr_detail.id', -1);
+            }
+        }
+        if ($s_date !== '') {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $s_date);
+            if (! $date || $date->format('Y-m-d') !== $s_date) {
+                $details->where('dtr_detail.id', -1);
+            } else {
+                $details->where('dtr_detail.timestamp >=', $date->format('Y-m-d 00:00:00'))
+                    ->where('dtr_detail.timestamp <', $date->modify('+1 day')->format('Y-m-d 00:00:00'));
+            }
+        }
 
+        $data['dtr']['detail'] = $details
+            ->orderBy('dtr_detail.bio_emp_no', 'ASC')
+            ->orderBy('dtr_detail.timestamp', 'ASC')
+            ->paginate(50);
+        $data['pager'] = $this->dtruploaddetailModel->pager;
+
+        $bioIds = array_values(array_unique(array_column($data['dtr']['detail'], 'bio_emp_no')));
+        $employeesByBioId = [];
+        if ($bioIds !== []) {
+            foreach ($this->employeeModel->whereIn('bio_id', $bioIds)->findAll() as $employeeRow) {
+                $employeesByBioId[(string) $employeeRow['bio_id']] ??= $employeeRow;
+            }
+        }
+        foreach ($data['dtr']['detail'] as &$detailRow) {
+            $detailRow['employee'] = $employeesByBioId[(string) $detailRow['bio_emp_no']] ?? null;
+        }
+        unset($detailRow);
+
+        $data['detail_count'] = (new DtrUploadDetailModel())
+            ->where('dtr_id', (int) $id)
+            ->countAllResults();
         $data['page_name'] = 'DTR';
-       
-        // Return the view with the data
         return view('dtr/edit', $data);
     }
 

@@ -84,9 +84,15 @@
                     id: row.data('id'),                    
                     salary_from: row.find('.salary_from').text(),
                     salary_to: row.find('.salary_to').text(),                    
-                    employee_share: row.find('.employee_share').text(),
-                    employer_share: row.find('.employer_share').text(),
+                    regular_ss_msc: row.find('.regular_ss_msc').text(),
+                    mpf_msc: row.find('.mpf_msc').text(),
+                    employee_regular_ss: row.find('.employee_regular_ss').text(),
+                    employer_regular_ss: row.find('.employer_regular_ss').text(),
+                    employee_mpf: row.find('.employee_mpf').text(),
+                    employer_mpf: row.find('.employer_mpf').text(),
                     ec: row.find('.ec').text(),
+                    effective_from: row.find('.effective_from').text(),
+                    effective_to: row.find('.effective_to').text(),
                 });
             });
             contributions.push({ name: "sss", value: rows});
@@ -178,9 +184,17 @@
                 <td  class='d-none'>—</td>                
                 <td contenteditable="true" class="salary_from"></td>               
                 <td contenteditable="true" class="salary_to"></td>
-                <td contenteditable="true" class="employee_share"></td>
-                <td contenteditable="true" class="employer_share"></td>
+                <td contenteditable="true" class="regular_ss_msc"></td>
+                <td contenteditable="true" class="mpf_msc">0</td>
+                <td contenteditable="true" class="employee_regular_ss"></td>
+                <td contenteditable="true" class="employer_regular_ss"></td>
+                <td contenteditable="true" class="employee_mpf">0</td>
+                <td contenteditable="true" class="employer_mpf">0</td>
                 <td contenteditable="true" class="ec"></td>
+                <td contenteditable="true" class="effective_from"></td>
+                <td contenteditable="true" class="effective_to"></td>
+                <td class="legacy_employee_share">—</td>
+                <td class="legacy_employer_share">—</td>
             </tr>`;
 
             $('#sssTable tbody').prepend(newRow);
@@ -256,9 +270,17 @@
                         <td class='d-none'>—</td>                
                         <td contenteditable="true" class="salary_from">${row.salary_from ?? ''}</td>               
                         <td contenteditable="true" class="salary_to">${row.salary_to ?? ''}</td>
-                        <td contenteditable="true" class="employee_share">${row.employee_share ?? ''}</td>
-                        <td contenteditable="true" class="employer_share">${row.employer_share ?? ''}</td>
+                        <td contenteditable="true" class="regular_ss_msc">${row.regular_ss_msc ?? ''}</td>
+                        <td contenteditable="true" class="mpf_msc">${row.mpf_msc ?? ''}</td>
+                        <td contenteditable="true" class="employee_regular_ss">${row.employee_regular_ss ?? ''}</td>
+                        <td contenteditable="true" class="employer_regular_ss">${row.employer_regular_ss ?? ''}</td>
+                        <td contenteditable="true" class="employee_mpf">${row.employee_mpf ?? ''}</td>
+                        <td contenteditable="true" class="employer_mpf">${row.employer_mpf ?? ''}</td>
                         <td contenteditable="true" class="ec">${row.ec ?? ''}</td>
+                        <td contenteditable="true" class="effective_from">${row.effective_from ?? ''}</td>
+                        <td contenteditable="true" class="effective_to">${row.effective_to ?? ''}</td>
+                        <td class="legacy_employee_share">${row.employee_share ?? ''}</td>
+                        <td class="legacy_employer_share">${row.employer_share ?? ''}</td>
                     </tr>`;
 
                     $('#sssTable tbody').prepend(newRow);

@@ -3,38 +3,59 @@ use App\Models\rirdispenseFifoModel;
 use App\Models\stockcarddetailModel;
 
 if (!function_exists('GotAccess')) {
-    function GotAccess($page,$save=0,$delete=0,$new=0)
+    function normalizeAccessFormName(string $form): string
     {
-        //fetch user access-rights
-        $access_rights = unserialize( session()->get('access_rights') );
+        $aliases = [
+            'employee' => 'Employees', 'employees' => 'Employees',
+            'leaves' => 'Leave', 'leave' => 'Leave',
+            'fs' => 'Field Assignment', 'rs' => 'Field Assignment',
+        ];
 
-        if (!empty($access_rights)){
-            foreach ($access_rights as $key => $ar) {
-                if ($page == $ar->form){
-                    
-                    if ($delete && !in_array($ar->access_right,['read/write'])){ //For delete button
-                        return "d-none";
-                        
-                    }
+        return $aliases[strtolower(trim($form))] ?? trim($form);
+    }
 
-                    if ($save && !in_array(@$ar->access_right,['read/write'])){ //For save button
-                        return "d-none";
-                        
-                    }
-                    if ($new && !in_array(@$ar->access_right,['read/write'])){  //For save button
-                        return "d-none";
-                        
-                    }
-                    if (!in_array(@$ar->access_right,['read','read/write'])){ //For page
-                        return "d-none";
-                        
-                    }
-                        
-                    return;// $page."-".$save."-".$delete."-".$new;
-                    
-                }
-            }
+    function access_rights_map($serialized = null): array
+    {
+        $serialized ??= session()->get('access_rights');
+        $rights = is_string($serialized)
+            ? @unserialize($serialized, ['allowed_classes' => false])
+            : $serialized;
+
+        if (! is_array($rights)) {
+            return [];
         }
+
+        $map = [];
+        foreach ($rights as $right) {
+            $fields = is_object($right) ? get_object_vars($right) : $right;
+            if (! is_array($fields) || empty($fields['form'])) {
+                continue;
+            }
+
+            $form = normalizeAccessFormName((string) $fields['form']);
+            $level = $fields['access_right'] ?? 'none';
+            $map[$form] = in_array($level, ['none', 'read', 'read/write'], true) ? $level : 'none';
+        }
+
+        return $map;
+    }
+
+    function hasPageAccess(string $form, string $operation = 'read'): bool
+    {
+        if (in_array((int) session()->get('role_id'), [1, 4], true)) {
+            return true;
+        }
+
+        $level = access_rights_map()[normalizeAccessFormName($form)] ?? 'none';
+        return $operation === 'write'
+            ? $level === 'read/write'
+            : in_array($level, ['read', 'read/write'], true);
+    }
+
+    function GotAccess($page, $save = 0, $delete = 0, $new = 0)
+    {
+        $operation = ($save || $delete || $new) ? 'write' : 'read';
+        return hasPageAccess((string) $page, $operation) ? '' : 'd-none';
     }
 }
 

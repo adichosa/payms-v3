@@ -45,6 +45,10 @@ class Users extends BaseController
 
     public function create()
     {     
+        if (! $this->canManageUsers()) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Page not found');
+        }
+
         $data['title'] = 'Add User';
         $data['page_name'] = 'User';
 
@@ -56,6 +60,17 @@ class Users extends BaseController
 
     public function edit($id)
     {
+        $id = (int) $id;
+        $user = $this->userModel->find($id);
+
+        if (! $user) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
+        }
+
+        if (! $this->canManageUsers() && $id !== (int) session()->get('user_id')) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
+        }
+
         if(session()->get('role_id')==1 || session()->get('role_id')==4){
             $data['title'] = 'Edit User';
         }else{
@@ -64,10 +79,11 @@ class Users extends BaseController
 
         $data['page_name'] = 'User'; 
 
-        $data['user']  = $this->userModel->find($id);
+        $data['user']  = $user;
         $data['user']['company'] = $this->companyModel->find($data['user']['company_id']);
         $data['roles'] = $this->roleModel->where(['special'=>0])->findAll();
         $data['forms']= $this->formModel->findAll();
+        $data['access_rights'] = access_rights_map($user['access_rights']);
         $data['user']['payroll_access_type'] = unserialize($data['user']['payroll_access_type']);
 
         if (!$data['user']['payroll_access_type'] ) $data['user']['payroll_access_type']=[];
@@ -78,6 +94,13 @@ class Users extends BaseController
 
     public function store()
     {     
+        if (! $this->canManageUsers()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'msg'    => 'You are not allowed to create users.',
+            ]);
+        }
+
         $data=  $this->request->getJSON(); 
 
         $passwrd = $this->getValueByName($data, 'passwrd');
@@ -119,17 +142,49 @@ class Users extends BaseController
     {
         $data=  $this->request->getJSON();
 
-        $passwrd = $this->getValueByName($data, 'passwrd');
-        $verify_pass = $this->getValueByName($data, 'verify_pass');
-        $passwrd_enc = password_hash($passwrd,PASSWORD_DEFAULT);
+        if (! is_array($data)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status' => 'error',
+                'msg'    => 'Invalid request data.',
+            ]);
+        }
 
-        if(session()->get('role_id')==1 || session()->get('role_id')==4){     
+        $id = (int) $id;
+        $existingUser = $this->userModel->find($id);
+        if (! $existingUser) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status' => 'error',
+                'msg'    => 'User not found.',
+            ]);
+        }
+
+        if (! $this->canManageUsers() && $id !== (int) session()->get('user_id')) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status' => 'error',
+                'msg'    => 'User not found.',
+            ]);
+        }
+
+        $passwrd = (string) ($this->getValueByName($data, 'passwrd') ?? '');
+        $verify_pass = (string) ($this->getValueByName($data, 'verify_pass') ?? '');
+
+        if ($passwrd !== '' || $verify_pass !== '') {
+            if ($passwrd === '' || ! hash_equals($passwrd, $verify_pass)) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'status' => 'error',
+                    'msg'    => 'Password and verification must match.',
+                ]);
+            }
+
+            $passwrd_enc = password_hash($passwrd, PASSWORD_DEFAULT);
+        }
+
+        if ($this->canManageUsers()) {
             $d = [
                     'company_id' => $this->getValueByName($data, 'company_id'),
                     'username' => $this->getValueByName($data, 'username'),
                     'fullname' => $this->getValueByName($data, 'fullname'),
                     'email'    => $this->getValueByName($data, 'email'),
-                    'extra'     => $passwrd_enc,
                     'role_id'  => $this->getValueByName($data, 'role'),
                     'payroll_access_type'   => serialize($this->getValueByName($data, 'payroll_type')),
                     'status'   => $this->getValueByName($data, 'status'),
@@ -140,23 +195,31 @@ class Users extends BaseController
                     'username' => $this->getValueByName($data, 'username'),
                     'fullname' => $this->getValueByName($data, 'fullname'),
                     'email'    => $this->getValueByName($data, 'email'),
-                    'extra'     => $passwrd_enc
-                    
-                    
             ];
         }
 
-        if (!empty($passwrd) && $passwrd!=''){
-            $this->userModel->update($id, $d);
-        }else{
-            unset($d["extra"]);  //don't include password from saving
-            $this->userModel->update($id, $d);
+        if ($passwrd !== '') {
+            $d['extra'] = $passwrd_enc;
         }
+
+        $this->userModel->update($id, $d);
         return $this->response->setJSON(['status' => 'success','msg'=>'User updated successfully']);
+    }
+
+    private function canManageUsers(): bool
+    {
+        return in_array((int) session()->get('role_id'), [1, 4], true);
     }
 
     public function delete($id)
     {
+        if (! $this->canManageUsers()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'msg'    => 'You are not allowed to delete users.',
+            ]);
+        }
+
         $userModel = new UserModel();
         $userModel->delete($id);
 

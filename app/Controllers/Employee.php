@@ -4,6 +4,8 @@ use App\Models\EmployeeModel;
 use App\Models\EmployeeGovtNosModel;
 use App\Models\EmployeeEduBackgroundModel;
 use App\Models\EmployeeSkillModel;
+use App\Models\EmployeeTrainingModel;
+use App\Models\PerformanceReviewModel;
 use App\Models\EmployeeBenefitModel;
 use App\Models\EmployeeCompensationModel;
 use App\Models\EmployeeEmploymentDetailsModel;
@@ -22,6 +24,8 @@ class Employee extends Controller
     protected $employeegovtnosModel;  
     protected $employeeedubackgroundModel;  
     protected $employeeskillModel;  
+    protected $employeeTrainingModel;
+    protected $performanceReviewModel;
     protected $employeebenefitModel;  
     protected $employeecompensationModel;
     protected $employeeemploymentdetailsModel;
@@ -42,6 +46,8 @@ class Employee extends Controller
         $this->employeegovtnosModel = new EmployeeGovtNosModel();     
         $this->employeeedubackgroundModel = new EmployeeEduBackgroundModel();    
         $this->employeeskillModel = new EmployeeSkillModel(); 
+        $this->employeeTrainingModel = new EmployeeTrainingModel();
+        $this->performanceReviewModel = new PerformanceReviewModel();
         $this->employeebenefitModel = new EmployeeBenefitModel();
         $this->employeecompensationModel = new EmployeeCompensationModel();
         $this->employeeemploymentdetailsModel = new EmployeeEmploymentDetailsModel();
@@ -128,6 +134,39 @@ class Employee extends Controller
         return $this->response->setJSON( $benefits );
     }    
 
+    /** Serve employee photos saved outside the public web root. */
+    public function photo($filename)
+    {
+        $filename = basename((string) $filename);
+        if ($filename === '' || ! preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/', $filename)) {
+            return $this->response->setStatusCode(404);
+        }
+
+        $path = WRITEPATH . 'uploads/employees/' . $filename;
+        if (! is_file($path)) {
+            return $this->response->setStatusCode(404);
+        }
+
+        $mime = mime_content_type($path) ?: 'application/octet-stream';
+        if (! str_starts_with($mime, 'image/')) {
+            return $this->response->setStatusCode(404);
+        }
+
+        return $this->response->setContentType($mime)->setBody(file_get_contents($path));
+    }
+
+    private function employeePhotoUploadPath(): string
+    {
+        $path = WRITEPATH . 'uploads/employees/';
+        if (! is_dir($path) && ! mkdir($path, 0775, true) && ! is_dir($path)) {
+            throw new \RuntimeException('Could not create the employee photo upload directory.');
+        }
+        if (! is_writable($path)) {
+            throw new \RuntimeException('The employee photo upload directory is not writable by PHP.');
+        }
+        return $path;
+    }
+
     public function create()
     {
         $data['title'] = 'Add Employee';
@@ -144,6 +183,38 @@ class Employee extends Controller
 
         return view('employee/create', $data);
     }    
+
+    public function trainings()
+    {
+        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $employeeId = (int) session()->get('employee_id');
+
+        if (! $isAdmin && $employeeId > 0) {
+            return redirect()->to(base_url('employee/edit/' . $employeeId . '?section=trainings#trainings'));
+        }
+
+        if (! $isAdmin && ! hasPageAccess('Employees', 'read')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to employee training records.');
+        }
+
+        $model = new EmployeeModel();
+        $builder = $model
+            ->select('employees.id, employees.employee_no, employees.first_name, employees.middle_name, employees.last_name, companies.company_code, (SELECT COUNT(*) FROM employee_trainings WHERE employee_trainings.employee_id = employees.id) AS training_count', false)
+            ->join('companies', 'companies.id = employees.company_id', 'LEFT')
+            ->orderBy('employees.last_name', 'ASC')
+            ->orderBy('employees.first_name', 'ASC');
+
+        $companyId = (int) session()->get('company_id');
+        if ($companyId > 0) {
+            $builder->where('employees.company_id', $companyId);
+        }
+
+        $data['title'] = 'Employee Trainings';
+        $data['page_name'] = 'Trainings';
+        $data['employees'] = $builder->paginate(15);
+        $data['pager'] = $model->pager;
+        return view('employee/trainings_index', $data);
+    }
      
     public function store()
     {  
@@ -157,8 +228,11 @@ class Employee extends Controller
             
             return $this->response->setJSON(['status' => 'error','msg'=>'Employee number is already in used!']);
         } else {
-          
-            $this->employeeModel->save([
+            $db = Database::connect();
+            $db->transBegin();
+
+            try {
+                $employeeSaved = $this->employeeModel->save([
                 'company_id'                => (int) getValueByName($data, 'company_id'),  
                 'employee_no'               => getValueByName($data, 'employee_no'),
                 'bio_id'                    => (int) getValueByName($data, 'bio_id'),
@@ -187,19 +261,26 @@ class Employee extends Controller
                 'emergency_contact_relationship'            => getValueByName($data, 'emergency_contact_relationship'),
                 'emergency_contact_address'                 => getValueByName($data, 'emergency_contact_address'),
                 
-                'created_by'                => session()->get('user_id'),
-            ]);
+                    'created_by'                => session()->get('user_id'),
+                ]);
 
-            $emp_id = $this->employeeModel->getInsertID();   
+                $emp_id = (int) $this->employeeModel->getInsertID();
+                if ($employeeSaved === false || $emp_id < 1) {
+                    $db->transRollback();
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'status' => 'error',
+                        'msg'    => 'Could not create the employee record.',
+                    ]);
+                }
 
-            //create entry tot Users table
-            $email = (!empty(getValueByName($data, 'email_address'))? getValueByName($data, 'email_address'): generateRandomEmail());
-            $fullname = getValueByName($data, 'first_name') . " ". getValueByName($data, 'middle_name') . " " . getValueByName($data, 'last_name');
-            $username =(!empty(getValueByName($data, 'nickname'))? 
-                getValueByName($data, 'nickname'): 
-                getValueByName($data, 'first_name').getValueByName($data, 'last_name'));
-            $company_id = (int) getValueByName($data, 'company_id');
-            $this->userModel->save([
+                // Create the linked worker account as part of the same transaction.
+                $email = (!empty(getValueByName($data, 'email_address'))? getValueByName($data, 'email_address'): generateRandomEmail());
+                $fullname = getValueByName($data, 'first_name') . " ". getValueByName($data, 'middle_name') . " " . getValueByName($data, 'last_name');
+                $username =(!empty(getValueByName($data, 'nickname'))?
+                    getValueByName($data, 'nickname'):
+                    getValueByName($data, 'first_name').getValueByName($data, 'last_name'));
+                $company_id = (int) getValueByName($data, 'company_id');
+                $userSaved = $this->userModel->save([
                 "company_id"        => $company_id,
                 "fullname"          => $fullname,
                 "username"          => $username,
@@ -210,31 +291,58 @@ class Employee extends Controller
                 "payroll_access_type"=> "",
                 "password"          => password_hash("jvc123",PASSWORD_DEFAULT),
                 "extra"             => password_hash("jvc123",PASSWORD_DEFAULT),
-                "access_rights"     => 'a:17:{i:0;O:8:"stdClass":2:{s:4:"form";s:13:"Contributions";s:12:"access_right";s:4:"none";}i:1;O:8:"stdClass":2:{s:4:"form";s:14:"Selfie Grabber";s:12:"access_right";s:4:"none";}i:2;O:8:"stdClass":2:{s:4:"form";s:16:"Performance Eval";s:12:"access_right";s:4:"none";}i:3;O:8:"stdClass":2:{s:4:"form";s:9:"Trainings";s:12:"access_right";s:4:"none";}i:4;O:8:"stdClass":2:{s:4:"form";s:7:"Payroll";s:12:"access_right";s:4:"none";}i:5;O:8:"stdClass":2:{s:4:"form";s:3:"DTR";s:12:"access_right";s:4:"none";}i:6;O:8:"stdClass":2:{s:4:"form";s:2:"CA";s:12:"access_right";s:4:"none";}i:7;O:8:"stdClass":2:{s:4:"form";s:22:"Presence Check/ Selfie";s:12:"access_right";s:4:"none";}i:8;O:8:"stdClass":2:{s:4:"form";s:16:"Field Assignment";s:12:"access_right";s:10:"read/write";}i:9;O:8:"stdClass":2:{s:4:"form";s:2:"OT";s:12:"access_right";s:10:"read/write";}i:10;O:8:"stdClass":2:{s:4:"form";s:5:"Leave";s:12:"access_right";s:10:"read/write";}i:11;O:8:"stdClass":2:{s:4:"form";s:12:"Manage Users";s:12:"access_right";s:4:"none";}i:12;O:8:"stdClass":2:{s:4:"form";s:8:"Holidays";s:12:"access_right";s:4:"none";}i:13;O:8:"stdClass":2:{s:4:"form";s:9:"Positions";s:12:"access_right";s:4:"none";}i:14;O:8:"stdClass":2:{s:4:"form";s:11:"Departments";s:12:"access_right";s:4:"none";}i:15;O:8:"stdClass":2:{s:4:"form";s:9:"Companies";s:12:"access_right";s:4:"none";}i:16;O:8:"stdClass":2:{s:4:"form";s:9:"Employees";s:12:"access_right";s:4:"none";}}'
-            ]);
+                "access_rights"     => 'a:17:{i:0;O:8:"stdClass":2:{s:4:"form";s:13:"Contributions";s:12:"access_right";s:4:"none";}i:1;O:8:"stdClass":2:{s:4:"form";s:14:"Selfie Grabber";s:12:"access_right";s:4:"none";}i:2;O:8:"stdClass":2:{s:4:"form";s:16:"Performance Eval";s:12:"access_right";s:4:"read";}i:3;O:8:"stdClass":2:{s:4:"form";s:9:"Trainings";s:12:"access_right";s:4:"none";}i:4;O:8:"stdClass":2:{s:4:"form";s:7:"Payroll";s:12:"access_right";s:4:"none";}i:5;O:8:"stdClass":2:{s:4:"form";s:3:"DTR";s:12:"access_right";s:4:"none";}i:6;O:8:"stdClass":2:{s:4:"form";s:2:"CA";s:12:"access_right";s:4:"none";}i:7;O:8:"stdClass":2:{s:4:"form";s:22:"Presence Check/ Selfie";s:12:"access_right";s:4:"none";}i:8;O:8:"stdClass":2:{s:4:"form";s:16:"Field Assignment";s:12:"access_right";s:10:"read/write";}i:9;O:8:"stdClass":2:{s:4:"form";s:2:"OT";s:12:"access_right";s:10:"read/write";}i:10;O:8:"stdClass":2:{s:4:"form";s:5:"Leave";s:12:"access_right";s:10:"read/write";}i:11;O:8:"stdClass":2:{s:4:"form";s:12:"Manage Users";s:12:"access_right";s:4:"none";}i:12;O:8:"stdClass":2:{s:4:"form";s:8:"Holidays";s:12:"access_right";s:4:"none";}i:13;O:8:"stdClass":2:{s:4:"form";s:9:"Positions";s:12:"access_right";s:4:"none";}i:14;O:8:"stdClass":2:{s:4:"form";s:11:"Departments";s:12:"access_right";s:4:"none";}i:15;O:8:"stdClass":2:{s:4:"form";s:9:"Companies";s:12:"access_right";s:4:"none";}i:16;O:8:"stdClass":2:{s:4:"form";s:9:"Employees";s:12:"access_right";s:4:"none";}}'
+                ]);
 
-            $gov_nos = getValueByName($data, 'gov_nos');   
-            $edu = getValueByName($data, 'edu_background');
-            $skills = getValueByName($data, 'skills');
-            $benefits = getValueByName($data, 'benefits');
-            $compensation = getValueByName($data, 'compensation');  
-            $emp_details = getValueByName($data, 'emp_details'); 
+                if ($userSaved === false || (int) $this->userModel->getInsertID() < 1) {
+                    $db->transRollback();
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'status' => 'error',
+                        'msg'    => 'Could not create the employee user account.',
+                    ]);
+                }
 
-            $this->storeGovtNos($emp_id,  $gov_nos);
-            $this->storeEdu($emp_id,  $edu);
-            $this->storeSkills($emp_id,  $skills);
-            $this->storeBenefits($emp_id,  $benefits);
-            $this->storeCompensation($emp_id,  $compensation);
-            $this->storeEmpDetails($emp_id,  $emp_details);
+                $gov_nos = getValueByName($data, 'gov_nos');
+                $edu = getValueByName($data, 'edu_background');
+                $skills = getValueByName($data, 'skills');
+                $trainings = getValueByName($data, 'trainings');
+                $benefits = getValueByName($data, 'benefits');
+                $compensation = getValueByName($data, 'compensation');
+                $emp_details = getValueByName($data, 'emp_details');
+
+                $this->storeGovtNos($emp_id, $gov_nos);
+                $this->storeEdu($emp_id, $edu);
+                $this->storeSkills($emp_id, $skills);
+                $this->storeTrainings($emp_id, $trainings);
+                $this->storeBenefits($emp_id, $benefits);
+                $this->storeCompensation($emp_id, $compensation);
+                $this->storeEmpDetails($emp_id, $emp_details);
+
+                if (! $db->transStatus()) {
+                    $db->transRollback();
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'status' => 'error',
+                        'msg'    => 'Could not save all employee records.',
+                    ]);
+                }
+
+                $db->transCommit();
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', 'Employee and user creation failed: {message}', [
+                    'message' => $e->getMessage(),
+                ]);
+
+                return $this->response->setStatusCode(500)->setJSON([
+                    'status' => 'error',
+                    'msg'    => 'Could not create the employee and linked user account.',
+                ]);
+            }
 
             $file = $this->request->getFile('photo');
 
             if ($file && $file->isValid()) {
-                $uploadPath = FCPATH . 'public/uploads/employees/';
-
-                if (!is_dir($uploadPath)) {
-                    mkdir($uploadPath, 0777, true);
-                }
+                $uploadPath = $this->employeePhotoUploadPath();
 
 
                 $validationRule = [
@@ -252,7 +360,9 @@ class Employee extends Controller
                 }
 
                 $newName = $file->getRandomName();
-                $file->move($uploadPath, $newName);
+                if (! $file->move($uploadPath, $newName)) {
+                    throw new \RuntimeException('Could not save the employee photo.');
+                }
 
                 // Update employee with photo filename
                 $this->employeeModel->update($emp_id, [
@@ -310,6 +420,7 @@ class Employee extends Controller
             $gov_nos = getValueByName($data, 'gov_nos');   
             $edu = getValueByName($data, 'edu_background');
             $skills = getValueByName($data, 'skills');
+            $trainings = getValueByName($data, 'trainings');
             $benefits = getValueByName($data, 'benefits');
             $compensation = getValueByName($data, 'compensation');  
             $emp_details = getValueByName($data, 'emp_details'); 
@@ -317,6 +428,7 @@ class Employee extends Controller
             $this->storeGovtNos($id,  $gov_nos);
             $this->storeEdu($id,  $edu);
             $this->storeSkills($id,  $skills);
+            $this->storeTrainings($id, $trainings);
             $this->storeBenefits($id,  $benefits);
             $this->storeCompensation($id,  $compensation);
             $this->storeEmpDetails($id,  $emp_details);
@@ -324,11 +436,7 @@ class Employee extends Controller
             $file = $this->request->getFile('photo');
 
             if ($file && $file->isValid()) {
-                $uploadPath = FCPATH . 'public/uploads/employees/';
-
-                if (!is_dir($uploadPath)) {
-                    mkdir($uploadPath, 0777, true);
-                }
+                $uploadPath = $this->employeePhotoUploadPath();
 
 
                 $validationRule = [
@@ -346,7 +454,9 @@ class Employee extends Controller
                 }
 
                 $newName = $file->getRandomName();
-                $file->move($uploadPath, $newName);
+                if (! $file->move($uploadPath, $newName)) {
+                    throw new \RuntimeException('Could not save the employee photo.');
+                }
 
                 // Update employee with photo filename
                 $this->employeeModel->update($id, [
@@ -355,8 +465,12 @@ class Employee extends Controller
             }
             
             return $this->response->setJSON(['status' => 'success']);
-        }catch (Exception $e) {
-            return $this->response->setJSON(['status' => 'error', 'msg'=>'xxxx']);
+        } catch (\Throwable $e) {
+            log_message('error', 'Employee update failed: {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(422)->setJSON([
+                'status' => 'error',
+                'msg' => $e->getMessage(),
+            ]);
         }
     }
 
@@ -461,6 +575,145 @@ class Employee extends Controller
         return $this->response->setJSON(['status' => 'success']);
     }
 
+    public function storeTrainings($employeeId, $rows): void
+    {
+        if (! is_array($rows)) {
+            throw new \InvalidArgumentException('Training records must be provided as a list.');
+        }
+
+        $existing = $this->employeeTrainingModel
+            ->where('employee_id', (int) $employeeId)
+            ->findAll();
+        $existingById = [];
+        foreach ($existing as $record) {
+            $existingById[(int) $record['id']] = true;
+        }
+
+        $submittedIds = [];
+        $toInsert = [];
+        $toUpdate = [];
+        $allowedStatuses = ['Planned', 'In Progress', 'Completed', 'Cancelled'];
+        $allowedDeliveryTypes = ['In person', 'Online', 'Hybrid', 'Other'];
+        $now = date('Y-m-d H:i:s');
+
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $title = trim((string) ($row['training_title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            if (mb_strlen($title) > 255) {
+                throw new \InvalidArgumentException('Training titles must be 255 characters or fewer.');
+            }
+
+            $startDate = $this->normalizeTrainingDate($row['start_date'] ?? '');
+            $endDate = $this->normalizeTrainingDate($row['end_date'] ?? '');
+            if ($startDate !== null && $endDate !== null && $endDate < $startDate) {
+                throw new \InvalidArgumentException('A training end date cannot be before its start date.');
+            }
+
+            $status = trim((string) ($row['status'] ?? 'Planned'));
+            if (! in_array($status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException('Choose a valid training status.');
+            }
+
+            $deliveryType = trim((string) ($row['delivery_type'] ?? ''));
+            if ($deliveryType !== '' && ! in_array($deliveryType, $allowedDeliveryTypes, true)) {
+                throw new \InvalidArgumentException('Choose a valid training delivery type.');
+            }
+
+            $hoursInput = trim((string) ($row['duration_hours'] ?? ''));
+            if ($hoursInput !== '' && (! is_numeric($hoursInput) || (float) $hoursInput < 0)) {
+                throw new \InvalidArgumentException('Training hours must be a non-negative number.');
+            }
+
+            $certificateUrl = $this->nullableTrainingText($row['certificate_url'] ?? '', 2048);
+            if ($certificateUrl !== null && filter_var($certificateUrl, FILTER_VALIDATE_URL) === false) {
+                throw new \InvalidArgumentException('Enter a valid certificate or document URL.');
+            }
+
+            $record = [
+                'employee_id'    => (int) $employeeId,
+                'training_title' => $title,
+                'provider'       => $this->nullableTrainingText($row['provider'] ?? '', 255),
+                'category'       => $this->nullableTrainingText($row['category'] ?? '', 120),
+                'start_date'     => $startDate,
+                'end_date'       => $endDate,
+                'duration_hours' => $hoursInput === '' ? null : round((float) $hoursInput, 2),
+                'delivery_type'  => $deliveryType === '' ? null : $deliveryType,
+                'status'         => $status,
+                'certificate_url'=> $certificateUrl,
+                'notes'          => $this->nullableTrainingText($row['notes'] ?? ''),
+                'updated_by'     => session()->get('user_id'),
+                'updated_at'     => $now,
+            ];
+
+            $rowId = (int) ($row['id'] ?? 0);
+            if ($rowId > 0 && isset($existingById[$rowId])) {
+                $record['id'] = $rowId;
+                $submittedIds[] = $rowId;
+                $toUpdate[] = $record;
+            } else {
+                $record['created_by'] = session()->get('user_id');
+                $record['created_at'] = $now;
+                $toInsert[] = $record;
+            }
+        }
+
+        $deletedIds = array_diff(array_keys($existingById), $submittedIds);
+        $db = Database::connect();
+        $db->transBegin();
+        try {
+            if ($deletedIds !== []) {
+                $this->employeeTrainingModel
+                    ->where('employee_id', (int) $employeeId)
+                    ->whereIn('id', $deletedIds)
+                    ->delete();
+            }
+            if ($toInsert !== [] && $this->employeeTrainingModel->insertBatch($toInsert) === false) {
+                throw new \RuntimeException('Training records could not be added.');
+            }
+            if ($toUpdate !== [] && $this->employeeTrainingModel->updateBatch($toUpdate, 'id') === false) {
+                throw new \RuntimeException('Training records could not be updated.');
+            }
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Training records could not be saved.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            throw $e;
+        }
+    }
+
+    private function normalizeTrainingDate($value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        $date = \DateTime::createFromFormat('!Y-m-d', $value);
+        if (! $date || $date->format('Y-m-d') !== $value) {
+            throw new \InvalidArgumentException('Enter valid training dates.');
+        }
+        return $value;
+    }
+
+    private function nullableTrainingText($value, ?int $maxLength = null): ?string
+    {
+        $text = trim((string) $value);
+        if ($text === '') {
+            return null;
+        }
+        if ($maxLength !== null && mb_strlen($text) > $maxLength) {
+            throw new \InvalidArgumentException('Training details exceed the allowed length.');
+        }
+        return $text;
+    }
+
     public function storeCompensation($emp_id, $data)
     { 
         $this->employeecompensationModel->where(['employee_id'=>$emp_id])->delete();
@@ -536,7 +789,8 @@ class Employee extends Controller
 
     public function edit($id)
     {
-        $data['title']                          = 'Edit Employee';
+        $isTrainingSection = $this->request->getGet('section') === 'trainings';
+        $data['title']                          = $isTrainingSection ? 'Employee Trainings' : 'Edit Employee';
         $data['employee']                       = $this->employeeModel->find($id);
         
         $data['companies']                      = $this->companyModel->findAll();
@@ -551,6 +805,17 @@ class Employee extends Controller
         $data['employee']['compensation']       = @$this->employeecompensationModel->where(['employee_id'=>$id])->findAll()[0];   
         $data['employee']['benefits']           = @$this->employeebenefitModel->where(['employee_id'=>$id])->findAll();   
         $data['employee']['skills']             = @$this->employeeskillModel->where(['employee_id'=>$id])->findAll();   
+        $data['employee']['trainings']          = $this->employeeTrainingModel
+            ->where('employee_id', (int) $id)
+            ->orderBy('start_date', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $data['employee']['performance_reviews'] = $this->performanceReviewModel
+            ->select('performance_reviews.id, performance_reviews.period_start, performance_reviews.period_end, performance_reviews.status, performance_reviews.overall_score, performance_reviews.overall_rating, performance_reviews.created_at')
+            ->where('employee_id', (int) $id)
+            ->orderBy('period_end', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->findAll();
           
         // dd($data);
 
@@ -565,7 +830,7 @@ class Employee extends Controller
 
         
 
-        $data['page_name']                  = 'Employee';
+        $data['page_name']                  = $isTrainingSection ? 'Trainings' : 'Employee';
         
         return view('employee/edit', $data);
     }

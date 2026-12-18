@@ -94,6 +94,7 @@
             <tr class="net"><td>Net Take Home Pay</td><td class="amount"><?= esc($money($amounts['net_pay'])) ?></td></tr>
             </table>
         <?php endif; ?>
+        
 
         <div class="signature">Received by: <span class="line"></span></div>
         <div class="signature">Date: <span class="date-line"></span></div>

@@ -323,6 +323,7 @@ class Payroll extends BaseController
                     $absenceAmount = round($absenceDays * 8 * 60 * $minuteRate, 2);
                     $overtimeHours = ($overtimeTotals[$employeeId] ?? 0) / 60;
                     $overtimeAmount = round($hourlyRate * $overtimeHours * 1.25, 2);
+                    
 
                     $holidayAmount = 0;
                     foreach ($holidayTypes as $holidayDate => $holidayType) {

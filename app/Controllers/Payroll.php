@@ -622,10 +622,10 @@ class Payroll extends BaseController
         if (! is_array($requestData) || ! isset($requestData['payslips']) || ! is_array($requestData['payslips']) || $requestData['payslips'] === []) {
             return $this->csrfJsonResponse(['message' => 'No employee payslips were provided.'], 400);
         }
-        return $this->generatePayslipsPdf((int) $id, $requestData['payslips'], 'payslips-' . (int) $id . '.pdf');
+        return $this->generatePayslipsPdf((int) $id, $requestData['payslips'], 'payslips-' . (int) $id . '.pdf', true);
     }
 
-    private function generatePayslipsPdf(int $id, array $items, string $filename)
+    private function generatePayslipsPdf(int $id, array $items, string $filename, bool $fourPerPage = false)
     {
         $payroll = $this->payrollModel->find($id);
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
@@ -696,8 +696,11 @@ class Payroll extends BaseController
         }
 
         $dompdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false]));
-        $dompdf->loadHtml(view('payroll/payslip_pdf', ['payslips' => $payslips]), 'UTF-8');
-        $dompdf->setPaper([0, 0, 306, 396], 'portrait');
+        $dompdf->loadHtml(view('payroll/payslip_pdf', [
+            'payslips' => $payslips,
+            'four_per_page' => $fourPerPage,
+        ]), 'UTF-8');
+        $dompdf->setPaper($fourPerPage ? 'letter' : [0, 0, 306, 324], 'portrait');
         $dompdf->render();
 
         return $this->response

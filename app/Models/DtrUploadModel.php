@@ -20,30 +20,16 @@ class DtrUploadModel extends Model
 
     public function search($searchTerm = '')
     {
-        if (!empty($searchTerm)) {           
-
-            return $this->select('*')        
-                ->where([
-                    'company_id'=>session()->get('company')['id'],    
-                    
-                ])     
-                ->like('upload_date', $searchTerm)            
-                ->orderBy('upload_date','DESC');                
-
-        }else{
-            if (session()->get('role_id')==4){
-                return $this->select('*')                
-                    ->orderBy('upload_date','DESC'); 
-            }else{
-                return $this->select('*')        
-                    ->where([
-                        'company_id'=>session()->get('company')['id']                    
-                    ])                 
-                    ->orderBy('upload_date','DESC');   
-            }
+        $builder = $this->select('*');
+        if (! isCompanyWideAdmin()) {
+            $builder->where('company_id', session()->get('company')['id'] ?? session()->get('company_id'));
         }
 
-        return $this; // No search term, return all records
+        if (! empty($searchTerm)) {
+            $builder->like('upload_date', $searchTerm);
+        }
+
+        return $builder->orderBy('upload_date', 'DESC');
     }
 
     

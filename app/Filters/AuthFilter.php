@@ -1,6 +1,7 @@
 <?php
 namespace App\Filters;
 
+use App\Models\UserModel;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\Filters\FilterInterface;
@@ -21,6 +22,14 @@ class AuthFilter implements FilterInterface
             // Redirect to login page if not logged in
             return redirect()->to(base_url('/logout'));
         }else{
+            $userId = (int) $session->get('user_id');
+            if ($userId > 0) {
+                $user = (new UserModel())->select('id, email')->find($userId);
+                if ($user) {
+                    $session->set('email', $user['email']);
+                }
+            }
+
             $segments = $request->getUri()->getSegments();
             $module = strtolower($segments[0] ?? '');
             $formByModule = [
@@ -44,13 +53,13 @@ class AuthFilter implements FilterInterface
 
             if ($module === 'users') {
                 $action = strtolower($segments[1] ?? '');
-                $isAdmin = in_array((int) $session->get('role_id'), [1, 4], true);
+                $isAdmin = isAdminUser();
 
                 // Users::edit/update enforce ownership for regular profile edits.
                 if (! $isAdmin && ! in_array($action, ['edit', 'update'], true)) {
                     return service('response')->setStatusCode(403)->setBody('Forbidden');
                 }
-            } elseif (isset($formByModule[$module]) && ! in_array((int) $session->get('role_id'), [1, 4], true)) {
+            } elseif (isset($formByModule[$module]) && ! isAdminUser()) {
                 $action = strtolower($segments[1] ?? '');
                 $readActions = ['search', 'fetch', 'get-users', 'get-workers', 'get-employees', 'get-companies', 'get-departments', 'get-positions', 'get-emp-detail'];
                 $isWrite = in_array($action, ['create', 'store', 'update', 'delete', 'import', 'generate', 'bulk-update', 'bulk-delete'], true)

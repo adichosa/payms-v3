@@ -12,6 +12,9 @@
     <a href="<?= base_url('leaves/create') ?>" class="btn btn-primary mb-3 <?=GotAccess('Leaves',0,0,1)?>">
         <i class="bi bi-plus"></i> New Leave
     </a>
+    <a href="<?= base_url('leaves/balances') ?>" class="btn btn-outline-primary mb-3 ms-1">
+        <i class="bi bi-calendar2-check"></i> Leave Balances
+    </a>
  
     <?= form_open(base_url('leaves/search')) ?>
         <div class="form-group">
@@ -31,7 +34,6 @@
 
     <?= form_close() ?>
 
-         
 <table class="table table-bordered table-striped">
     <thead>
         <tr>

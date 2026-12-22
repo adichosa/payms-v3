@@ -15,26 +15,21 @@ class CaModel extends Model
 
     public function search($searchTerm = '')
     {
-        if (!empty($searchTerm)) {           
-
-            return $this->select('ca.*, CONCAT(e.last_name,", ",e.first_name," ",e.middle_name) AS employee_name')
-                ->join('employees e','e.id=ca.employee_id')
+        $builder = $this->select('ca.*, CONCAT(e.last_name,", ",e.first_name," ",e.middle_name) AS employee_name')
+            ->join('employees e', 'e.id=ca.employee_id');
+        if (! isSuperAdmin()) {
+            $builder->where('e.company_id', (int) session()->get('company_id'));
+        }
+        if (! empty($searchTerm)) {
+            $builder->groupStart()
                 ->like('e.last_name', $searchTerm)
                 ->orLike('e.first_name', $searchTerm)
-                ->orLike('e.middle_name', $searchTerm)                
-                ->orderBy('ca.date_issued','DESC')    
-                ->orderBy('e.last_name','ASC')
-                ->orderBy('e.first_name','ASC')
-                ->orderBy('e.middle_name','ASC');
-
-        }else{
-            return $this->select('ca.*, CONCAT(e.last_name,", ",e.first_name," ",e.middle_name) AS employee_name')
-                ->join('employees e','e.id=ca.employee_id')                               
-                ->orderBy('ca.date_issued','DESC')    
-                ->orderBy('e.last_name','ASC')
-                ->orderBy('e.first_name','ASC')
-                ->orderBy('e.middle_name','ASC');
+                ->orLike('e.middle_name', $searchTerm)
+                ->groupEnd();
         }
-        return $this; // No search term, return all records
+        return $builder->orderBy('ca.date_issued', 'DESC')
+            ->orderBy('e.last_name', 'ASC')
+            ->orderBy('e.first_name', 'ASC')
+            ->orderBy('e.middle_name', 'ASC');
     }
 }

@@ -30,8 +30,23 @@ class Users extends BaseController
 
         $model = new userModel();
         $searchTerm = $this->request->getGet('search') ?? '';
+        $companyId = $this->request->getGet('company_id') ?? '';
 
+        if (isSuperAdmin()) {
+            if ($companyId !== '') {
+                $model->where('company_id', (int) $companyId);
+            }
+        } else {
+            $model->where('company_id', (int) session()->get('company_id'));
+            $companyId = '';
+        }
         $data['users'] = $model->search($searchTerm)->paginate(10);
+        $data['companies'] = isSuperAdmin()
+            ? $this->companyModel->orderBy('company_name', 'ASC')->findAll()
+            : array_filter([$this->companyModel->find((int) session()->get('company_id'))]);
+        $data['companiesById'] = array_column($data['companies'], null, 'id');
+        $data['selected_company_id'] = $companyId;
+        $data['search'] = $searchTerm;
 
         foreach ($data['users'] as $key => $value) {            
             $data['users'][$key]['role'] = $this->roleModel->find($value['role_id']);
@@ -67,11 +82,15 @@ class Users extends BaseController
             throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
         }
 
+        if (strtolower((string) $user['email']) === 'admin@example.com' && ! isSuperAdmin()) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
+        }
+
         if (! $this->canManageUsers() && $id !== (int) session()->get('user_id')) {
             throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
         }
 
-        if(session()->get('role_id')==1 || session()->get('role_id')==4){
+        if(isAdminUser()){
             $data['title'] = 'Edit User';
         }else{
             $data['title'] = 'Edit Profile';
@@ -102,6 +121,13 @@ class Users extends BaseController
         }
 
         $data=  $this->request->getJSON(); 
+
+        if (strtolower(trim((string) $this->getValueByName($data, 'email'))) === 'admin@example.com' && ! isSuperAdmin()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'msg'    => 'This email is reserved for the superadmin account.',
+            ]);
+        }
 
         $passwrd = $this->getValueByName($data, 'passwrd');
         $verify_pass = $this->getValueByName($data, 'verify_pass');
@@ -158,6 +184,23 @@ class Users extends BaseController
             ]);
         }
 
+        $submittedEmail = strtolower(trim((string) ($this->getValueByName($data, 'email') ?? '')));
+        if (strtolower((string) $existingUser['email']) === 'admin@example.com'
+            && ($submittedEmail !== 'admin@example.com'
+                || strtolower(trim((string) $this->getValueByName($data, 'status'))) !== 'active')) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'status' => 'error',
+                'msg'    => 'The superadmin account must keep its reserved email and active status.',
+            ]);
+        }
+        if ((strtolower((string) $existingUser['email']) === 'admin@example.com'
+                || $submittedEmail === 'admin@example.com') && ! isSuperAdmin()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'msg'    => 'This superadmin account can only be managed by the superadmin.',
+            ]);
+        }
+
         if (! $this->canManageUsers() && $id !== (int) session()->get('user_id')) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status' => 'error',
@@ -208,7 +251,7 @@ class Users extends BaseController
 
     private function canManageUsers(): bool
     {
-        return in_array((int) session()->get('role_id'), [1, 4], true);
+        return isAdminUser();
     }
 
     public function delete($id)
@@ -221,6 +264,10 @@ class Users extends BaseController
         }
 
         $userModel = new UserModel();
+        $target = $userModel->find((int) $id);
+        if ($target && strtolower((string) $target['email']) === 'admin@example.com') {
+            return redirect()->to('/users')->with('error', 'The superadmin account cannot be deleted.');
+        }
         $userModel->delete($id);
 
         return redirect()->to('/users')->with('success', 'User deleted successfully');
@@ -228,7 +275,10 @@ class Users extends BaseController
 
     public function search()
     {
-        return redirect()->to(base_url('/users?search=' . $this->request->getVar('search')));
+        return redirect()->to(base_url('/users?' . http_build_query([
+            'search' => $this->request->getVar('search'),
+            'company_id' => $this->request->getVar('company_id'),
+        ])));
     }
 
     public function getUsers()

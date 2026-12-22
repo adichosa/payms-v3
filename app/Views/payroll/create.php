@@ -27,7 +27,7 @@
 
 <?= $this->section('content') ?>
 
-<button id="fab-bottom">↓</button>
+<button id="fab-bottom" class="dtr-scroll-fab" type="button" aria-label="Scroll to bottom" title="Scroll to bottom">↓</button>
 <input type="hidden" id="payroll_id" value="<?= session()->get('payroll')['id'] ?? '' ?>">
 
 
@@ -196,65 +196,72 @@ $(document).ready(function()
       $('#payroll-year-field').toggleClass('d-none', !is13thMonth);
     }
 
+    let employeeRequest = null;
+    function setNextSummaryEnabled(enabled) {
+      const $next = $('.next-summary');
+      $next.toggleClass('disabled', !enabled)
+        .attr('aria-disabled', enabled ? 'false' : 'true')
+        .attr('tabindex', enabled ? '0' : '-1');
+    }
+    $(document).on('click', '.next-summary[aria-disabled="true"]', function(event) {
+      event.preventDefault();
+    });
+    $(document).on('input', '#timesheetTable .time-cell', function() {
+      setNextSummaryEnabled(false);
+    });
+
     $('#payroll_type').on('change', function() {
         updatePayrollPeriodFields();
-        if ($(this).val() == 'bi-monthly'){
-          $('.emp-select').removeClass('d-none');
-          $('#include_contrib').prop('disabled', false);
-          $('#include_contrib').prop('checked', true);
+        const payrollType = $(this).val();
+        if (employeeRequest) employeeRequest.abort();
+        $('.emp-list').empty();
 
-          $.ajax({
-            url: "<?= site_url('employee/get-employees-by-payfrequency') ?>",
-            type: "GET",
-            dataType: "json",
-            data: {
-              pay_frequency: 'semi-monthly'
-            },
-            success: function (res) {
-              let t = `<div class="table-responsive" style="max-height: 400px; width:95%;  overflow-y: auto; margin:0 10px">
-              <p><small>You may specifically limit this Payroll to the selected employee only.</small></p>
-              <table class="table table-bordered table-striped">
-                <thead>
-                  <tr>
-                    <th class="d-none">ID</th><th width="40">
-                <input type="checkbox" id="checkAll">
-                </th><th>Employee Name</th>
-                  </tr>
-                </thead>
-                <tbody>`;
-
-                t += `</tbody></table></div>`;
-                const $list = $(t);
-                res.forEach(function(employee) {
-                  const $row = $('<tr>');
-                  $('<td>').addClass('d-none').text(employee.id).appendTo($row);
-                  $('<td>').append($('<input>', {
-                    type: 'checkbox', class: 'employee-check', value: employee.id,
-                    'aria-label': 'Select ' + employee.fullname
-                  })).appendTo($row);
-                  $('<td>').text(employee.fullname).appendTo($row);
-                  $list.find('tbody').append($row);
-                });
-                $('.emp-list').empty().append($list);
-
-                
-            },
-            error: function (res) {
-              console.log('Failed to set company.' ,   res);
-            }
-          });
-        }else{
+        if (payrollType === '3th month' || !payrollType) {
           $('.emp-select').addClass('d-none');
-          $('.emp-list').empty();
-          $('#include_contrib').prop('checked', false);
-          $('#include_contrib').prop('disabled', true);
-
-
+          $('#include_contrib').prop('checked', false).prop('disabled', true);
+          return;
         }
 
+        $('.emp-select').removeClass('d-none').find('.emp-list').html(
+          '<div class="d-flex justify-content-center align-items-center" style="height:10vh"><div class="spinner-border text-secondary" role="status"><span class="visually-hidden">Loading...</span></div></div>'
+        );
+        if (payrollType === 'bi-monthly') {
+          $('#include_contrib').prop('disabled', false).prop('checked', true);
+        } else {
+          $('#include_contrib').prop('checked', false).prop('disabled', true);
+        }
 
-        
-        
+        employeeRequest = $.ajax({
+          url: "<?= site_url('employee/get-employees-by-payfrequency') ?>",
+          type: 'GET',
+          dataType: 'json',
+          data: { pay_frequency: payrollType === 'bi-monthly' ? 'semi-monthly' : 'weekly' },
+          success: function (employees) {
+            const $list = $('<div>', { class: 'table-responsive', css: { 'max-height': '400px', width: '95%', 'overflow-y': 'auto', margin: '0 10px' } });
+            $('<p>').append($('<small>').text('You may specifically limit this Payroll to the selected employees.')).appendTo($list);
+            const $table = $('<table>', { class: 'table table-bordered table-striped' });
+            const $head = $('<thead>').appendTo($table);
+            const $header = $('<tr>').appendTo($head);
+            $('<th>', { class: 'd-none' }).text('ID').appendTo($header);
+            $('<th>', { width: 40 }).append($('<input>', { type: 'checkbox', id: 'checkAll', 'aria-label': 'Select all employees' })).appendTo($header);
+            $('<th>').text('Employee Name').appendTo($header);
+            const $body = $('<tbody>').appendTo($table);
+            employees.forEach(function(employee) {
+              const $row = $('<tr>').appendTo($body);
+              $('<td>', { class: 'd-none' }).text(employee.id).appendTo($row);
+              $('<td>').append($('<input>', {
+                type: 'checkbox', class: 'employee-check', value: employee.id,
+                'aria-label': 'Select ' + employee.fullname
+              })).appendTo($row);
+              $('<td>').text(employee.fullname).appendTo($row);
+            });
+            $list.append($table);
+            $('.emp-list').empty().append($list);
+          },
+          error: function (xhr, status) {
+            if (status !== 'abort') $('.emp-list').text('Unable to load employees for this payroll type.');
+          }
+        });
     });
 
     $(document).on('change', '#checkAll', function() {
@@ -365,7 +372,7 @@ $(document).ready(function()
         from: is13thMonth ? `${payrollYear}-01-01` : $('#from').val(),
         to: is13thMonth ? `${payrollYear}-12-31` : $('#to').val(),
         include_contributions: $('#include_contrib').is(':checked') ? 1 : 0,
-        selected_employee_ids: payrollType === 'bi-monthly'
+        selected_employee_ids: ['weekly', 'bi-monthly'].includes(payrollType)
           ? $('.employee-check:checked').map(function(){ return Number(this.value); }).get()
           : [],
         <?= json_encode(csrf_token()) ?>: <?= json_encode(csrf_hash()) ?>
@@ -683,10 +690,18 @@ $(document).ready(function()
                   
 
                     alert('Changes saved successfully.');
+                    setNextSummaryEnabled(true);
                   } else {
                       alert('Save failed. '+ res.msg);
+                      setNextSummaryEnabled(false);
                   }
 
+                  $(".btnSave").prop("disabled", false);
+              },
+              error: function(xhr) {
+                  refreshPayrollCsrfHash(xhr.responseJSON);
+                  alert('Save failed. ' + (xhr.responseJSON?.msg || 'DTR changes could not be saved. Please try again.'));
+                  setNextSummaryEnabled(false);
                   $(".btnSave").prop("disabled", false);
               }
           });
@@ -845,14 +860,9 @@ $(document).ready(function()
     });
 
 
-    document.getElementById('fab-bottom').onclick = () => {
-      window.scrollTo({
-          top: document.body.scrollHeight,
-          behavior: 'smooth'
-      });
-
-
-    };
+    document.getElementById('fab-bottom').addEventListener('click', function() {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    });
 
 });
 

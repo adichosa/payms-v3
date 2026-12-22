@@ -1,5 +1,12 @@
 <?= $this->extend('main') ?>
 <?= $this->section('content') ?>
+<?php
+$lastName = trim((string) ($employee['last_name'] ?? ''));
+$firstName = trim((string) ($employee['first_name'] ?? ''));
+$defaultEmployeeName = $lastName !== '' && $firstName !== ''
+    ? $lastName . ', ' . $firstName
+    : ($lastName !== '' ? $lastName : $firstName);
+?>
 
 <div class="content-wrapper">
    
@@ -11,15 +18,25 @@
             <form method="get"  action="<?= site_url('dtr/edit/'.$dtr['id']) ?>">
                 <div class="box-body">
                     <div class="row pb-3">
-                        <div class="col-md-3 ">
+                        <div class="col-md-2">
                             <input type="date"
-                                name="s-date"
-                                id="s-date"
+                                name="start_date"
+                                id="start_date"
                                 class="form-control"
-                                value="<?=@$s_date?>"
+                                value="<?= esc($start_date ?? '') ?>"
+                                aria-label="Start date"
                                 >
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-2">
+                            <input type="date"
+                                name="end_date"
+                                id="end_date"
+                                class="form-control"
+                                value="<?= esc($end_date ?? '') ?>"
+                                aria-label="End date"
+                                >
+                        </div>
+                        <div class="col-md-3">
                             <select class="form-control form-select" id="employee" name="employee" 
                                             style="width:100%"></select>
                         </div>
@@ -237,7 +254,7 @@ $(document).ready(function() {
             cache: true
         }
     });   
-    var defaultClient= new Option('<?=@$employee['last_name'].', '. @$employee['first_name']?>', '<?=@$employee['id']?>', true, true);
+    var defaultClient= new Option(<?= json_encode($defaultEmployeeName) ?>, <?= json_encode($employee['id'] ?? '') ?>, true, true);
     $('#employee').append(defaultClient).trigger('change');
 
    
@@ -360,7 +377,7 @@ $(document).ready(function() {
         $('#myModal').modal('hide');
     });
 
-    $('#s-date').on('change', function () 
+    $('#start_date').on('change', function ()
     {  
         $('#inp_timestamp').val($(this).val());
     });
@@ -370,7 +387,8 @@ $(document).ready(function() {
 }); 
 
 function clr(){
-    $('#s-date').val('');
+    $('#start_date').val('');
+    $('#end_date').val('');
     $('#employee').val('');
     $('#bio_emp_no').val('');
     $('.search').trigger('click');

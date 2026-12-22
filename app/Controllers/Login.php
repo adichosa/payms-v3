@@ -8,6 +8,7 @@ use App\Models\EmployeeModel;
 use App\Models\LeaveModel;
 use App\Models\OtModel;
 use App\Models\FsModel;
+use Config\Database;
 
 use CodeIgniter\Controller;
 use CodeIgniter\I18n\Time;
@@ -62,10 +63,10 @@ class Login extends BaseController
                 ]);
             }
 
-            if ($user['status'] == "inactive"){
+            if (strtolower((string) $user['status']) !== 'active'){
                 return $this->response->setJSON([
                     'status' => 'error',
-                    'message' => 'Your account appears to be inactive. Please contact the administrator for further assistance.'
+                    'message' => 'Your account is not active. Complete your setup link or contact the administrator for help.'
                 ]);
             }
 
@@ -82,6 +83,7 @@ class Login extends BaseController
             session()->set('logged_in',     true);
             session()->set('user_id',       $user['id']);
             session()->set('username',      $user['username']);
+            session()->set('email',         $user['email']);
             session()->set('fullname',      $user['fullname']);
             session()->set('role_id',       $user['role_id']);            
             session()->set('access_rights', $user['access_rights']);    
@@ -119,30 +121,104 @@ class Login extends BaseController
         ]);
     }
 
+    public function setup($token)
+    {
+        $setup = $this->findEmployeeSetupToken((string) $token);
+        if (! $setup) {
+            return view('employee/account_setup', ['valid_token' => false, 'token' => '']);
+        }
+        return view('employee/account_setup', [
+            'valid_token' => true,
+            'token' => (string) $token,
+            'email' => $setup['email'],
+        ]);
+    }
+
+    public function completeSetup()
+    {
+        $token = trim((string) $this->request->getPost('token'));
+        $password = (string) $this->request->getPost('password');
+        $confirmation = (string) $this->request->getPost('password_confirmation');
+        $setup = $this->findEmployeeSetupToken($token);
+        if (! $setup) {
+            return view('employee/account_setup', ['valid_token' => false, 'token' => '']);
+        }
+        if (strlen($password) < 12 || strlen($password) > 128) {
+            return view('employee/account_setup', [
+                'valid_token' => true, 'token' => $token, 'email' => $setup['email'],
+                'error' => 'Choose a password between 12 and 128 characters.',
+            ]);
+        }
+        if (! hash_equals($password, $confirmation)) {
+            return view('employee/account_setup', [
+                'valid_token' => true, 'token' => $token, 'email' => $setup['email'],
+                'error' => 'The passwords do not match.',
+            ]);
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        $db = Database::connect();
+        $db->transBegin();
+        $tokenUsed = $db->table('employee_login_setup_tokens')->where('id', (int) $setup['id'])
+            ->where('used_at', null)->update(['used_at' => date('Y-m-d H:i:s')]);
+        $userUpdated = $tokenUsed && $db->affectedRows() === 1;
+        $updated = $userUpdated ? (new UserModel())->update((int) $setup['user_id'], [
+            'password' => $passwordHash,
+            'extra' => $passwordHash,
+            'status' => 'active',
+        ]) : false;
+        if ($updated === false || $db->transStatus() === false) {
+            $db->transRollback();
+            return view('employee/account_setup', [
+                'valid_token' => true, 'token' => $token, 'email' => $setup['email'],
+                'error' => 'Could not save the password. Please try again.',
+            ]);
+        }
+        $db->transCommit();
+        return redirect()->to(base_url('login'))->with('success', 'Your PayMS password is set. You can now sign in.');
+    }
+
+    private function findEmployeeSetupToken(string $token): ?array
+    {
+        if (! preg_match('/^[a-f0-9]{64}$/', $token)) {
+            return null;
+        }
+        return Database::connect()->table('employee_login_setup_tokens AS tokens')
+            ->select('tokens.id, tokens.user_id, users.email')
+            ->join('users', 'users.id = tokens.user_id')
+            ->where('tokens.token_hash', hash('sha256', $token))
+            ->where('tokens.used_at', null)
+            ->where('tokens.expires_at >', date('Y-m-d H:i:s'))
+            ->first();
+    }
+
 
     //Being called via AJAX to update the notification in both dashboard and sidebar
     public function notif()
     {
-        if(session()->get('role_id')==1 || session()->get('role_id')==4){  
-            $n_employees = $this->employeeModel
-                ->where(['company_id'=>session()->get('company_id')])
-                ->countAllResults();
+        if(isAdminUser()){
+            $employeeCount = $this->employeeModel;
+            $pendingLeaveCount = $this->leaveModel
+                ->join('employees', 'employees.id=leaves.employee_id', 'LEFT')
+                ->where('leaves.leave_status', 'pending');
+            $pendingOtCount = $this->otModel
+                ->join('employees', 'employees.id=ot.employee_id', 'LEFT')
+                ->where('ot.status', 'pending');
+            $fieldAssignmentCount = $this->fsModel
+                ->join('employees', 'employees.id=field_assignment.employee_id', 'LEFT');
+            if (! isCompanyWideAdmin()) {
+                $companyId = session()->get('company_id');
+                $employeeCount->where('company_id', $companyId);
+                $pendingLeaveCount->where('employees.company_id', $companyId);
+                $pendingOtCount->where('employees.company_id', $companyId);
+                $fieldAssignmentCount->where('employees.company_id', $companyId);
+            }
+            $n_employees = $employeeCount->countAllResults();
             session()->set('n_employees', $n_employees);
             
-            $n_leaves = $this->leaveModel
-                ->join('employees', 'employees.id=leaves.employee_id', 'LEFT')
-                ->where(['leaves.leave_status'=>'pending', 'employees.company_id'=>session()->get('company_id')])
-                ->countAllResults();
-            
-            $n_fs = $this->otModel
-                ->join('employees', 'employees.id=ot.employee_id', 'LEFT')
-                ->where(['ot.status'=>'pending', 'employees.company_id'=>session()->get('company_id')])
-                ->countAllResults();
-            
-            $n_ot = $this->fsModel
-                ->join('employees', 'employees.id=field_assignment.employee_id', 'LEFT')
-                ->where(['employees.company_id'=>session()->get('company_id')])
-                ->countAllResults();
+            $n_leaves = $pendingLeaveCount->countAllResults();
+            $n_fs = $pendingOtCount->countAllResults();
+            $n_ot = $fieldAssignmentCount->countAllResults();
 
             session()->set('n_leaves', $n_leaves);
             session()->set('n_ot', $n_fs);

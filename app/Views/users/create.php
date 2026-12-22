@@ -76,7 +76,7 @@ if (GotAccess('Manage Users') == 'd-none'){
                         </div>
                     </div>
 
-                    <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+                    <?php if(isAdminUser()){      ?>
                     <div class="row mb-3">
                         <label for="username" class="col-sm-4 col-form-label">Role</label>
                         <div class="col-sm-8">

@@ -71,7 +71,26 @@
       right: 85px !important;
     }
 
-    
+    #fab-bottom.dtr-scroll-fab {
+      top: auto !important;
+      bottom: 24px !important;
+      right: 1.5rem !important;
+      width: 56px;
+      height: 56px;
+      font-size: 24px;
+    }
+
+    #timesheetTable tr.dtr-invalid-time > td {
+      background-color: #f8d7da !important;
+      color: #842029 !important;
+    }
+
+    #timesheetTable tr.dtr-missing-punch > td {
+      background-color: #fff3cd !important;
+      color: #664d03 !important;
+    }
+
+
     </style>
     <!--begin::Fonts-->
     <link
@@ -174,4 +193,4 @@
       
 
       <?=view('footer',[])?>
-    
+

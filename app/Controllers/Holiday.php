@@ -23,15 +23,10 @@ class Holiday extends Controller
 
         // Default search term is empty
         $searchTerm = $this->request->getGet('search') ?? '';
+        $data['searchTerm'] = $searchTerm;
 
         // Paginate results, passing search term as filter
         $data['holidays'] = $model->search($searchTerm)->paginate(10);
-        foreach ($data['holidays'] as $key => $value) 
-        {           
-            //do something
-        }
-      
-
         // Pass pager
         $data['pager'] = $model->pager;
 
@@ -56,12 +51,22 @@ class Holiday extends Controller
 
     public function store()
     {  
+        if (! $this->validate($this->holidayRules())) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $date = $this->request->getPost('date');
+        $type = $this->request->getPost('type');
+        $recurring = in_array($this->request->getPost('recurring'), ['on', '1'], true);
+        if ($this->holidayModel->isDuplicate($date, $recurring)) {
+            return redirect()->back()->withInput()->with('error', 'A holiday already exists on this date or recurring month and day.');
+        }
+
         $this->holidayModel->save([
-            'name' => $this->request->getPost('name'),          
-            'type' => $this->request->getPost('type'),
-            'date' => $this->request->getPost('date'),
-            'is_recurring' => ($this->request->getPost('recurring')=="on")?true:false,    
-            
+            'name' => trim($this->request->getPost('name')),
+            'type' => $type,
+            'date' => $date,
+            'is_recurring' => $recurring,
         ]);
 
         return redirect()->to(base_url('/holidays'))->with('success', 'Holiday added successfully');
@@ -71,6 +76,9 @@ class Holiday extends Controller
     {
         $data['title'] = 'Edit Holiday';
         $data['holiday'] = $this->holidayModel->find($id);        
+        if (! $data['holiday']) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Holiday not found');
+        }
 
         $data['page_name'] = 'Holidays';
         
@@ -79,11 +87,25 @@ class Holiday extends Controller
 
     public function update($id)
     {
+        if (! $this->holidayModel->find($id)) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Holiday not found');
+        }
+        if (! $this->validate($this->holidayRules())) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $date = $this->request->getPost('date');
+        $type = $this->request->getPost('type');
+        $recurring = in_array($this->request->getPost('recurring'), ['on', '1'], true);
+        if ($this->holidayModel->isDuplicate($date, $recurring, (int) $id)) {
+            return redirect()->back()->withInput()->with('error', 'A holiday already exists on this date or recurring month and day.');
+        }
+
         $this->holidayModel->update($id, [
-            'name' => $this->request->getPost('name'),           
-            'type' => $this->request->getPost('type'),       
-            'date' => $this->request->getPost('date'), 
-            'is_recurring' => ($this->request->getPost('recurring')=="on")?true:false,     
+            'name' => trim($this->request->getPost('name')),
+            'type' => $type,
+            'date' => $date,
+            'is_recurring' => $recurring,
         ]);
 
         return redirect()->to(base_url('/holidays'))->with('success', 'Holiday updated successfully');
@@ -91,6 +113,9 @@ class Holiday extends Controller
 
     public function delete($id)
     {
+        if (! $this->holidayModel->find($id)) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Holiday not found');
+        }
         $this->holidayModel->delete($id);
        
         return redirect()->to(base_url('/holidays'))->with('success', 'Holiday deleted successfully');
@@ -99,5 +124,14 @@ class Holiday extends Controller
     public function search()
     {
         return redirect()->to(base_url('/holidays?search=' . $this->request->getVar('search')));
+    }
+
+    private function holidayRules(): array
+    {
+        return [
+            'name' => 'required|max_length[255]',
+            'type' => 'required|in_list[regular,special_non_working,special_working]',
+            'date' => 'required|valid_date[Y-m-d]',
+        ];
     }
 }

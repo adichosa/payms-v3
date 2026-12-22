@@ -17,6 +17,7 @@ use App\Models\OtModel;
 use App\Models\HolidayModel;
 use App\Models\PayrollSummaryModel;
 use DateTime;
+use DateTimeImmutable;
 use DatePeriod;
 use DateInterval;
 
@@ -99,6 +100,9 @@ class Payroll extends BaseController
     
     public function delete($id)    {
        $payroll = $this->payrollModel->find((int) $id);
+       if (! $payroll || (! isSuperAdmin() && (int) $payroll['company_id'] !== (int) session()->get('company_id'))) {
+           return redirect()->to(base_url('/payroll'))->with('error', 'Payroll record not found.');
+       }
        if ($payroll && in_array($payroll['status'] ?? 'Draft', ['Finalized', 'Paid'], true)) {
            return redirect()->to(base_url('/payroll'))->with('error', 'Finalized or paid payroll periods cannot be deleted.');
        }
@@ -111,6 +115,9 @@ class Payroll extends BaseController
     public function edit($id)
     {
         $payroll = $this->payrollModel->find((int) $id);
+        if (! $payroll || (! isSuperAdmin() && (int) $payroll['company_id'] !== (int) session()->get('company_id'))) {
+            return redirect()->to(base_url('/payroll'))->with('error', 'Payroll record not found.');
+        }
         if ($payroll && in_array($payroll['status'] ?? 'Draft', ['Finalized', 'Paid'], true)) {
             return redirect()->to(base_url('payroll/summary/' . (int) $id))->with('error', 'This payroll period is locked.');
         }
@@ -121,7 +128,7 @@ class Payroll extends BaseController
         // dd(session()->get());
         $data['title'] = 'Edit DTR';       
 
-        $company_id = session()->get('company_id') ?? 0;
+        $company_id = (int) $payroll['company_id'];
 
         $raw = $this->payrolldtrModel
         ->select('payroll_dtr.*')
@@ -134,7 +141,7 @@ class Payroll extends BaseController
         $dtr = [];
         foreach ($raw as $row) {
 
-            $e=@$this->employeeModel->where(['bio_id'=>$row['emp_no']])->findAll()[0];
+            $e=@$this->employeeModel->where(['bio_id'=>$row['emp_no'], 'company_id' => $company_id])->findAll()[0];
             $e_name= @$e['last_name'] . ", " . @$e['first_name'];
             $row['employee_name'] = $e_name;
 
@@ -155,7 +162,7 @@ class Payroll extends BaseController
     public function summary($id){
         $data['title'] = 'Payroll Summary';
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $isAdmin = isSuperAdmin();
         $payroll = $this->payrollModel->find((int) $id);
 
         if (! $payroll || (! $isAdmin && (int) $payroll['company_id'] !== $companyId)) {
@@ -205,21 +212,99 @@ class Payroll extends BaseController
             } else {
                 $attendanceByEmployee = [];
                 $dtrTotals = [];
+                $hasAttendance = static function (array $row): bool {
+                    if ((float) ($row['hrs_worked'] ?? 0) > 0) {
+                        return true;
+                    }
+                    foreach (['am_in', 'am_out', 'pm_in', 'pm_out'] as $field) {
+                        $time = trim((string) ($row[$field] ?? ''));
+                        if ($time !== '' && $time !== '00:00:00' && $time !== '00:00') {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
                 foreach ($payrollDtrRows as $dtrRow) {
                     $bioId = (string) $dtrRow['emp_no'];
-                    $attendanceByEmployee[$bioId][$dtrRow['date']] = true;
+                    if ($hasAttendance($dtrRow)) {
+                        $attendanceByEmployee[$bioId][$dtrRow['date']] = true;
+                    }
                     $dtrTotals[$bioId]['total_late'] = ($dtrTotals[$bioId]['total_late'] ?? 0) + (float) ($dtrRow['late'] ?? 0);
                     $dtrTotals[$bioId]['total_undertime'] = ($dtrTotals[$bioId]['total_undertime'] ?? 0) + (float) ($dtrRow['undertime'] ?? 0);
                     $dtrTotals[$bioId]['total_hrs_worked'] = ($dtrTotals[$bioId]['total_hrs_worked'] ?? 0) + (float) ($dtrRow['hrs_worked'] ?? 0);
                 }
 
-                $holidayRows = $this->holidayModel
-                    ->where('date >=', $payroll['from'])
-                    ->where('date <=', $payroll['to'])
-                    ->findAll();
+                $workdayFrom = (int) ($company['working_day_from'] ?? 1);
+                $workdayTo = (int) ($company['working_day_to'] ?? 5);
+                if ($workdayFrom < 1 || $workdayFrom > 7 || $workdayTo < 1 || $workdayTo > 7) {
+                    $workdayFrom = 1;
+                    $workdayTo = 5;
+                }
+                $isWorkday = static fn (int $day): bool => $workdayFrom <= $workdayTo
+                    ? $day >= $workdayFrom && $day <= $workdayTo
+                    : $day >= $workdayFrom || $day <= $workdayTo;
+
+                $holidayRows = $this->holidayModel->getHolidaysInRange($payroll['from'], $payroll['to']);
                 $holidayMap = array_fill_keys(array_column($holidayRows, 'date'), true);
                 $holidayTypes = [];
                 foreach ($holidayRows as $holidayRow) $holidayTypes[$holidayRow['date']] = $holidayRow['type'];
+
+                $regularHolidayPrecedingDates = [];
+                foreach ($holidayRows as $holidayRow) {
+                    if ($holidayRow['type'] !== 'regular') {
+                        continue;
+                    }
+                    $holidayDate = new DateTime($holidayRow['date']);
+                    if (! $isWorkday((int) $holidayDate->format('N'))) {
+                        continue;
+                    }
+                    $previousWorkday = (clone $holidayDate)->modify('-1 day');
+                    while (! $isWorkday((int) $previousWorkday->format('N'))) {
+                        $previousWorkday->modify('-1 day');
+                    }
+                    $regularHolidayPrecedingDates[$holidayRow['date']] = $previousWorkday->format('Y-m-d');
+                }
+
+                $previousWorkdayDates = array_values(array_unique(array_values($regularHolidayPrecedingDates)));
+                $employeeIds = array_map('intval', array_column($employees, 'id'));
+                $bioIds = array_values(array_filter(array_map(
+                    static fn ($employee) => trim((string) ($employee['bio_id'] ?? '')),
+                    $employees
+                )));
+                if ($previousWorkdayDates !== [] && $bioIds !== []) {
+                    $db = \Config\Database::connect();
+                    $previousPayrollRows = $db->table('payroll_dtr AS pd')
+                        ->select('pd.emp_no, pd.date, pd.am_in, pd.am_out, pd.pm_in, pd.pm_out, pd.hrs_worked')
+                        ->join('payroll AS p', 'p.id = pd.payroll_id')
+                        ->where('p.company_id', $companyId)
+                        ->whereIn('pd.emp_no', $bioIds)
+                        ->whereIn('pd.date', $previousWorkdayDates)
+                        ->get()->getResultArray();
+                    foreach ($previousPayrollRows as $dtrRow) {
+                        if ($hasAttendance($dtrRow)) {
+                            $attendanceByEmployee[(string) $dtrRow['emp_no']][$dtrRow['date']] = true;
+                        }
+                    }
+
+                    $firstPreviousDate = min($previousWorkdayDates);
+                    $lastPreviousDate = (new DateTime(max($previousWorkdayDates)))->modify('+1 day')->format('Y-m-d');
+                    $uploadedPunches = $db->table('dtr_detail')
+                        ->select('dtr_detail.bio_emp_no, DATE(dtr_detail.timestamp) AS attendance_date', false)
+                        ->join('dtr', 'dtr.id = dtr_detail.dtr_id')
+                        ->where('dtr.company_id', $companyId)
+                        ->whereIn('dtr_detail.bio_emp_no', $bioIds)
+                        ->where('dtr_detail.timestamp >=', $firstPreviousDate . ' 00:00:00')
+                        ->where('dtr_detail.timestamp <', $lastPreviousDate . ' 00:00:00')
+                        ->groupBy(['dtr_detail.bio_emp_no', 'attendance_date'])
+                        ->get()->getResultArray();
+                    $previousWorkdaySet = array_fill_keys($previousWorkdayDates, true);
+                    foreach ($uploadedPunches as $punch) {
+                        if (isset($previousWorkdaySet[$punch['attendance_date']])) {
+                            $attendanceByEmployee[(string) $punch['bio_emp_no']][$punch['attendance_date']] = true;
+                        }
+                    }
+                }
+
                 $holidayWorkedMinutes = [];
                 foreach ($payrollDtrRows as $dtrRow) {
                     if (isset($holidayMap[$dtrRow['date']]) && (float) $dtrRow['hrs_worked'] > 0) {
@@ -228,19 +313,57 @@ class Payroll extends BaseController
                             + (float) $dtrRow['hrs_worked'];
                     }
                 }
-                $employeeIds = array_map('intval', array_column($employees, 'id'));
-                $bioIds = array_map(static fn ($employee) => (string) $employee['bio_id'], $employees);
-
                 $leaveTotals = $advanceTotals = $allowanceTotals = $overtimeTotals = [];
                 if ($employeeIds !== []) {
                     $leaveRows = $this->leaveModel
-                        ->select('employee_id, SUM(ndays) AS total_days')
+                        ->select('employee_id, leave_type, start_date, end_date, ndays')
                         ->whereIn('employee_id', $employeeIds)
                         ->where('leave_status', 'approved')
+                        ->whereIn('leave_type', ['sl', 'vl'])
                         ->where('start_date <=', $payroll['to'])
                         ->where('end_date >=', $payroll['from'])
-                        ->groupBy('employee_id')->findAll();
-                    foreach ($leaveRows as $row) $leaveTotals[(int) $row['employee_id']] = (float) $row['total_days'];
+                        ->findAll();
+
+                    $periodLeaveStart = new DateTimeImmutable($payroll['from'] . ' 00:00:00');
+                    $periodLeaveEnd = (new DateTimeImmutable($payroll['to'] . ' 00:00:00'))->modify('+1 day');
+                    $scheduledWorkMinutes = static function (DateTimeImmutable $intervalStart, DateTimeImmutable $intervalEnd) use ($isWorkday): int {
+                        if ($intervalEnd <= $intervalStart) {
+                            return 0;
+                        }
+
+                        $minutes = 0;
+                        $dayStart = $intervalStart->setTime(0, 0);
+                        $lastDay = $intervalEnd->setTime(0, 0);
+                        for ($day = $dayStart; $day <= $lastDay; $day = $day->modify('+1 day')) {
+                            if (! $isWorkday((int) $day->format('N'))) {
+                                continue;
+                            }
+                            foreach ([['08:00', '12:00'], ['13:00', '17:00']] as [$shiftStart, $shiftEnd]) {
+                                $shiftStartAt = $day->setTime(...array_map('intval', explode(':', $shiftStart)));
+                                $shiftEndAt = $day->setTime(...array_map('intval', explode(':', $shiftEnd)));
+                                $overlapStart = $intervalStart > $shiftStartAt ? $intervalStart : $shiftStartAt;
+                                $overlapEnd = $intervalEnd < $shiftEndAt ? $intervalEnd : $shiftEndAt;
+                                if ($overlapEnd > $overlapStart) {
+                                    $minutes += (int) (($overlapEnd->getTimestamp() - $overlapStart->getTimestamp()) / 60);
+                                }
+                            }
+                        }
+                        return $minutes;
+                    };
+
+                    foreach ($leaveRows as $row) {
+                        $leaveStart = new DateTimeImmutable($row['start_date']);
+                        $leaveEnd = new DateTimeImmutable($row['end_date']);
+                        $requestMinutes = $scheduledWorkMinutes($leaveStart, $leaveEnd);
+                        if ($requestMinutes <= 0) {
+                            continue;
+                        }
+                        $overlapStart = $leaveStart > $periodLeaveStart ? $leaveStart : $periodLeaveStart;
+                        $overlapEnd = $leaveEnd < $periodLeaveEnd ? $leaveEnd : $periodLeaveEnd;
+                        $overlapMinutes = $scheduledWorkMinutes($overlapStart, $overlapEnd);
+                        $leaveTotals[(int) $row['employee_id']] = ($leaveTotals[(int) $row['employee_id']] ?? 0)
+                            + (float) $row['ndays'] * min(1, $overlapMinutes / $requestMinutes);
+                    }
 
                     $advanceRows = $this->caModel
                         ->select('employee_id, SUM(amount) AS total_amount')
@@ -277,11 +400,6 @@ class Payroll extends BaseController
                 $overrides = [];
                 foreach ($overrideRows as $row) $overrides[(int) $row['employee_id']] = $row;
 
-                $workdayFrom = (int) ($company['working_day_from'] ?? 1);
-                $workdayTo = (int) ($company['working_day_to'] ?? 5);
-                $isWorkday = static fn (int $day): bool => $workdayFrom <= $workdayTo
-                    ? $day >= $workdayFrom && $day <= $workdayTo
-                    : $day >= $workdayFrom || $day <= $workdayTo;
                 $startDate = new DateTime($payroll['from']);
                 $endDate = (new DateTime($payroll['to']))->modify('+1 day');
                 $periodWorkdays = 0;
@@ -303,14 +421,23 @@ class Payroll extends BaseController
                     $totals = $dtrTotals[$bioId] ?? ['total_late' => 0, 'total_undertime' => 0, 'total_hrs_worked' => 0];
                     $absenceDays = 0;
                     $holidayEntitlementHours = 0;
+                    $entitledRegularHolidays = [];
+                    foreach ($regularHolidayPrecedingDates as $holidayDate => $previousWorkday) {
+                        if (isset($presentDates[$previousWorkday])) {
+                            $entitledRegularHolidays[$holidayDate] = true;
+                            $holidayEntitlementHours += 8;
+                        }
+                    }
                     $cursor = clone $startDate;
                     while ($cursor < $endDate) {
                         $date = $cursor->format('Y-m-d');
                         $day = (int) $cursor->format('N');
-                        if ($isWorkday($day) && ! isset($holidayMap[$date]) && ! isset($presentDates[$date])) $absenceDays++;
-                        if (isset($holidayMap[$date]) && $isWorkday($day)) {
-                            $previous = (clone $cursor)->modify('-1 day')->format('Y-m-d');
-                            if (isset($presentDates[$previous])) $holidayEntitlementHours += 8;
+                        if ($isWorkday($day) && ! isset($presentDates[$date])) {
+                            if (! isset($holidayMap[$date])) {
+                                $absenceDays++;
+                            } elseif (($holidayTypes[$date] ?? null) === 'regular' && ! isset($entitledRegularHolidays[$date])) {
+                                $absenceDays++;
+                            }
                         }
                         $cursor->modify('+1 day');
                     }
@@ -325,12 +452,20 @@ class Payroll extends BaseController
                     $overtimeAmount = round($hourlyRate * $overtimeHours * 1.25, 2);
                     
 
-                    $holidayAmount = 0;
+                    // Regular holiday pay is part of the base payroll amount. Move the
+                    // entitled day pay into the Holiday column without paying it twice.
+                    $holidayAmount = $holidayEntitlementHours * $hourlyRate;
                     foreach ($holidayTypes as $holidayDate => $holidayType) {
                         $workedMinutes = $holidayWorkedMinutes[$bioId][$holidayDate] ?? 0;
-                        $holidayAmount += $hourlyRate * ($workedMinutes / 60)
-                            * ($holidayType === 'regular' ? 1.0 : ($holidayType === 'special' ? 0.3 : 0));
+                        $multiplier = match ($holidayType) {
+                            'regular' => 1.0,
+                            'special_non_working' => 0.3,
+                            'special_working' => 0.0,
+                            default => 0.0,
+                        };
+                        $holidayAmount += $hourlyRate * ($workedMinutes / 60) * $multiplier;
                     }
+                    $holidayAmount = round($holidayAmount, 2);
 
                     $sss = ['employee_share' => 0, 'employer_share' => 0];
                     foreach ($sssRows as $sssRow) {
@@ -378,7 +513,7 @@ class Payroll extends BaseController
                     $basePay = $payrollType === 'weekly'
                         ? $dailyRate * $periodWorkdays
                         : $monthlyPay / 2;
-                    $regularPay = round($basePay - $leaveAmount, 2);
+                    $regularPay = round($basePay - $leaveAmount - ($holidayEntitlementHours * $hourlyRate), 2);
                     $allowance = $allowanceTotals[$employeeId] ?? 0;
                     $grossPay = round($regularPay + $leaveAmount + $allowance + $advance + $overtimeAmount + $holidayAmount
                         - $lateAmount - $undertimeAmount - $absenceAmount, 2);
@@ -402,7 +537,7 @@ class Payroll extends BaseController
                     $employees[$index]['contributions'] = $contributions;
                     $employees[$index]['allowance'] = $allowance;
                     $employees[$index]['ot'] = $overtimeAmount;
-                    $employees[$index]['holiday'] = round($holidayAmount, 2);
+                    $employees[$index]['holiday'] = $holidayAmount;
                     $employees[$index]['hdmf-loan'] = $hdmfLoan;
                     $employees[$index]['sss-loan'] = $sssLoan;
                     $employees[$index]['w-tax'] = $withholdingTax;
@@ -430,7 +565,7 @@ class Payroll extends BaseController
     public function updateStatus($id)
     {
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $isAdmin = isSuperAdmin();
         $payroll = $this->payrollModel->find((int) $id);
         if (! $payroll || (! $isAdmin && (int) $payroll['company_id'] !== $companyId)) {
             return redirect()->to('/payroll')->with('error', 'Payroll record not found.');
@@ -630,7 +765,7 @@ class Payroll extends BaseController
     {
         $payroll = $this->payrollModel->find($id);
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $isAdmin = isSuperAdmin();
         if (! $payroll || (! $isAdmin && (int) $payroll['company_id'] !== $companyId)) {
             return $this->csrfJsonResponse(['message' => 'Payroll record not found.'], 404);
         }
@@ -721,7 +856,7 @@ class Payroll extends BaseController
 
         $payroll = $this->payrollModel->find((int) $id);
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $isAdmin = isSuperAdmin();
         if (! $payroll || (! $isAdmin && (int) $payroll['company_id'] !== $companyId)) {
             return $this->csrfJsonResponse(['message' => 'Payroll record not found.'], 404);
         }
@@ -824,7 +959,7 @@ class Payroll extends BaseController
         $netTotal = round((float) $netTotalValue * ($netTotalNegative ? -1 : 1), 2);
 
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $isAdmin = isSuperAdmin();
         $payroll = $this->payrollModel->find((int) $id);
         if (! $payroll || (! $isAdmin && (int) $payroll['company_id'] !== $companyId)) {
             return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll record not found.'], 404);
@@ -967,7 +1102,7 @@ class Payroll extends BaseController
                 return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose a valid payroll date range.'], 422);
             }
         }
-        if (session()->get('role_id') != 4) {
+        if (! isSuperAdmin() && (int) session()->get('role_id') !== 4) {
             $access = @unserialize((string) session()->get('payroll_access_type'), ['allowed_classes' => false]);
             if (! is_array($access) || ! in_array($permissionType, $access, true)) {
                 return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'You do not have access to this payroll type.'], 403);
@@ -981,14 +1116,19 @@ class Payroll extends BaseController
 
         $selectedIds = array_values(array_unique(array_filter(array_map('intval', (array) ($data['selected_employee_ids'] ?? [])), static fn ($id) => $id > 0)));
         if ($selectedIds !== []) {
-            if ($permissionType !== 'bi-monthly') {
-                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Employee selection is only available for bi-monthly payroll.'], 422);
+            $requiredFrequency = match ($permissionType) {
+                'weekly' => 'weekly',
+                'bi-monthly' => 'semi-monthly',
+                default => null,
+            };
+            if ($requiredFrequency === null) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Employee selection is not available for this payroll type.'], 422);
             }
             $validEmployees = $this->employeeModel
                 ->select('employees.id')
                 ->join('employee_compensation', 'employee_compensation.employee_id = employees.id')
                 ->where('employees.company_id', $companyId)
-                ->where('employee_compensation.pay_frequency', 'semi-monthly')
+                ->where('employee_compensation.pay_frequency', $requiredFrequency)
                 ->whereIn('employees.id', $selectedIds)
                 ->findAll();
             $validIds = array_map('intval', array_column($validEmployees, 'id'));
@@ -1048,12 +1188,15 @@ class Payroll extends BaseController
     public function generate(){
         $payrollId = (int) $this->request->getPost('payroll_id');
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $payroll = $this->payrollModel
-            ->where('company_id', $companyId)
-            ->find($payrollId);
+        $payrollQuery = $this->payrollModel;
+        if (! isCompanyWideAdmin()) {
+            $payrollQuery->where('company_id', $companyId);
+        }
+        $payroll = $payrollQuery->find($payrollId);
         if (! $payroll || $payrollId <= 0) {
             return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll not found.'], 404);
         }
+        $companyId = (int) $payroll['company_id'];
         if (in_array($payroll['status'] ?? 'Draft', ['Finalized', 'Paid'], true)) {
             return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'This payroll period is locked and cannot be regenerated.'], 409);
         }
@@ -1104,8 +1247,15 @@ class Payroll extends BaseController
     public function retreive(){       
          
         $payroll = session()->get('payroll');
+        if (! is_array($payroll) || empty($payroll['id'])) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll not found.'], 404);
+        }
 
         $payroll_id = $payroll['id'];        
+        $payrollRecord = $this->payrollModel->find((int) $payroll_id);
+        if (! $payrollRecord || (! isSuperAdmin() && (int) $payrollRecord['company_id'] !== (int) session()->get('company_id'))) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll not found.'], 404);
+        }
 
         $start = new DateTime($payroll['from']);
         $end   = new DateTime($payroll['to']);
@@ -1123,7 +1273,7 @@ class Payroll extends BaseController
             $dates[] = $date->format('Y-m-d');
         }
         
-        $company_id = session()->get('company')['id'] ?? 0;
+        $company_id = (int) $payrollRecord['company_id'];
         $raw = $this->payrolldtrModel
             ->select('payroll_dtr.*')
             ->where([
@@ -1134,7 +1284,7 @@ class Payroll extends BaseController
         
         $dtr = [];
 
-        $company =  $this->companyModel->find(session()->get('company_id'));
+        $company =  $this->companyModel->find($company_id);
         $grace_period = $company['grace_period'];
 
         $working_hours = [
@@ -1147,7 +1297,7 @@ class Payroll extends BaseController
         $employeeNames = [];
         $bioIds = array_values(array_unique(array_column($raw, 'emp_no')));
         if ($bioIds !== []) {
-            foreach ($this->employeeModel->whereIn('bio_id', $bioIds)->findAll() as $employee) {
+            foreach ($this->employeeModel->where('company_id', $company_id)->whereIn('bio_id', $bioIds)->findAll() as $employee) {
                 $employeeNames[(string) $employee['bio_id']] ??= $employee['last_name'] . ', ' . $employee['first_name'];
             }
         }
@@ -1206,7 +1356,11 @@ class Payroll extends BaseController
             return true;
         }
 
-        $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
+        $payroll = $this->payrollModel->find((int) $payroll_id);
+        if (! $payroll || (! isSuperAdmin() && (int) $payroll['company_id'] !== (int) session()->get('company_id'))) {
+            throw new \RuntimeException('Payroll record not found.');
+        }
+        $companyId = (int) $payroll['company_id'];
         $company = $this->companyModel->find($companyId);
         if (! $company) {
             throw new \RuntimeException('Payroll company settings could not be loaded.');
@@ -1218,7 +1372,7 @@ class Payroll extends BaseController
         $logsQuery = $this->dtruploaddetailModel
             ->select('dtr_detail.bio_emp_no, dtr_detail.timestamp, employees.id AS employee_id, employees.first_name, employees.last_name')
             ->join('dtr', 'dtr.id = dtr_detail.dtr_id')
-            ->join('employees', 'employees.bio_id = dtr_detail.bio_emp_no')
+            ->join('employees', 'employees.bio_id = dtr_detail.bio_emp_no AND employees.company_id = dtr.company_id')
             ->join('employee_compensation', 'employee_compensation.employee_id = employees.id')
             ->where('dtr.company_id', $companyId)
             ->where('employee_compensation.pay_frequency', $frequency)
@@ -1291,64 +1445,49 @@ class Payroll extends BaseController
         $data= (array) $this->request->getJSON()[0];      
 
         $company =  $this->companyModel->find(session()->get('company_id'));
-        $grace_period = $company['grace_period'];
-
-        $working_hours = [
-            'in_am' => $company['in_am'],
-            'out_am'=> $company['out_am'],
-            'in_pm' => $company['in_pm'],
-            'out_pm'=> $company['out_pm']
-        ];
-
-        $l=sanitizeLogs([
+        $metrics = $this->calculateDtrMetrics([
             'am_in' => $data['am_in'],
             'am_out' => $data['am_out'],
             'pm_in' => $data['pm_in'],
             'pm_out' => $data['pm_out']
-        ],$grace_period, $working_hours);
-
-
-        $amHours=0;
-        $pmHours=0;
-        if ((!empty($l['am_in']) && $l['am_in'] !='00:00:00') 
-            && (!empty($l['am_out']) && $l['am_out'] !='00:00:00')) 
-                $amHours = timeDiffMinutes($l['am_in'], $l['am_out']);
-
-        if ((!empty($l['pm_in']) && $l['pm_in'] !='00:00:00') 
-            && (!empty($l['pm_out']) && $l['pm_out'] !='00:00:00'))         
-                $pmHours = timeDiffMinutes($l['pm_in'], $l['pm_out']);
-                
-        // Hours worked        
-        $hoursWorked = round($amHours + $pmHours, 2); //actually in minutes
-
-        // Late (with 5-minute grace)
-        $lateHours_am = computeLateMinutes($data['am_in'], 
-            session()->get('company')['in_am'], 
-            session()->get('company')['grace_period']);
-        $lateHours_pm = computeLateMinutes($data['pm_in'], 
-            session()->get('company')['in_pm'], 
-            session()->get('company')['grace_period']);
-        $lateHours = $lateHours_am + $lateHours_pm;      
-
-        $undertime = computeTotalUndertimeMinutes([
-            'am_out' => $data['am_out'],
-            'pm_out' => $data['pm_out'],
-        ], [
-            'am_out' => session()->get('company')['out_am'],
-            'pm_out' => session()->get('company')['out_pm'],
-        ]);
+        ], $company);
 
         return $this->response->setJSON([
-            'hours_worked' => $hoursWorked,
-            'late_hours'   => $lateHours,
-            'undertime_hours'        => $undertime,
+            'hours_worked' => $metrics['hours_worked'],
+            'late_hours' => $metrics['late'],
+            'undertime_hours' => $metrics['undertime'],
             'status'    => 'success'
         ]);
     }
 
     public function storeDTR()
     {
-        $data=  $this->request->getJSON(); 
+        $rows = $this->request->getJSON();
+
+        if (! is_iterable($rows)) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Invalid payroll attendance data.'], 400);
+        }
+        $payrolls = [];
+        $companies = [];
+        foreach ($rows as $row) {
+            $payrollId = (int) ($row->payroll_id ?? 0);
+            $payroll = $payrolls[$payrollId] ?? ($payrollId > 0 ? $this->payrollModel->find($payrollId) : null);
+            if (! $payroll || (! isSuperAdmin() && (int) $payroll['company_id'] !== (int) session()->get('company_id'))) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll record not found.'], 404);
+            }
+            $payrolls[$payrollId] = $payroll;
+            $companyId = (int) $payroll['company_id'];
+            if (! isset($companies[$companyId])) {
+                $companies[$companyId] = $this->companyModel->find($companyId);
+            }
+            if (! $companies[$companyId]) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll company settings could not be loaded.'], 422);
+            }
+            $rowId = (int) ($row->id ?? 0);
+            if ($rowId > 0 && $this->payrolldtrModel->where('id', $rowId)->where('payroll_id', $payrollId)->countAllResults() === 0) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll attendance row not found.'], 404);
+            }
+        }
 
         $toInsert = [];
         $toUpdate = [];
@@ -1356,35 +1495,102 @@ class Payroll extends BaseController
 
         //getValueByName($data, 'document_no')
 
-        if (!empty($data)){
-            foreach ($data as $row) {
-                $data = [
+        if (! empty($rows)) {
+            foreach ($rows as $row) {
+                $payrollId = (int) $row->payroll_id;
+                $companyId = (int) $payrolls[$payrollId]['company_id'];
+                $punches = [
+                    'am_in' => trim((string) ($row->am_in ?? '')),
+                    'am_out' => trim((string) ($row->am_out ?? '')),
+                    'pm_in' => trim((string) ($row->pm_in ?? '')),
+                    'pm_out' => trim((string) ($row->pm_out ?? '')),
+                ];
+                $metrics = $this->calculateDtrMetrics($punches, $companies[$companyId]);
+                $rowData = [
                     'payroll_id'            => $row->payroll_id,
                     'date'                  => $row->date,
                     'emp_no'                => $row->emp_no,                   
-                    'am_in'                 => $row->am_in ?? '',
-                    'am_out'                => $row->am_out ?? '',
-                    'pm_in'                 => $row->pm_in ?? '',
-                    'pm_out'                => $row->pm_out ?? '',
-                    'hrs_worked'            => $row->hrs_worked ?? '',
-                    'late'                  => $row->late ?? '',
-                    'undertime'             => $row->undertime ?? '',
+                    'am_in'                 => $punches['am_in'],
+                    'am_out'                => $punches['am_out'],
+                    'pm_in'                 => $punches['pm_in'],
+                    'pm_out'                => $punches['pm_out'],
+                    'hrs_worked'            => $metrics['hours_worked'],
+                    'late'                  => $metrics['late'],
+                    'undertime'             => $metrics['undertime'],
                   
                 ];
 
                 if (empty($row->id) || $row->id === '—') {
-                    $toInsert[] = $data;
+                    $toInsert[] = $rowData;
                 } else {
-                    $data['id'] = $row->id;
-                    $toUpdate[] = $data;
+                    $rowData['id'] = (int) $row->id;
+                    $toUpdate[] = $rowData;
                 }
             }
 
-            if (!empty($toInsert)) $this->payrolldtrModel->insertBatch($toInsert);
-            if (!empty($toUpdate)) $this->payrolldtrModel->updateBatch($toUpdate, 'id');
+            $db = \Config\Database::connect();
+            $db->transBegin();
+            try {
+                if (! empty($toInsert) && $this->payrolldtrModel->insertBatch($toInsert) === false) {
+                    throw new \RuntimeException('New attendance rows could not be saved.');
+                }
+                if (! empty($toUpdate) && $this->payrolldtrModel->updateBatch($toUpdate, 'id') === false) {
+                    throw new \RuntimeException('Attendance changes could not be saved.');
+                }
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('Attendance save transaction failed.');
+                }
+                $db->transCommit();
+            } catch (\Throwable $exception) {
+                $db->transRollback();
+                log_message('error', 'Payroll DTR save failed: {message}', ['message' => $exception->getMessage()]);
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Attendance changes could not be saved.'], 500);
+            }
         }
 
-        return $this->csrfJsonResponse(['status' => 'success', 'data' => $data]);
+        return $this->csrfJsonResponse(['status' => 'success', 'saved_rows' => count($rows)]);
+    }
+
+    private function calculateDtrMetrics(array $punches, array $company): array
+    {
+        $hasPunch = static fn (string $time): bool => ! in_array(trim($time), ['', '00:00', '00:00:00'], true);
+        $amIn = trim((string) ($punches['am_in'] ?? ''));
+        $amOut = trim((string) ($punches['am_out'] ?? ''));
+        $pmIn = trim((string) ($punches['pm_in'] ?? ''));
+        $pmOut = trim((string) ($punches['pm_out'] ?? ''));
+        $punches = ['am_in' => $amIn, 'am_out' => $amOut, 'pm_in' => $pmIn, 'pm_out' => $pmOut];
+
+        $workingHours = [
+            'in_am' => $company['in_am'],
+            'out_am' => $company['out_am'],
+            'in_pm' => $company['in_pm'],
+            'out_pm' => $company['out_pm'],
+        ];
+        $sanitized = sanitizeLogs($punches, (int) $company['grace_period'], $workingHours);
+
+        $hoursWorked = 0;
+        if ($hasPunch($amIn) && $hasPunch($amOut)) {
+            $hoursWorked += timeDiffMinutes($sanitized['am_in'], $sanitized['am_out']);
+        }
+        if ($hasPunch($pmIn) && $hasPunch($pmOut)) {
+            $hoursWorked += timeDiffMinutes($sanitized['pm_in'], $sanitized['pm_out']);
+        }
+
+        $late = ($hasPunch($amIn) ? computeLateMinutes($amIn, $company['in_am'], (int) $company['grace_period']) : 0)
+            + ($hasPunch($pmIn) ? computeLateMinutes($pmIn, $company['in_pm'], (int) $company['grace_period']) : 0);
+        $undertime = computeTotalUndertimeMinutes([
+            'am_out' => $hasPunch($amOut) ? $amOut : '',
+            'pm_out' => $hasPunch($pmOut) ? $pmOut : '',
+        ], [
+            'am_out' => $company['out_am'],
+            'pm_out' => $company['out_pm'],
+        ]);
+
+        return [
+            'hours_worked' => max(0, $hoursWorked),
+            'late' => $late,
+            'undertime' => $undertime,
+        ];
     }
 
 

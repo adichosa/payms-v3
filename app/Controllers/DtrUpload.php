@@ -151,6 +151,10 @@ class DtrUpload extends BaseController
     }
 
     public function delete($id)    {
+        $dtr = $this->dtruploadModel->find((int) $id);
+        if (! $dtr || (! isSuperAdmin() && (int) $dtr['company_id'] !== (int) session()->get('company_id'))) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('DTR upload not found');
+        }
         
         $this->dtruploaddetailModel->where('dtr_id',$id)->delete();      
         $this->dtruploadModel->delete($id);
@@ -171,6 +175,9 @@ class DtrUpload extends BaseController
         $db->transStart();
 
         foreach ($ids as $id) {
+            if (! $this->canAccessDtrDetail((int) $id)) {
+                continue;
+            }
             $this->dtruploaddetailModel->delete($id);
         }
 
@@ -194,7 +201,7 @@ class DtrUpload extends BaseController
         // $db->transStart();
 
         foreach ($timestamps as $id => $timestamp) {
-            if (!empty($timestamp)) {
+            if (! empty($timestamp) && $this->canAccessDtrDetail((int) $id)) {
                 $this->dtruploaddetailModel->update($id, [
                     'timestamp' => $timestamp
                 ]);
@@ -206,22 +213,39 @@ class DtrUpload extends BaseController
         return redirect()->back()->with('success', 'All displayed DTR logs saved successfully.');
     }
 
+    private function canAccessDtrDetail(int $detailId): bool
+    {
+        $builder = $this->dtruploaddetailModel
+            ->select('dtr_detail.id')
+            ->join('dtr', 'dtr.id = dtr_detail.dtr_id')
+            ->where('dtr_detail.id', $detailId);
+        if (! isSuperAdmin()) {
+            $builder->where('dtr.company_id', (int) session()->get('company_id'));
+        }
+        return $detailId > 0 && $builder->first() !== null;
+    }
+
     public function edit($id)
     {
         $data['title'] = 'Edit DTR';
         $company_id = session()->get('company')['id'] ?? 0;
         $bio_emp_no = trim((string) ($this->request->getGet('bio_emp_no') ?? ''));
         $employeeId = trim((string) ($this->request->getGet('employee') ?? ''));
-        $s_date = trim((string) ($this->request->getGet('s-date') ?? ''));
+        $startDate = trim((string) ($this->request->getGet('start_date') ?? ''));
+        $endDate = trim((string) ($this->request->getGet('end_date') ?? ''));
         $data['bio_emp_no'] = $bio_emp_no;
-        $data['s_date'] = $s_date;
+        $data['start_date'] = $startDate;
+        $data['end_date'] = $endDate;
         $data['dtr'] = $this->dtruploadModel->find($id);
-        if (! $data['dtr'] || (session()->get('role_id') != 4 && (int) $data['dtr']['company_id'] !== (int) $company_id)) {
+        if (! $data['dtr'] || (! isCompanyWideAdmin() && (int) $data['dtr']['company_id'] !== (int) $company_id)) {
             return redirect()->to('/dtr')->with('error', 'DTR upload not found.');
         }
+        $company_id = (int) $data['dtr']['company_id'];
 
         $data['employee'] = ctype_digit($employeeId) && $employeeId !== ''
-            ? $this->employeeModel->find((int) $employeeId)
+            ? $this->employeeModel
+                ->where('company_id', $company_id)
+                ->find((int) $employeeId)
             : null;
 
         $details = $this->dtruploaddetailModel
@@ -240,13 +264,18 @@ class DtrUpload extends BaseController
                 $details->where('dtr_detail.id', -1);
             }
         }
-        if ($s_date !== '') {
-            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $s_date);
-            if (! $date || $date->format('Y-m-d') !== $s_date) {
-                $details->where('dtr_detail.id', -1);
-            } else {
-                $details->where('dtr_detail.timestamp >=', $date->format('Y-m-d 00:00:00'))
-                    ->where('dtr_detail.timestamp <', $date->modify('+1 day')->format('Y-m-d 00:00:00'));
+        $start = $startDate !== '' ? \DateTimeImmutable::createFromFormat('!Y-m-d', $startDate) : null;
+        $end = $endDate !== '' ? \DateTimeImmutable::createFromFormat('!Y-m-d', $endDate) : null;
+        $invalidStart = $startDate !== '' && (! $start || $start->format('Y-m-d') !== $startDate);
+        $invalidEnd = $endDate !== '' && (! $end || $end->format('Y-m-d') !== $endDate);
+        if ($invalidStart || $invalidEnd || ($start && $end && $start > $end)) {
+            $details->where('dtr_detail.id', -1);
+        } else {
+            if ($start) {
+                $details->where('dtr_detail.timestamp >=', $start->format('Y-m-d 00:00:00'));
+            }
+            if ($end) {
+                $details->where('dtr_detail.timestamp <', $end->modify('+1 day')->format('Y-m-d 00:00:00'));
             }
         }
 
@@ -259,7 +288,10 @@ class DtrUpload extends BaseController
         $bioIds = array_values(array_unique(array_column($data['dtr']['detail'], 'bio_emp_no')));
         $employeesByBioId = [];
         if ($bioIds !== []) {
-            foreach ($this->employeeModel->whereIn('bio_id', $bioIds)->findAll() as $employeeRow) {
+            foreach ($this->employeeModel
+                ->where('company_id', $company_id)
+                ->whereIn('bio_id', $bioIds)
+                ->findAll() as $employeeRow) {
                 $employeesByBioId[(string) $employeeRow['bio_id']] ??= $employeeRow;
             }
         }
@@ -278,12 +310,18 @@ class DtrUpload extends BaseController
     public function store(){
         $data=  $this->request->getJSON();         
 
+        $dtrId = (int) getValueByName($data, 'dtr_id');
+        $dtr = $this->dtruploadModel->find($dtrId);
+        if (! $dtr || (! isSuperAdmin() && (int) $dtr['company_id'] !== (int) session()->get('company_id'))) {
+            return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'DTR upload not found.']);
+        }
+
         if ($this->dtruploaddetailModel->isDuplicate(getValueByName($data, 'bio_emp_no'), getValueByName($data, 'timestamp'))) {
             return redirect()->back()->with(['status' => 'error', 'msg'=>'Duplicate entry found.']);
         }else{
 
             $this->dtruploaddetailModel->save([
-                'dtr_id'            => getValueByName($data, 'dtr_id'),  
+                'dtr_id'            => $dtrId,
                 'bio_emp_no'        => getValueByName($data, 'bio_emp_no'),  
                 'timestamp'         => getValueByName($data, 'timestamp'),            
                 'manual'            => getValueByName($data, 'manual'),  

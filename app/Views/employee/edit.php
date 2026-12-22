@@ -91,6 +91,39 @@
         </div>
         <span class="employee-edit-number">No. <?= esc($employee['employee_no'] ?? '—') ?></span>
     </div>
+    <?php if (session()->getFlashdata('success')): ?>
+        <div class="alert alert-success"><?= esc(session()->getFlashdata('success')) ?></div>
+    <?php endif; ?>
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
+    <?php endif; ?>
+    <?php if (! empty($can_manage_login)): ?>
+        <?php $loginAccount = $employee['login_account'] ?? null; ?>
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h2 class="h5 mb-1">Login Access</h2>
+                    <?php if ($loginAccount): ?>
+                        <div class="text-secondary">Account: <?= esc($loginAccount['email']) ?> · Status: <span class="badge text-bg-<?= strtolower($loginAccount['status']) === 'active' ? 'success' : 'secondary' ?>"><?= esc(ucfirst($loginAccount['status'])) ?></span></div>
+                    <?php else: ?>
+                        <div class="text-secondary">No login account is linked. A setup link will be sent to <?= esc($employee['email_address'] ?: 'the employee work email') ?>.</div>
+                    <?php endif; ?>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <form method="post" action="<?= base_url('employee/account/' . (int) $employee['id'] . '/setup') ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-outline-primary"><?= $loginAccount ? (strtolower($loginAccount['status']) === 'active' ? 'Send Password Reset Link' : 'Resend Setup Link') : 'Create Login and Send Setup Link' ?></button>
+                    </form>
+                    <?php if ($loginAccount && strtolower($loginAccount['status']) === 'active'): ?>
+                        <form method="post" action="<?= base_url('employee/account/' . (int) $employee['id'] . '/deactivate') ?>" onsubmit="return confirm('Deactivate this login account? Employee and account history will be retained.');">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-outline-danger">Deactivate Login</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
     <div class="row g-3 mb-3" >           
         <div class="col-12 col-md-12">
             <div class="accordion" id="accordFlows">

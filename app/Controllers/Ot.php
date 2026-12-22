@@ -113,7 +113,11 @@ class Ot extends Controller
     {
         $data['title'] = 'New Overtime';
         $data['page_name'] = 'OT';
-        $data['employees'] = $this->employeeModel->findAll();       
+        $employeeQuery = $this->employeeModel;
+        if (! isSuperAdmin()) {
+            $employeeQuery->where('company_id', (int) session()->get('company_id'));
+        }
+        $data['employees'] = $employeeQuery->findAll();
 
         return view('ot/create', $data);
     }    
@@ -122,6 +126,9 @@ class Ot extends Controller
     {  
         $data=  $this->request->getJSON(); 
         // dd($data);
+        if (! employeeIsInCurrentCompany((int) $this->getValueByName($data, 'employee_name'))) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'msg' => 'Employee is outside your company.']);
+        }
           
         $this->otModel->save([
             'doc_no'                            => $this->getValueByName($data, 'document_no'),  
@@ -153,6 +160,9 @@ class Ot extends Controller
     {
         $data['title']                  = 'Edit Overtime';
         $data['ot']                     = $this->otModel->find($id);    
+        if (! $data['ot'] || ! employeeIsInCurrentCompany((int) $data['ot']['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Overtime not found');
+        }
         
         $data['ot']['employee']         =  $this->employeeModel->find( @$data['ot']['employee_id']);  
         $data['ot']['supervisor']       =  $this->employeeModel->find( @$data['ot']['supervisor']);  
@@ -172,6 +182,11 @@ class Ot extends Controller
     public function update($id)
     {
         $data=  $this->request->getJSON(); 
+        $ot = $this->otModel->find((int) $id);
+        if (! $ot || ! employeeIsInCurrentCompany((int) $ot['employee_id'])
+            || ! employeeIsInCurrentCompany((int) $this->getValueByName($data, 'employee_name'))) {
+            return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Overtime not found.']);
+        }
        
         $this->otModel->update($id, [
             'doc_no'                            => $this->getValueByName($data, 'document_no'),  
@@ -199,6 +214,10 @@ class Ot extends Controller
 
     public function delete($id)
     {
+        $ot = $this->otModel->find((int) $id);
+        if (! $ot || ! employeeIsInCurrentCompany((int) $ot['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Overtime not found');
+        }
         $this->otModel->delete($id);        
 
         return redirect()->to(base_url('/ot'))->with('success', 'Overtime entry deleted successfully');
@@ -215,6 +234,9 @@ class Ot extends Controller
         $employeeModel = new EmployeeModel();
 
         if ($emp_id) {
+            if (! employeeIsInCurrentCompany((int) $emp_id)) {
+                return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Employee not found.']);
+            }
             $data = $employeeModel  
             ->select('employees.*,departments.name AS dep_name,positions.name AS pos_name, 
             CONCAT(e_supervisor.last_name,", ", e_supervisor.first_name, " ",e_supervisor.middle_name) AS supervisor')  
@@ -225,7 +247,11 @@ class Ot extends Controller
             ->where(['employees.id'=> $emp_id])
             ->findAll()[0];
         } else {
-            $data = $employeeModel         
+            $employeeQuery = $employeeModel;
+            if (! isSuperAdmin()) {
+                $employeeQuery->where('company_id', (int) session()->get('company_id'));
+            }
+            $data = $employeeQuery
             // ->orderBy('rs_no', 'ASC')
             ->findAll();
         }

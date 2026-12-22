@@ -5,6 +5,9 @@ namespace App\Controllers;
 use App\Models\EmployeeModel;
 use App\Models\PerformanceReviewItemModel;
 use App\Models\PerformanceReviewModel;
+use App\Models\EmployeeRankingItemModel;
+use App\Models\EmployeeRankingPeriodModel;
+use App\Models\CompanyModel;
 use Config\Database;
 use DateTime;
 
@@ -43,7 +46,7 @@ class PerformanceEval extends BaseController
             ->join('users', 'users.id = performance_reviews.reviewer_user_id', 'LEFT')
             ->orderBy('performance_reviews.created_at', 'DESC');
 
-        if ($companyId > 0) {
+        if (! isSuperAdmin()) {
             $builder->where('performance_reviews.company_id', $companyId);
         }
         if (! $isAdmin) {
@@ -65,6 +68,154 @@ class PerformanceEval extends BaseController
             'pager' => $model->pager,
         ];
         return view('performance_eval/index', $data);
+    }
+
+    public function rankings()
+    {
+        if (! hasPageAccess('Performance Eval', 'read')) {
+            return $this->forbidden();
+        }
+        $builder = (new EmployeeRankingPeriodModel())
+            ->select('employee_ranking_periods.*, companies.company_name')
+            ->join('companies', 'companies.id = employee_ranking_periods.company_id', 'LEFT')
+            ->orderBy('employee_ranking_periods.period_start', 'DESC')
+            ->orderBy('employee_ranking_periods.id', 'DESC');
+        if (! isSuperAdmin()) {
+            $builder->where('employee_ranking_periods.company_id', (int) session()->get('company_id'));
+        }
+        $companies = isSuperAdmin() ? (new CompanyModel())->orderBy('company_name')->findAll() : [];
+        return view('performance_eval/rankings', [
+            'title' => 'Employee Rankings',
+            'page_name' => 'Performance Eval',
+            'periods' => $builder->findAll(),
+            'companies' => $companies,
+            'can_create' => $this->canCreateRanking(),
+        ]);
+    }
+
+    public function ranking($id)
+    {
+        if (! hasPageAccess('Performance Eval', 'read')) {
+            return $this->forbidden();
+        }
+        $period = (new EmployeeRankingPeriodModel())->find((int) $id);
+        if (! $period || (! isSuperAdmin() && (int) $period['company_id'] !== (int) session()->get('company_id'))) {
+            return $this->notFound();
+        }
+        $items = (new EmployeeRankingItemModel())
+            ->select('employee_ranking_items.*, employees.employee_no, employees.first_name, employees.last_name')
+            ->join('employees', 'employees.id = employee_ranking_items.employee_id')
+            ->where('employee_ranking_items.ranking_period_id', (int) $id)
+            ->orderBy('employee_ranking_items.rank_position IS NULL', 'ASC', false)
+            ->orderBy('employee_ranking_items.rank_position', 'ASC')
+            ->orderBy('employees.last_name', 'ASC')
+            ->orderBy('employees.first_name', 'ASC')
+            ->findAll();
+        return view('performance_eval/ranking', [
+            'title' => 'Employee Ranking',
+            'page_name' => 'Performance Eval',
+            'period' => $period,
+            'items' => $items,
+        ]);
+    }
+
+    public function createRanking()
+    {
+        if (! $this->canCreateRanking()) {
+            return $this->forbidden();
+        }
+        $companyId = isSuperAdmin()
+            ? (int) $this->request->getPost('company_id')
+            : (int) session()->get('company_id');
+        $company = (new CompanyModel())->find($companyId);
+        $title = trim((string) $this->request->getPost('title'));
+        try {
+            $start = $this->validDate($this->request->getPost('period_start'), 'Ranking period start');
+            $end = $this->validDate($this->request->getPost('period_end'), 'Ranking period end');
+            if (! $company || $title === '' || mb_strlen($title) > 120 || $end < $start) {
+                throw new \InvalidArgumentException('Enter a valid title, company, and date range for the ranking period.');
+            }
+
+            $employees = $this->employees->select('id')
+                ->where('company_id', $companyId)
+                ->orderBy('id', 'ASC')
+                ->findAll();
+            if ($employees === []) {
+                throw new \InvalidArgumentException('There are no employees to rank for this company.');
+            }
+            $reviewRows = (new PerformanceReviewModel())
+                ->select('employee_id, AVG(overall_score) AS average_score, COUNT(*) AS review_count')
+                ->where('company_id', $companyId)
+                ->where('status', 'Closed')
+                ->where('overall_score !=', null)
+                ->where('period_start >=', $start)
+                ->where('period_end <=', $end)
+                ->groupBy('employee_id')
+                ->findAll();
+            $scores = [];
+            foreach ($reviewRows as $reviewRow) {
+                $scores[(int) $reviewRow['employee_id']] = [
+                    'score' => round((float) $reviewRow['average_score'] * 20, 2),
+                    'review_count' => (int) $reviewRow['review_count'],
+                ];
+            }
+            $rankedScores = [];
+            foreach ($scores as $employeeId => $scoreData) {
+                $rankedScores[] = ['employee_id' => $employeeId, ...$scoreData];
+            }
+            usort($rankedScores, static fn (array $a, array $b): int => $b['score'] <=> $a['score']);
+            $rankByEmployee = [];
+            $previousScore = null;
+            $rank = 0;
+            foreach ($rankedScores as $position => $rankedScore) {
+                if ($previousScore === null || $rankedScore['score'] < $previousScore) {
+                    $rank = $position + 1;
+                    $previousScore = $rankedScore['score'];
+                }
+                $rankByEmployee[$rankedScore['employee_id']] = $rank;
+            }
+
+            $db = Database::connect();
+            $db->transBegin();
+            $periodModel = new EmployeeRankingPeriodModel();
+            if ($periodModel->insert([
+                'company_id' => $companyId,
+                'title' => $title,
+                'period_start' => $start,
+                'period_end' => $end,
+                'created_by' => (int) session()->get('user_id'),
+                'created_at' => date('Y-m-d H:i:s'),
+            ]) === false) {
+                throw new \RuntimeException('The ranking period could not be saved.');
+            }
+            $periodId = (int) $periodModel->getInsertID();
+            $rankingItems = [];
+            foreach ($employees as $employee) {
+                $employeeId = (int) $employee['id'];
+                $rankingItems[] = [
+                    'ranking_period_id' => $periodId,
+                    'employee_id' => $employeeId,
+                    'score' => $scores[$employeeId]['score'] ?? null,
+                    'rank_position' => $rankByEmployee[$employeeId] ?? null,
+                    'review_count' => $scores[$employeeId]['review_count'] ?? 0,
+                ];
+            }
+            if ((new EmployeeRankingItemModel())->insertBatch($rankingItems) === false || $db->transStatus() === false) {
+                throw new \RuntimeException('Ranking results could not be saved.');
+            }
+            $db->transCommit();
+            return redirect()->to(base_url('performance_eval/rankings/' . $periodId))->with('success', 'Ranking period created from closed performance evaluations.');
+        } catch (\Throwable $e) {
+            if (isset($db) && $db->transDepth() > 0) {
+                $db->transRollback();
+            }
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    private function canCreateRanking(): bool
+    {
+        return $this->isAdmin() && hasPageAccess('Performance Eval', 'write');
     }
 
     public function create()
@@ -392,7 +543,7 @@ class PerformanceEval extends BaseController
             ->orderBy('employees.last_name', 'ASC')
             ->orderBy('employees.first_name', 'ASC');
         $companyId = (int) session()->get('company_id');
-        if ($companyId > 0) {
+        if (! isSuperAdmin()) {
             $builder->where('employees.company_id', $companyId);
         }
         if (! $this->isAdmin()) {
@@ -428,7 +579,7 @@ class PerformanceEval extends BaseController
             return null;
         }
         $companyId = (int) session()->get('company_id');
-        if ($companyId > 0 && (int) $review['company_id'] !== $companyId) {
+        if (! isSuperAdmin() && ($companyId <= 0 || (int) $review['company_id'] !== $companyId)) {
             return null;
         }
         if (! $this->isAdmin()
@@ -453,7 +604,7 @@ class PerformanceEval extends BaseController
 
     private function isAdmin(): bool
     {
-        return in_array((int) session()->get('role_id'), [1, 4], true);
+        return isAdminUser();
     }
 
     private function forbidden()

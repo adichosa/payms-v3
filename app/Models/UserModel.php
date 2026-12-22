@@ -34,8 +34,10 @@ class UserModel extends Model
     public function search($searchTerm = '')
     {
         if (!empty($searchTerm)) {
-            return $this->like('username', $searchTerm)
-                        ->orLike('email', $searchTerm);
+            return $this->groupStart()
+                        ->like('username', $searchTerm)
+                        ->orLike('email', $searchTerm)
+                        ->groupEnd();
         }
         return $this; // No search term, return all records
     }

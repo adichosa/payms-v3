@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
 use App\Models\SelfieModel;
+use App\Models\EmployeeModel;
 
 class SelfieController extends ResourceController
 {
@@ -48,9 +49,17 @@ class SelfieController extends ResourceController
         $newName = $file->getRandomName();
         $file->move($uploadPath, $newName);
 
+        $employeeName = trim((string) $this->request->getPost('employee_name'));
+        $employeeModel = new EmployeeModel();
+        $employeeNameSql = "LOWER(TRIM(CONCAT(TRIM(COALESCE(last_name, '')), ', ', TRIM(COALESCE(first_name, '')), ' ', TRIM(COALESCE(middle_name, ''))))) = "
+            . db_connect()->escape(strtolower($employeeName));
+        $matches = $employeeModel->select('company_id')->where($employeeNameSql, null, false)->findAll();
+        $companyId = count($matches) === 1 ? (int) $matches[0]['company_id'] : null;
+
         $data = [
             'image_path'   => 'uploads/selfies/' . $newName,
-            'employee_name'=> $this->request->getPost('employee_name'),
+            'employee_name'=> $employeeName,
+            'company_id'   => $companyId,
             'latitude'     => $this->request->getPost('latitude'),
             'longitude'    => $this->request->getPost('longitude'),
             'location'    => $this->request->getPost('location'),

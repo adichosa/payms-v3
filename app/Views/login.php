@@ -165,6 +165,12 @@
             </div>
             <button type="submit" id="sign_in" class="btn btn-primary login-submit">Sign In</button>
           </form>
+          <?php if (session()->getFlashdata('success')): ?>
+            <div class="alert alert-success login-message" role="status"><?= esc(session()->getFlashdata('success')) ?></div>
+          <?php endif; ?>
+          <?php if (session()->getFlashdata('error')): ?>
+            <div class="alert alert-danger login-message" role="alert"><?= esc(session()->getFlashdata('error')) ?></div>
+          <?php endif; ?>
           <div id="message" class="alert alert-danger login-message" role="alert" aria-live="polite"></div>
           <div id="loader" style="display:none;" class="text-center" role="status" aria-live="polite">
             <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>

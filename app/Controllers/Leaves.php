@@ -43,14 +43,69 @@ class Leaves extends Controller
             
         }
 
-        // dd($data);
-        
         // Pass pager
         $data['pager'] = $model->pager;
         $data['page_name'] = 'Leaves';
-        
-        // Return the view with the data
         return view('leaves/index', $data);
+    }
+
+    public function balances()
+    {
+        $year = (int) date('Y');
+        $searchTerm = trim((string) ($this->request->getGet('search') ?? ''));
+        $balanceEmployeeQuery = (new EmployeeModel())
+            ->select('employees.id, employees.first_name, employees.last_name, employees.middle_name, companies.company_code')
+            ->join('companies', 'companies.id = employees.company_id', 'LEFT')
+            ->orderBy('employees.last_name', 'ASC')
+            ->orderBy('employees.first_name', 'ASC');
+        if (! isSuperAdmin()) {
+            $balanceEmployeeQuery->where('employees.company_id', (int) session()->get('company_id'));
+        }
+        if ($searchTerm !== '') {
+            $balanceEmployeeQuery->groupStart()
+                ->like('employees.first_name', $searchTerm)
+                ->orLike('employees.last_name', $searchTerm)
+                ->orLike('employees.middle_name', $searchTerm)
+                ->orLike('employees.employee_no', $searchTerm)
+                ->orLike('companies.company_code', $searchTerm)
+                ->groupEnd();
+        }
+        $balanceEmployees = $balanceEmployeeQuery->paginate(20, 'leave_balances');
+        $usedLeaveByEmployee = [];
+        $balanceEmployeeIds = array_map('intval', array_column($balanceEmployees, 'id'));
+        if ($balanceEmployeeIds !== []) {
+            $usedLeaveRows = (new LeaveModel())
+                ->select('employee_id, leave_type, SUM(ndays) AS used_days')
+                ->whereIn('employee_id', $balanceEmployeeIds)
+                ->where('leave_status', 'approved')
+                ->where('start_date >=', sprintf('%04d-01-01', $year))
+                ->where('start_date <', sprintf('%04d-01-01', $year + 1))
+                ->groupBy(['employee_id', 'leave_type'])
+                ->findAll();
+            foreach ($usedLeaveRows as $usedLeaveRow) {
+                $usedLeaveByEmployee[(int) $usedLeaveRow['employee_id']][$usedLeaveRow['leave_type']] = (float) $usedLeaveRow['used_days'];
+            }
+        }
+
+        $data['leave_balance_year'] = $year;
+        $data['leave_balance_search'] = $searchTerm;
+        $data['pager'] = $balanceEmployeeQuery->pager;
+        $data['leave_balances'] = array_map(static function (array $employee) use ($usedLeaveByEmployee): array {
+            $employeeId = (int) $employee['id'];
+            $sickUsed = $usedLeaveByEmployee[$employeeId]['sl'] ?? 0.0;
+            $vacationUsed = $usedLeaveByEmployee[$employeeId]['vl'] ?? 0.0;
+            $employee['sick_leave_allowable'] = 5.0;
+            $employee['sick_leave_used'] = $sickUsed;
+            $employee['sick_leave_remaining'] = max(0.0, 5.0 - $sickUsed);
+            $employee['vacation_leave_allowable'] = 5.0;
+            $employee['vacation_leave_used'] = $vacationUsed;
+            $employee['vacation_leave_remaining'] = max(0.0, 5.0 - $vacationUsed);
+            return $employee;
+        }, $balanceEmployees);
+
+        $data['title'] = 'Annual Leave Balances';
+        $data['page_name'] = 'Leaves';
+        return view('leaves/balances', $data);
     }
 
     function getValueByName($array, $name) 
@@ -118,7 +173,11 @@ class Leaves extends Controller
     {
         $data['title'] = 'New Leave';
         $data['page_name'] = 'Leaves';
-        $data['employees'] = $this->employeeModel->findAll();       
+        $employeeQuery = $this->employeeModel;
+        if (! isSuperAdmin()) {
+            $employeeQuery->where('company_id', (int) session()->get('company_id'));
+        }
+        $data['employees'] = $employeeQuery->findAll();
 
         // dd(session()->get());
         return view('leaves/create', $data);
@@ -128,6 +187,9 @@ class Leaves extends Controller
     {  
         $data=  $this->request->getJSON(); 
         $emp_id = $this->getValueByName($data, 'employee_name');
+        if (! employeeIsInCurrentCompany((int) $emp_id)) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'msg' => 'Employee is outside your company.']);
+        }
         $leave_type = $this->getValueByName($data, 'leave_type');
 
         $start = new \DateTime(
@@ -138,7 +200,8 @@ class Leaves extends Controller
             date('Y-m-d H:i:s', strtotime($this->getValueByName($data, 'end_date_leave')))
         );
 
-        $working_days = $this->companyModel->find(session()->get('company_id'));
+        $employee = $this->employeeModel->find((int) $emp_id);
+        $working_days = $this->companyModel->find((int) $employee['company_id']);
 
         $workingHours = getWorkingHours($start, $end, [
             'working_day_from'=>$working_days['working_day_from'],
@@ -245,6 +308,10 @@ class Leaves extends Controller
         $data['title']                      = 'Edit Leave';
         $data['leave']                      = $this->leaveModel->find($id);       
 
+        if (! $data['leave'] || ! employeeIsInCurrentCompany((int) $data['leave']['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Leave not found');
+        }
+
        
         
         $data['leave']['employee']         =  $this->employeeModel->find( @$data['leave']['employee_id']);  
@@ -261,11 +328,15 @@ class Leaves extends Controller
     public function update($id)
     {
         $data=  $this->request->getJSON(); 
+        $leave = $this->leaveModel->find((int) $id);
+        $employeeId = (int) $this->getValueByName($data, 'employee_name');
+        if (! $leave || ! employeeIsInCurrentCompany((int) $leave['employee_id']) || ! employeeIsInCurrentCompany($employeeId)) {
+            return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Leave not found.']);
+        }
 
         $start = new \DateTime(date('Y-m-d H:i:s',  strtotime($this->getValueByName($data, 'start_date_leave'))));
         $end   = new \DateTime(date('Y-m-d H:i:s',  strtotime($this->getValueByName($data, 'end_date_leave'))));
 
-        $leave = $this->leaveModel->find($id);
         if ($leave['leave_status']=='approved'){
             $n_old = $leave['ndays'];
         }else{
@@ -337,6 +408,9 @@ class Leaves extends Controller
     public function delete($id)
     {
         $leave = $this->leaveModel->find($id);
+        if (! $leave || ! employeeIsInCurrentCompany((int) $leave['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Leave not found');
+        }
 
 
         //Update only those are marked approved
@@ -377,6 +451,9 @@ class Leaves extends Controller
         $employeeModel = new EmployeeModel();
 
         if ($emp_id) {
+            if (! employeeIsInCurrentCompany((int) $emp_id)) {
+                return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Employee not found.']);
+            }
             $data = $employeeModel  
             ->select('employees.*,departments.name AS dep_name,positions.name AS pos_name')  
             ->join('employee_employment_details eed','eed.employee_id=employees.id') 
@@ -385,7 +462,11 @@ class Leaves extends Controller
             ->where(['employees.id'=> $emp_id])
             ->findAll()[0];
         } else {
-            $data = $employeeModel->findAll();
+            $employeeQuery = $employeeModel;
+            if (! isSuperAdmin()) {
+                $employeeQuery->where('company_id', (int) session()->get('company_id'));
+            }
+            $data = $employeeQuery->findAll();
         }
 
         //get leave balance
@@ -453,5 +534,4 @@ class Leaves extends Controller
     }
 
 }
-
 

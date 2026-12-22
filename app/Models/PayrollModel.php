@@ -18,30 +18,16 @@ class PayrollModel extends Model
 
     public function search($searchTerm = '')
     {
-        if (!empty($searchTerm)) {           
-
-            return $this->select('*')        
-                ->where([
-                    'company_id'=>session()->get('company')['id'],    
-                    
-                ])     
-                ->like('date_created', $searchTerm)            
-                ->orderBy('date_created','DESC');                
-
-        }else{
-            if (session()->get('role_id') == 4){
-                return $this->select('*')  
-                    ->orderBy('date_created','DESC');   
-            }else{
-                return $this->select('*')        
-                    ->where([
-                        'company_id'=>session()->get('company')['id']                    
-                    ])                 
-                    ->orderBy('date_created','DESC');   
-            }
+        $builder = $this->select('*');
+        if (! isCompanyWideAdmin()) {
+            $builder->where('company_id', session()->get('company')['id'] ?? session()->get('company_id'));
         }
 
-        return $this; // No search term, return all records
+        if (! empty($searchTerm)) {
+            $builder->like('date_created', $searchTerm);
+        }
+
+        return $builder->orderBy('date_created', 'DESC');
     }
 
     public function isDuplicate($type, $from, $to)

@@ -91,18 +91,19 @@
             <table class="table table-hover align-middle">
                 <thead>
                     <tr>
-                        <th class="d-none">ID</th><th>Company</th><th>Employee No</th><th>Name</th><th>Date Hired</th><th class="text-end">Actions</th>
+                        <th class="d-none">ID</th><th>Company</th><th>Employee No</th><th>BIO ID</th><th>Name</th><th>Date Hired</th><th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (count($employees) === 0): ?>
-                    <tr><td colspan="6" class="py-5 text-center text-secondary">No employees found.</td></tr>
+                    <tr><td colspan="7" class="py-5 text-center text-secondary">No employees found.</td></tr>
                 <?php else: ?>
                     <?php foreach ($employees as $e): ?>
                     <tr>
                         <td class="d-none"><?= esc($e['id']) ?></td>
                         <td><a class="employee-company-link" href="<?= base_url('company/edit/' . (int) ($e['company']['id'] ?? 0)) ?>" target="_blank"><?= esc($e['company']['company_code'] ?? '—') ?></a></td>
                         <td class="employee-no"><?= esc($e['employee_no'] ?? '—') ?></td>
+                        <td><?= esc($e['bio_id'] ?? '—') ?></td>
                         <td class="employee-name"><?= esc(trim(($e['last_name'] ?? '') . ', ' . ($e['first_name'] ?? '') . ' ' . ($e['middle_name'] ?? '') . ' ' . ($e['suffix'] ?? ''))) ?></td>
                         <td class="employee-date"><?= esc($e['employment_details'][0]['date_hired'] ?? '—') ?></td>
                         <td>

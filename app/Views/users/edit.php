@@ -47,7 +47,7 @@
                           <input type="email" class="form-control" id="email" name="email" value="<?=esc($user['email'], 'attr')?>" placeholder="Enter email">
                         </div>
                     </div>
-                    <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+                    <?php if(isAdminUser()){      ?>
                     <div class="row mb-3">
                         <label for="status" class="col-sm-4 col-form-label">Status</label>
                         <div class="col-sm-8">
@@ -72,7 +72,7 @@
                         </div>
                     </div>
 
-                    <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+                    <?php if(isAdminUser()){      ?>
                     <div class="row mb-3">
                         <label for="username" class="col-sm-4 col-form-label">Role</label>
                         <div class="col-sm-8">
@@ -108,7 +108,7 @@
             </div>
         </div>
 
-        <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+        <?php if(isAdminUser()){      ?>
         <div class="row g-3 pb-3">
             <div class="col-12 col-md-12">
                 <div class="p-3 border rounded h-100 d-flex flex-column justify-content-between">
@@ -147,7 +147,7 @@
         <?php }?>
     </form>
     
-    <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+    <?php if(isAdminUser()){      ?>
     <div class="row g-3 mb-3">
         <!-- Left column -->
         <div class="col-12 col-md-12">
@@ -164,7 +164,7 @@
 
     <br />
     <button type="submit" class="btn btn-success btnSave">Save</button>
-    <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){      ?>
+    <?php if(isAdminUser()){      ?>
         <a href="<?= base_url('users') ?>" class="btn btn-secondary">Cancel</a>
     <?php }else{?>
         <a href="<?= base_url('') ?>" class="btn btn-secondary">Cancel</a>
@@ -272,7 +272,7 @@
                     if (res.status === 'success') {
                         console.log("success");
 
-                        <?php if (session()->get('role_id')==1 || session()->get('role_id')==4){  ?>
+                        <?php if (isAdminUser()){  ?>
                             window.location.href = "<?= base_url('users/'); ?>";
                         <?php }else{ ?>
                             alert('The system will log you out in order for the changes to take effect.');

@@ -120,9 +120,12 @@ class Fs extends Controller
     public function store()
     {  
         $data=  $this->request->getJSON(); 
+        if (! employeeIsInCurrentCompany((int) $this->getValueByName($data, 'employee'))) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'msg' => 'Employee is outside your company.']);
+        }
           
         $this->fsModel->save([
-            'employee_id'           => $this->getValueByName($data, 'employee'),  
+            'employee_id'           => $this->getValueByName($data, 'employee'),
             'date'                  => $this->getValueByName($data, 'date'),     
             'no'                    => $this->getValueByName($data, 'no'),       
             'time_started'          => $this->getValueByName($data, 'time_started'),  
@@ -140,6 +143,9 @@ class Fs extends Controller
     {
         $data['title']                      = 'Edit Field Assignment';
         $data['fs']                         = $this->fsModel->find($id);   
+        if (! $data['fs'] || ! employeeIsInCurrentCompany((int) $data['fs']['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Field assignment not found');
+        }
         $data['fs']['employee']             = $this->employeeModel->find($data['fs']['employee_id']);
         $data['fs']['details']              = unserialize($data['fs']['details']);
 
@@ -159,8 +165,13 @@ class Fs extends Controller
     public function update($id)
     {
         $data=  $this->request->getJSON(); 
+        $fs = $this->fsModel->find((int) $id);
+        if (! $fs || ! employeeIsInCurrentCompany((int) $fs['employee_id'])
+            || ! employeeIsInCurrentCompany((int) $this->getValueByName($data, 'employee'))) {
+            return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Field assignment not found.']);
+        }
         $res = $this->fsModel->update($id, [
-            'employee'              => $this->getValueByName($data, 'employee'),  
+            'employee_id'           => $this->getValueByName($data, 'employee'),
             'date'                  => $this->getValueByName($data, 'date'),     
             'no'                    => $this->getValueByName($data, 'no'),       
             'time_started'          => $this->getValueByName($data, 'time_started'),  
@@ -176,6 +187,10 @@ class Fs extends Controller
 
     public function delete($id)
     {
+        $fs = $this->fsModel->find((int) $id);
+        if (! $fs || ! employeeIsInCurrentCompany((int) $fs['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Field assignment not found');
+        }
         $this->fsModel->delete($id);        
 
         return redirect()->to(base_url('/fs'))->with('success', 'Field Assignment deleted successfully');

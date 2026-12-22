@@ -10,6 +10,7 @@ class SelfieModel extends Model
 
     protected $allowedFields = [
         'image_path',
+        'company_id',
         'employee_name',
         'latitude',
         'longitude',
@@ -19,20 +20,18 @@ class SelfieModel extends Model
 
     public function search($searchTerm = '')
     {
-        if (!empty($searchTerm)) {           
-
-            return $this->select('*')                
-                ->like('selfies.created_at', $searchTerm)    
-                ->orLike('selfies.employee_name', $searchTerm) 
-                ->orderBy('created_at','DESC')
-                ->orderBy('employee_name','ASC');
-
-        }else{
-             return $this->select('*')     
-                ->orderBy('created_at','DESC')
-                ->orderBy('employee_name','ASC');
+        $builder = $this->select('*');
+        if (! isSuperAdmin()) {
+            $builder->where('company_id', (int) session()->get('company_id'));
         }
-        return $this; // No search term, return all records
+        if (! empty($searchTerm)) {
+            $builder->groupStart()
+                ->like('selfies.created_at', $searchTerm)
+                ->orLike('selfies.employee_name', $searchTerm)
+                ->groupEnd();
+        }
+        return $builder->orderBy('created_at', 'DESC')
+            ->orderBy('employee_name', 'ASC');
     }
 
 }

@@ -43,6 +43,11 @@ class Selfies extends BaseController
         $data['title'] = 'Selfie Detail';
         $data['selfie'] = $this->selfieModel->find($id);        
 
+        if (! $data['selfie'] || (! isSuperAdmin()
+                && (int) $data['selfie']['company_id'] !== (int) session()->get('company_id'))) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Selfie not found');
+        }
+
         $data['page_name'] = 'Selfie';
         
         return view('selfies/edit', $data);

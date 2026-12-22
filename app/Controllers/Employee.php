@@ -186,7 +186,7 @@ class Employee extends Controller
 
     public function trainings()
     {
-        $isAdmin = in_array((int) session()->get('role_id'), [1, 4], true);
+        $isAdmin = isAdminUser();
         $employeeId = (int) session()->get('employee_id');
 
         if (! $isAdmin && $employeeId > 0) {
@@ -205,7 +205,7 @@ class Employee extends Controller
             ->orderBy('employees.first_name', 'ASC');
 
         $companyId = (int) session()->get('company_id');
-        if ($companyId > 0) {
+        if ($companyId > 0 && ! isSuperAdmin()) {
             $builder->where('employees.company_id', $companyId);
         }
 
@@ -270,35 +270,6 @@ class Employee extends Controller
                     return $this->response->setStatusCode(500)->setJSON([
                         'status' => 'error',
                         'msg'    => 'Could not create the employee record.',
-                    ]);
-                }
-
-                // Create the linked worker account as part of the same transaction.
-                $email = (!empty(getValueByName($data, 'email_address'))? getValueByName($data, 'email_address'): generateRandomEmail());
-                $fullname = getValueByName($data, 'first_name') . " ". getValueByName($data, 'middle_name') . " " . getValueByName($data, 'last_name');
-                $username =(!empty(getValueByName($data, 'nickname'))?
-                    getValueByName($data, 'nickname'):
-                    getValueByName($data, 'first_name').getValueByName($data, 'last_name'));
-                $company_id = (int) getValueByName($data, 'company_id');
-                $userSaved = $this->userModel->save([
-                "company_id"        => $company_id,
-                "fullname"          => $fullname,
-                "username"          => $username,
-                "email"             => $email,
-                "role_id"           => 5,   //worker
-                "employee_id"       => $emp_id,
-                "status"            => "active",
-                "payroll_access_type"=> "",
-                "password"          => password_hash("jvc123",PASSWORD_DEFAULT),
-                "extra"             => password_hash("jvc123",PASSWORD_DEFAULT),
-                "access_rights"     => 'a:17:{i:0;O:8:"stdClass":2:{s:4:"form";s:13:"Contributions";s:12:"access_right";s:4:"none";}i:1;O:8:"stdClass":2:{s:4:"form";s:14:"Selfie Grabber";s:12:"access_right";s:4:"none";}i:2;O:8:"stdClass":2:{s:4:"form";s:16:"Performance Eval";s:12:"access_right";s:4:"read";}i:3;O:8:"stdClass":2:{s:4:"form";s:9:"Trainings";s:12:"access_right";s:4:"none";}i:4;O:8:"stdClass":2:{s:4:"form";s:7:"Payroll";s:12:"access_right";s:4:"none";}i:5;O:8:"stdClass":2:{s:4:"form";s:3:"DTR";s:12:"access_right";s:4:"none";}i:6;O:8:"stdClass":2:{s:4:"form";s:2:"CA";s:12:"access_right";s:4:"none";}i:7;O:8:"stdClass":2:{s:4:"form";s:22:"Presence Check/ Selfie";s:12:"access_right";s:4:"none";}i:8;O:8:"stdClass":2:{s:4:"form";s:16:"Field Assignment";s:12:"access_right";s:10:"read/write";}i:9;O:8:"stdClass":2:{s:4:"form";s:2:"OT";s:12:"access_right";s:10:"read/write";}i:10;O:8:"stdClass":2:{s:4:"form";s:5:"Leave";s:12:"access_right";s:10:"read/write";}i:11;O:8:"stdClass":2:{s:4:"form";s:12:"Manage Users";s:12:"access_right";s:4:"none";}i:12;O:8:"stdClass":2:{s:4:"form";s:8:"Holidays";s:12:"access_right";s:4:"none";}i:13;O:8:"stdClass":2:{s:4:"form";s:9:"Positions";s:12:"access_right";s:4:"none";}i:14;O:8:"stdClass":2:{s:4:"form";s:11:"Departments";s:12:"access_right";s:4:"none";}i:15;O:8:"stdClass":2:{s:4:"form";s:9:"Companies";s:12:"access_right";s:4:"none";}i:16;O:8:"stdClass":2:{s:4:"form";s:9:"Employees";s:12:"access_right";s:4:"none";}}'
-                ]);
-
-                if ($userSaved === false || (int) $this->userModel->getInsertID() < 1) {
-                    $db->transRollback();
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'status' => 'error',
-                        'msg'    => 'Could not create the employee user account.',
                     ]);
                 }
 
@@ -374,6 +345,132 @@ class Employee extends Controller
             return $this->response->setJSON(['status' => 'success']);
         }
     }    
+
+    public function manageLogin($id)
+    {
+        $employeeId = (int) $id;
+        if (! hasPageAccess('Employees', 'write') || ! employeeIsInCurrentCompany($employeeId)) {
+            return redirect()->back()->with('error', 'You do not have access to manage this employee account.');
+        }
+        $employee = $this->employeeModel->find($employeeId);
+        if (! $employee) {
+            return redirect()->to(base_url('employee'))->with('error', 'Employee not found.');
+        }
+        $account = $this->userModel->where('employee_id', $employeeId)->first();
+        $email = trim((string) ($account['email'] ?? $employee['email_address'] ?? ''));
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return redirect()->back()->with('error', 'Add a valid employee work email before creating or resetting login access.');
+        }
+
+        $duplicate = $this->userModel->where('email', $email);
+        if ($account) {
+            $duplicate->where('id !=', (int) $account['id']);
+        }
+        if ($duplicate->countAllResults() > 0) {
+            return redirect()->back()->with('error', 'This email is already used by another login account. Resolve the duplicate email in Users first.');
+        }
+
+        $db = Database::connect();
+        $db->transBegin();
+        try {
+            // Serialize repeated submissions for the same employee before checking for an account.
+            $db->query('SELECT id FROM employees WHERE id = ? FOR UPDATE', [$employeeId]);
+            $account = $this->userModel->where('employee_id', $employeeId)->first();
+            if (! $account) {
+                $temporaryPassword = bin2hex(random_bytes(32));
+                $fullName = trim(implode(' ', array_filter([
+                    $employee['first_name'] ?? '',
+                    $employee['middle_name'] ?? '',
+                    $employee['last_name'] ?? '',
+                ])));
+                $username = trim((string) ($employee['nickname'] ?? ''));
+                if ($username === '') {
+                    $username = preg_replace('/[^A-Za-z0-9_.-]/', '', $fullName) ?: (string) $employee['employee_no'];
+                }
+                $accessRights = [];
+                foreach ([
+                    'Contributions' => 'none', 'Selfie Grabber' => 'none', 'Performance Eval' => 'read',
+                    'Trainings' => 'none', 'Payroll' => 'none', 'DTR' => 'none', 'CA' => 'none',
+                    'Presence Check/ Selfie' => 'none', 'Field Assignment' => 'read/write', 'OT' => 'read/write',
+                    'Leave' => 'read/write', 'Manage Users' => 'none', 'Holidays' => 'none',
+                    'Positions' => 'none', 'Departments' => 'none', 'Companies' => 'none', 'Employees' => 'none',
+                ] as $form => $access) {
+                    $accessRights[] = (object) ['form' => $form, 'access_right' => $access];
+                }
+                $saved = $this->userModel->insert([
+                    'username' => $username,
+                    'fullname' => $fullName,
+                    'email' => $email,
+                    'password' => $temporaryPassword,
+                    'extra' => password_hash($temporaryPassword, PASSWORD_DEFAULT),
+                    'role_id' => 5,
+                    'status' => 'inactive',
+                    'access_rights' => serialize($accessRights),
+                    'company_id' => (int) $employee['company_id'],
+                    'payroll_access_type' => serialize([]),
+                    'employee_id' => $employeeId,
+                ]);
+                if ($saved === false || (int) $this->userModel->getInsertID() < 1) {
+                    throw new \RuntimeException('Could not create the linked login account.');
+                }
+                $account = $this->userModel->find((int) $this->userModel->getInsertID());
+            }
+
+            $token = bin2hex(random_bytes(32));
+            $now = date('Y-m-d H:i:s');
+            $db->table('employee_login_setup_tokens')->where('user_id', (int) $account['id'])
+                ->where('used_at', null)->update(['used_at' => $now]);
+            $db->table('employee_login_setup_tokens')->insert([
+                'user_id' => (int) $account['id'],
+                'token_hash' => hash('sha256', $token),
+                'expires_at' => date('Y-m-d H:i:s', time() + 3600),
+                'used_at' => null,
+                'created_at' => $now,
+            ]);
+
+            $setupUrl = base_url('login/setup/' . $token);
+            $emailService = service('email');
+            $emailService->clear();
+            $emailService->setTo($email);
+            $emailService->setSubject('Set up your PayMS account');
+            $emailService->setMessage("Hello {$account['fullname']},\n\nHR has enabled PayMS login access for you. Use the one-time link below within one hour to choose your password:\n\n{$setupUrl}\n\nIf you did not expect this message, contact your HR administrator.");
+            if (! $emailService->send()) {
+                throw new \RuntimeException('The setup email could not be sent. Check the configured email service; no account change was saved.');
+            }
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('The account setup request could not be saved.');
+            }
+            $db->transCommit();
+            return redirect()->back()->with('success', 'A one-time password setup link was sent to ' . $email . '.');
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Employee login setup failed: {message}', ['message' => $e->getMessage()]);
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function deactivateLogin($id)
+    {
+        $employeeId = (int) $id;
+        if (! hasPageAccess('Employees', 'write') || ! employeeIsInCurrentCompany($employeeId)) {
+            return redirect()->back()->with('error', 'You do not have access to manage this employee account.');
+        }
+        $account = $this->userModel->where('employee_id', $employeeId)->first();
+        if (! $account) {
+            return redirect()->back()->with('error', 'This employee does not have a linked login account.');
+        }
+        $db = Database::connect();
+        $db->transBegin();
+        $updated = $this->userModel->update((int) $account['id'], ['status' => 'inactive']);
+        $db->table('employee_login_setup_tokens')->where('user_id', (int) $account['id'])
+            ->where('used_at', null)->update(['used_at' => date('Y-m-d H:i:s')]);
+        if ($updated === false || $db->transStatus() === false) {
+            $db->transRollback();
+            return redirect()->back()->with('error', 'Could not deactivate the login account.');
+        }
+        $db->transCommit();
+        return redirect()->back()->with('success', 'Login access has been deactivated. The account and employee history remain in PayMS.');
+    }
 
      public function update($id)
     {
@@ -792,6 +889,9 @@ class Employee extends Controller
         $isTrainingSection = $this->request->getGet('section') === 'trainings';
         $data['title']                          = $isTrainingSection ? 'Employee Trainings' : 'Edit Employee';
         $data['employee']                       = $this->employeeModel->find($id);
+        if (! $data['employee'] || ! employeeIsInCurrentCompany((int) $id)) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Employee not found');
+        }
         
         $data['companies']                      = $this->companyModel->findAll();
         $data['departments']                    = $this->departmentModel->findAll();
@@ -816,6 +916,8 @@ class Employee extends Controller
             ->orderBy('period_end', 'DESC')
             ->orderBy('id', 'DESC')
             ->findAll();
+        $data['can_manage_login'] = hasPageAccess('Employees', 'write') && employeeIsInCurrentCompany((int) $id);
+        $data['employee']['login_account'] = $this->userModel->where('employee_id', (int) $id)->first();
           
         // dd($data);
 
@@ -920,24 +1022,22 @@ class Employee extends Controller
 
         
 
-        if ($search) {
-            $data = $employeeModel
-            ->select("id, bio_id, CONCAT(last_name, ', ', first_name) AS fullname")
-            ->where(['company_id'=>$company_id])
-            ->like('last_name', $search)
-            ->orlike('first_name', $search)   
-            ->orderBy('last_name', 'ASC')         
-            ->orderBy('first_name', 'ASC')
-            ->findAll();
-        } else {
-            $data = $employeeModel
-            ->select("id, bio_id, CONCAT(last_name, ', ', first_name) AS fullname")
-            ->where('company_id',$company_id)
-            ->select("id, CONCAT(last_name, ', ', first_name) AS fullname")
-            ->orderBy('last_name', 'ASC')
-            ->orderBy('first_name', 'ASC')
-            ->findAll();
+        $employeeQuery = $employeeModel
+            ->select("id, bio_id, CASE
+                WHEN TRIM(COALESCE(last_name, '')) = '' THEN TRIM(COALESCE(first_name, ''))
+                WHEN TRIM(COALESCE(first_name, '')) = '' THEN TRIM(COALESCE(last_name, ''))
+                ELSE CONCAT(TRIM(last_name), ', ', TRIM(first_name))
+            END AS fullname");
+        if (! isSuperAdmin()) {
+            $employeeQuery->where('company_id', $company_id);
         }
+        if ($search) {
+            $employeeQuery->groupStart()
+                ->like('last_name', $search)
+                ->orLike('first_name', $search)
+                ->groupEnd();
+        }
+        $data = $employeeQuery->orderBy('last_name', 'ASC')->orderBy('first_name', 'ASC')->findAll();
 
         // Return JSON
         return $this->response->setJSON($data);
@@ -945,15 +1045,21 @@ class Employee extends Controller
 
     public function getEmployeesByPayFrequency()
     {
-        $pay_frequency = $this->request->getVar('pay_frequency');
+        $pay_frequency = trim((string) $this->request->getGet('pay_frequency'));
+        if (! in_array($pay_frequency, ['weekly', 'semi-monthly'], true)) {
+            return $this->response->setStatusCode(422)->setJSON(['message' => 'Choose a valid payroll type.']);
+        }
         $employeeModel = new EmployeeModel();
-        $company_id = session()->get('company_id');
+        $company_id = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
      
-        $data = $employeeModel
+        $employeeQuery = $employeeModel
         ->select("employees.id, employees.bio_id, CONCAT(employees.last_name, ', ', employees.first_name) AS fullname")
         ->join('employee_compensation', 'employee_compensation.employee_id=employees.id', 'LEFT')
-        ->where(['employees.company_id'=>$company_id, 'employee_compensation.pay_frequency'=>$pay_frequency])             
-        ->orderBy('employees.last_name', 'ASC')         
+        ->where('employee_compensation.pay_frequency', $pay_frequency);
+        if (! isSuperAdmin() || $company_id > 0) {
+            $employeeQuery->where('employees.company_id', $company_id);
+        }
+        $data = $employeeQuery->orderBy('employees.last_name', 'ASC')
         ->orderBy('employees.first_name', 'ASC')
         ->findAll();
 

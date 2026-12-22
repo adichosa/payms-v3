@@ -10,6 +10,8 @@ use CodeIgniter\Router\RouteCollection;
 
 $routes->get('/', 'Home::index', ['filter' => 'auth']);
 $routes->get('/login', 'Login::index');
+$routes->get('/login/setup/(:segment)', 'Login::setup/$1');
+$routes->post('/login/setup', 'Login::completeSetup', ['filter' => 'csrf']);
 $routes->post('/login/auth', 'Login::auth');
 $routes->get('/login/hash', 'Login::test');
 $routes->get('/logout', 'Login::logout');
@@ -31,6 +33,9 @@ $routes->group('performance_eval', ['filter' => 'auth'], function ($routes) {
     $routes->post('submit/(:num)', 'PerformanceEval::submit/$1', ['filter' => 'csrf']);
     $routes->post('acknowledge/(:num)', 'PerformanceEval::acknowledge/$1', ['filter' => 'csrf']);
     $routes->post('close/(:num)', 'PerformanceEval::close/$1', ['filter' => 'csrf']);
+    $routes->get('rankings', 'PerformanceEval::rankings');
+    $routes->get('rankings/(:num)', 'PerformanceEval::ranking/$1');
+    $routes->post('rankings/create', 'PerformanceEval::createRanking', ['filter' => 'csrf']);
 });
 
 $routes->group('trainings', ['filter' => 'auth'], function ($routes) {
@@ -44,6 +49,8 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->get('edit/(:num)', 'Employee::edit/$1');
     $routes->get('photo/(:segment)', 'Employee::photo/$1');
     $routes->post('update/(:num)', 'Employee::update/$1');
+    $routes->post('account/(:num)/setup', 'Employee::manageLogin/$1', ['filter' => 'csrf']);
+    $routes->post('account/(:num)/deactivate', 'Employee::deactivateLogin/$1', ['filter' => 'csrf']);
     $routes->get('delete/(:num)', 'Employee::delete/$1');
     
     $routes->post('search', 'Employee::search');
@@ -101,10 +108,10 @@ $routes->group('positions', ['filter' => 'auth'],function ($routes) {
 $routes->group('holidays', ['filter' => 'auth'],function ($routes) {
     $routes->get('/', 'Holiday::index');
     $routes->get('create', 'Holiday::create');
-    $routes->post('store', 'Holiday::store');
+    $routes->post('store', 'Holiday::store', ['filter' => 'csrf']);
     $routes->get('edit/(:num)', 'Holiday::edit/$1');
-    $routes->post('update/(:num)', 'Holiday::update/$1');
-    $routes->get('delete/(:num)', 'Holiday::delete/$1');    
+    $routes->post('update/(:num)', 'Holiday::update/$1', ['filter' => 'csrf']);
+    $routes->post('delete/(:num)', 'Holiday::delete/$1', ['filter' => 'csrf']);
     $routes->post('search', 'Holiday::search');
     
 });
@@ -154,7 +161,7 @@ $routes->group('users', ['filter' => 'auth'], function($routes) {
     $routes->get('edit/(:num)', 'Users::edit/$1');
     $routes->post('update/(:num)', 'Users::update/$1');
     $routes->get('delete/(:num)', 'Users::delete/$1');
-    $routes->post('search', 'users::search');
+    $routes->match(['get', 'post'], 'search', 'Users::search');
 
     $routes->get('get-users', 'Users::getUsers');
     $routes->get('get-workers', 'Users::getWorkers');
@@ -175,6 +182,7 @@ $routes->group('selfies', ['filter' => 'auth'], function($routes) {
 
 $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Leaves::index');
+    $routes->get('balances', 'Leaves::balances');
     $routes->get('create', 'Leaves::create');
     $routes->post('store', 'Leaves::store');
     $routes->get('edit/(:num)', 'Leaves::edit/$1');

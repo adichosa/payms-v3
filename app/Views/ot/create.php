@@ -194,7 +194,7 @@
                                             <div class="mb-3">
                                             <label for="status" class="form-label">Status</label>
                                             <select class="form-select" id="status" name="status">
-                                                <?php if(session()->get('role_id')==1 || session()->get('role_id')==4){  ?>
+                                                <?php if(isAdminUser()){  ?>
                                                 <option selected disabled>Choose...</option>
                                                 <option value="approved">Approved</option>
                                                 <option value="not approved">Not Approved</option>

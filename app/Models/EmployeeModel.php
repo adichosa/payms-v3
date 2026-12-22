@@ -27,30 +27,25 @@ class EmployeeModel extends Model
 
     public function search($searchTerm = '')
     {
-        if (!empty($searchTerm)) {           
-            $company_id = session()->get('company_id');
-            return $this->select('employees.*')
-                ->where(['employees.company_id'=>$company_id])
-                ->like('employees.last_name', $searchTerm)        
-                ->orLike('companies.company_code', $searchTerm)            
+        $builder = $this->select('employees.*')
+            ->join('employee_employment_details', 'employee_employment_details.employee_id=employees.id', 'LEFT')
+            ->join('companies', 'companies.id=employees.company_id', 'LEFT');
+
+        if (! isSuperAdmin()) {
+            $builder->where('employees.company_id', session()->get('company_id'));
+        }
+
+        if (! empty($searchTerm)) {
+            $builder->groupStart()
+                ->like('employees.last_name', $searchTerm)
+                ->orLike('companies.company_code', $searchTerm)
                 ->orLike('employees.first_name', $searchTerm)
                 ->orLike('employee_employment_details.date_hired', $searchTerm)
                 ->orLike('employees.employee_no', $searchTerm)
-                ->join('employee_employment_details','employee_employment_details.employee_id=employees.id','LEFT')
-                ->join('companies','companies.id=employees.company_id','LEFT')                
-                ->orderBy('employees.last_name', 'ASC')
-                ->orderBy('employees.first_name', 'ASC');
-        }else{
-            $company_id = session()->get('company_id');
-            
-            return $this->select('employees.*')
-            ->where(['employees.company_id'=>$company_id])                
-            ->join('employee_employment_details','employee_employment_details.employee_id=employees.id','LEFT')
-            ->join('companies','companies.id=employees.company_id','LEFT')
-            ->orderBy('employees.last_name', 'ASC')
-            ->orderBy('employees.first_name', 'ASC');
-          
+                ->groupEnd();
         }
-        return $this; // No search term, return all records
+
+        return $builder->orderBy('employees.last_name', 'ASC')
+            ->orderBy('employees.first_name', 'ASC');
     }
 }

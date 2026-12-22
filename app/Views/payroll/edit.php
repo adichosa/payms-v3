@@ -6,6 +6,29 @@
     color: #aaa;
 }
 
+.dtr-card {
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+#timesheetTable thead th {
+    background: #f4f6f8;
+    white-space: nowrap;
+}
+
+#timesheetTable .time-cell {
+    min-width: 5.5rem;
+    text-align: center;
+    background-color: #fffdf3;
+    cursor: text;
+}
+
+#timesheetTable .time-cell:focus {
+    outline: 2px solid #86b7fe;
+    outline-offset: -2px;
+    background-color: #fff;
+}
+
 #cellMenu {
     min-width: 160px;
     border-radius: 10px;
@@ -26,12 +49,10 @@
 
 <?= $this->section('content') ?>
 
-<button id="fab-bottom">↓</button>
+<button id="fab-bottom" class="dtr-scroll-fab" type="button" aria-label="Scroll to bottom" title="Scroll to bottom">↓</button>
 <input type="hidden" id="payroll_id" value="<?= $payroll_id?>">
 
-<div class="row payroll"></div>
-
-<?=view('payroll/tab',['result'=>$result]);?>
+<?=view('payroll/tab',['result'=>$result, 'is_edit' => true]);?>
 
 <?= $this->endSection() ?>
 
@@ -47,6 +68,63 @@ $(document).ready(function()
     let allowClose = false;
     let payrollId = $('#payroll_id').val(); 
     let selectedCell = null;
+    let payrollCsrfHash = <?= json_encode(csrf_hash()) ?>;
+    const refreshPayrollCsrfHash = function(response) {
+      if (response && response.csrf_hash) payrollCsrfHash = response.csrf_hash;
+    };
+
+    $.ajaxSetup({
+      beforeSend: function(xhr, settings) {
+        if (String(settings.type).toUpperCase() === 'POST') {
+          xhr.setRequestHeader('<?= esc(config('Security')->headerName) ?>', payrollCsrfHash);
+        }
+      },
+      complete: function(xhr) {
+        refreshPayrollCsrfHash(xhr.responseJSON);
+      }
+    });
+
+    function setDtrDirtyState(isDirty) {
+      $('.btnSave').prop('disabled', !isDirty);
+      const $next = $('.next-summary');
+      $next.toggleClass('disabled', isDirty)
+        .attr('aria-disabled', isDirty ? 'true' : 'false')
+        .attr('tabindex', isDirty ? '-1' : '0');
+    }
+    function updateDtrRowAttention($row) {
+      const hasPunch = function(value) {
+        const time = String(value || '').trim();
+        return time !== '' && time !== '00:00' && time !== '00:00:00';
+      };
+      const toMinutes = function(value) {
+        const parts = String(value || '').trim().split(':');
+        return Number(parts[0]) * 60 + Number(parts[1] || 0);
+      };
+      let hasMissingPunch = false;
+      let hasInvalidOrder = false;
+      [['.am-in', '.am-out'], ['.pm-in', '.pm-out']].forEach(function(pair) {
+        const clockIn = $row.find(pair[0]).text();
+        const clockOut = $row.find(pair[1]).text();
+        const hasIn = hasPunch(clockIn);
+        const hasOut = hasPunch(clockOut);
+        if (!hasIn || !hasOut) hasMissingPunch = true;
+        if (hasIn && hasOut && toMinutes(clockOut) <= toMinutes(clockIn)) hasInvalidOrder = true;
+      });
+      $row.toggleClass('table-warning', hasMissingPunch && !hasInvalidOrder)
+        .toggleClass('table-danger', hasInvalidOrder)
+        .toggleClass('dtr-missing-punch', hasMissingPunch && !hasInvalidOrder)
+        .toggleClass('dtr-invalid-time', hasInvalidOrder)
+        .attr('title', hasInvalidOrder
+          ? 'Clock-out time is not after its clock-in time.'
+          : (hasMissingPunch ? 'One or more clock-in or clock-out times are missing.' : ''));
+    }
+    $(document).on('click', '.next-summary[aria-disabled="true"]', function(event) {
+      event.preventDefault();
+    });
+    $(document).on('input', '#timesheetTable .time-cell', function() {
+      setDtrDirtyState(true);
+      updateDtrRowAttention($(this).closest('tr'));
+    });
 
     $('#page-loader').hide(); 
     $('#company_id').select2({
@@ -84,19 +162,6 @@ $(document).ready(function()
     });
  
     
-    <?php if(!session()->get('payroll')){?>
-      $('#myModal').modal('show');
-    <?php }else{?>
-      <?php if(session()->get('dont-save')){ ?>
-        console.log('Retreive only');
-        retreive_dtr();
-      <?php }else{?>
-        console.log('Generate');
-        generate_dtr(session()->get('payroll')['id']);
-      <?php }?>
-    <?php }?>
-    
-
     $('#myModal').on('hide.bs.modal', function (e) {
       if (allowClose) {
             allowClose = false; // reset
@@ -216,11 +281,6 @@ $(document).ready(function()
     });
 
 
-    $(document).on('mouseleave', '#timesheetTable tr', function () {
-      let $row = $(this).closest('tr');
-      $row.removeClass('table-warning');
-    });
-
     $(document).on('input', '.am-in, .am-out, .pm-in, .pm-out', function () {
       re_compute($(this).closest('tr'));
     });
@@ -257,9 +317,9 @@ $(document).ready(function()
 
       console.log('Re-compute');
       let logs=[];
-       $(".btnSave").prop("disabled", true);
+       setDtrDirtyState(true);
+      updateDtrRowAttention($row);
 
-      $row.addClass('table-warning');
       logs.push({
         employee_no: $row.find('.employee-no').text(),
         am_in: $row.find('.am-in').text(),
@@ -300,74 +360,6 @@ $(document).ready(function()
     }
 
 
-    function generate_dtr(payroll_id){
-
-      // $('#page-loader').removeClass('d-none'); // show
-      console.log('generate_dtr',payroll_id);
-      $.ajax({
-            url: "<?= base_url('payroll/generate'); ?>",
-            type: "POST",
-            // contentType: "application/json",
-            data: {
-                payroll_id: payroll_id
-                
-            },
-            success: function(res) {
-
-                // $('#page-loader').addClass('d-none');    // hide 
-                console.log("generate_dtr",res);
-                if (res.status === 'success') {
-                    
-                  // console.log("Payroll",res);
-                  
-                  // $(".payroll").html(res.period);
-                  retreive_dtr();                
-                
-                } else {
-                  alert('Save failed. '+ res.msg);
-                }
-                
-                
-              
-            }
-      });
-    }
-
-    function retreive_dtr(){
-
-      $('.payroll').html('<div id="page-loader" class="d-flex flex-column justify-content-center align-items-center d-none">'+
-          '<div class="spinner-border text-dark mb-2" role="status"></div>'+
-          '<span>Loading...</span>'+
-          '</div>');
-      
-      $.ajax({
-            url: "<?= base_url('payroll/retreive'); ?>",
-            method: "POST",
-            // contentType: "application/json",
-            // data: JSON.stringify(payroll),
-            success: function(res) {
-
-                // $('#page-loader').addClass('d-none');    // hide 
-                // console.log("res",res);
-                if (res.status === 'success') {
-                    
-                  console.log("retreive_dtr",res);
-                  
-                  $(".payroll").html(res.period);                
-                
-                } else {
-                  alert('Save failed. '+ res.msg); 
-                  $(".payroll").html('');
-                }
-                
-                
-              
-            }
-      });
-    }
-
-  
-
     // $(window).on('load', function () {
     //   $('#page-loader').fadeOut();
     // });
@@ -407,11 +399,13 @@ $(document).ready(function()
       if (!e.target || !e.target.classList) return;
         if (!e.target.classList.contains('time-cell')) return;
 
-        const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+        const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/;
 
         if (!timeRegex.test(e.target.innerText.trim())) {
             // alert('Invalid time format. Use HH:MM');
             e.target.innerText = ''; // fallback value
+            setDtrDirtyState(true);
+            updateDtrRowAttention($(e.target).closest('tr'));
         }
     }, true);
 
@@ -475,6 +469,7 @@ $(document).ready(function()
               contentType: "application/json",
               data: JSON.stringify(data),
               success: function(res) {
+                  refreshPayrollCsrfHash(res);
 
 
                   // console.log("res",res);
@@ -485,11 +480,17 @@ $(document).ready(function()
                   
 
                     alert('Changes saved successfully.');
+                    setDtrDirtyState(false);
                   } else {
                       alert('Save failed. '+ res.msg);
+                      setDtrDirtyState(true);
                   }
 
-                  $(".btnSave").prop("disabled", false);
+              },
+              error: function(xhr) {
+                  refreshPayrollCsrfHash(xhr.responseJSON);
+                  alert('Save failed. ' + (xhr.responseJSON?.msg || 'DTR changes could not be saved. Please try again.'));
+                  setDtrDirtyState(true);
               }
           });
           console.log('Data', data);
@@ -598,6 +599,9 @@ $(document).ready(function()
     $(document).on("click", ".dropdown-item", function () {
       const action = $(this).data("action");
 
+      if (!selectedCell) return;
+      setDtrDirtyState(true);
+
       const $row = selectedCell.closest("tr");
       let vtext = selectedCell.text();
       console.log(vtext);
@@ -605,8 +609,6 @@ $(document).ready(function()
       if (vtext == ""){
 
       }
-
-      if (!selectedCell) return;
 
       if (action === "am-in") {            
         $row.find(".am-in").text(vtext);
@@ -624,6 +626,7 @@ $(document).ready(function()
         $row.find(".pm-out").text(vtext);
       }
       selectedCell.text('');
+      updateDtrRowAttention($row);
 
 
       if (action === "auto-fill") {
@@ -647,15 +650,9 @@ $(document).ready(function()
     });
 
 
-    document.getElementById('fab-bottom').onclick = () => {
-      window.scrollTo({
-          top: document.body.scrollHeight,
-          behavior: 'smooth'
-      });
-
-
-    };
-
+    document.getElementById('fab-bottom').addEventListener('click', function() {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    });
 });
 
 

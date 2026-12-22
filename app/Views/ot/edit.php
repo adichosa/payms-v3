@@ -194,13 +194,13 @@
                                             <div class="mb-3">
                                             <label for="status" class="form-label">Status</label>
                                             <select class="form-select" id="status" name="status">
-                                                <?php if((session()->get('role_id')==1 || session()->get('role_id')==4
+                                                <?php if((isAdminUser()
                                                 || ($ot['status']=="approved")
                                                 ||($ot['status']=="not approved"))){  ?>
 
                                                     <option selected disabled>Choose...</option>
                                                     <option value="approved" <?=($ot['status']=="approved")?'selected':''?>>Approved</option>
-                                                    <?php if (session()->get('role_id')==1 || session()->get('role_id')==4){?>
+                                                    <?php if (isAdminUser()){?>
                                                         <option value="not approved" <?=($ot['status']=="not approved")?"selected":""?>>Not Approved</option>
                                                         <option value="pending" <?=($ot['status']=="pending")?"selected":""?>>Pending</option>
                                                     <?php }?>

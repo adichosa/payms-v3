@@ -8,8 +8,17 @@
             <div class="text-secondary small">Review performance, share feedback, and record employee acknowledgment.</div>
         </div>
         <?php if (hasPageAccess('Performance Eval', 'write')): ?>
-            <a href="<?= base_url('performance_eval/create') ?>" class="btn btn-primary">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New Evaluation
+            <div class="d-flex flex-wrap gap-2">
+                <a href="<?= base_url('performance_eval/rankings') ?>" class="btn btn-outline-primary">
+                    <i class="bi bi-trophy me-1" aria-hidden="true"></i> Employee Rankings
+                </a>
+                <a href="<?= base_url('performance_eval/create') ?>" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New Evaluation
+                </a>
+            </div>
+        <?php else: ?>
+            <a href="<?= base_url('performance_eval/rankings') ?>" class="btn btn-outline-primary">
+                <i class="bi bi-trophy me-1" aria-hidden="true"></i> Employee Rankings
             </a>
         <?php endif; ?>
     </div>

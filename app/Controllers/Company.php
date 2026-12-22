@@ -147,6 +147,10 @@ class Company extends Controller
 
     public function setCompany()
     {
+        if (! isSuperAdmin()) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error']);
+        }
+
         $value = $this->request->getPost('selected_id');
 
         if (!$value) {
@@ -156,7 +160,11 @@ class Company extends Controller
         }
 
         $company = $this->companyModel->find($value);
+        if (! $company) {
+            return $this->response->setStatusCode(404)->setJSON(['status' => 'error']);
+        }
         session()->set('company', $company);
+        session()->set('company_id', (int) $company['id']);
 
         return $this->response->setJSON([
             'status' => 'success',

@@ -233,13 +233,13 @@
                                             <div class="mb-3">
                                             <label for="employee" class="form-label">Leave Status</label>
                                             <select class="form-select" id="leave_status" name="leave_status">
-                                                <?php if((session()->get('role_id')==1 || session()->get('role_id')==4
+                                                <?php if((isAdminUser()
                                                 || ($leave['leave_status']=="approved")
                                                 ||($leave['leave_status']=="not approved"))){  ?>
                                                     <option selected disabled>Choose...</option>
                                                     <option value="approved" <?=($leave['leave_status']=="approved")?"selected":""?>>Approved</option>
                                                     
-                                                    <?php if (session()->get('role_id')==1 || session()->get('role_id')==4){?>
+                                                    <?php if (isAdminUser()){?>
                                                         <option value="not approved" <?=($leave['leave_status']=="not approved")?"selected":""?>>Not Approved</option>
                                                         <option value="pending" <?=($leave['leave_status']=="pending")?"selected":""?>>Pending</option>
                                                     <?php }?>

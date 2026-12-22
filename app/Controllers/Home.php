@@ -19,7 +19,7 @@ class Home extends BaseController
     public function index(): string
     {
         $data['page_name'] = "Dashboard";
-        if(session()->get('role_id')==1 || session()->get('role_id')==4){  
+        if(isAdminUser()){
             $data['title'] = 'Dashboard';
             $data['analytics'] = $this->dashboardAnalytics();
             return view('dashboard', $data);
@@ -32,10 +32,9 @@ class Home extends BaseController
     private function dashboardAnalytics(): array
     {
         $db = \Config\Database::connect();
-        $roleId = (int) session()->get('role_id');
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
-        $scopeCompany = static function ($builder, string $column) use ($roleId, $companyId) {
-            if ($roleId !== 4) {
+        $scopeCompany = static function ($builder, string $column) use ($companyId) {
+            if (! isCompanyWideAdmin()) {
                 $builder->where($column, $companyId);
             }
             return $builder;

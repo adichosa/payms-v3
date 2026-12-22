@@ -3,6 +3,41 @@ use App\Models\rirdispenseFifoModel;
 use App\Models\stockcarddetailModel;
 
 if (!function_exists('GotAccess')) {
+    function isSuperAdmin(): bool
+    {
+        return strtolower(trim((string) session()->get('email'))) === 'admin@example.com';
+    }
+
+    function isAdminUser(): bool
+    {
+        return isSuperAdmin() || in_array((int) session()->get('role_id'), [1, 4], true);
+    }
+
+    function isCompanyWideAdmin(): bool
+    {
+        return isSuperAdmin();
+    }
+
+    function employeeIsInCurrentCompany(int $employeeId): bool
+    {
+        if ($employeeId <= 0) {
+            return false;
+        }
+        if (isSuperAdmin()) {
+            return (new \App\Models\EmployeeModel())->find($employeeId) !== null;
+        }
+
+        $companyId = (int) session()->get('company_id');
+        if ($companyId <= 0) {
+            return false;
+        }
+
+        return (new \App\Models\EmployeeModel())
+            ->where('id', $employeeId)
+            ->where('company_id', $companyId)
+            ->countAllResults() > 0;
+    }
+
     function normalizeAccessFormName(string $form): string
     {
         $aliases = [
@@ -42,7 +77,7 @@ if (!function_exists('GotAccess')) {
 
     function hasPageAccess(string $form, string $operation = 'read'): bool
     {
-        if (in_array((int) session()->get('role_id'), [1, 4], true)) {
+        if (isAdminUser()) {
             return true;
         }
 

@@ -93,7 +93,11 @@ class Ca extends Controller
     {
         $data['title'] = 'New Cash Advance';
         $data['page_name'] = 'CA';
-        $data['employees'] = $this->employeeModel->findAll();       
+        $employeeQuery = $this->employeeModel;
+        if (! isSuperAdmin()) {
+            $employeeQuery->where('company_id', (int) session()->get('company_id'));
+        }
+        $data['employees'] = $employeeQuery->findAll();
 
         return view('ca/create', $data);
     }    
@@ -102,6 +106,9 @@ class Ca extends Controller
     {  
         $data=  $this->request->getJSON(); 
         // dd($data);
+        if (! employeeIsInCurrentCompany((int) $this->getValueByName($data, 'employee_name'))) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'msg' => 'Employee is outside your company.']);
+        }
           
         $this->caModel->save([
             'date_issued'                       => date('Y-m-d',strtotime($this->getValueByName($data, 'date_issued'))),
@@ -121,6 +128,9 @@ class Ca extends Controller
     {
         $data['title']                  = 'Edit Cash Advance';
         $data['ca']                     = $this->caModel->find($id);    
+        if (! $data['ca'] || ! employeeIsInCurrentCompany((int) $data['ca']['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Cash advance not found');
+        }
         
         $data['ca']['employee']         =  $this->employeeModel->find( @$data['ca']['employee_id']);  
         $data['ca']['supervisor']       =  $this->employeeModel->find( @$data['ca']['supervisor']);  
@@ -136,6 +146,11 @@ class Ca extends Controller
     public function update($id)
     {
         $data=  $this->request->getJSON(); 
+        $ca = $this->caModel->find((int) $id);
+        if (! $ca || ! employeeIsInCurrentCompany((int) $ca['employee_id'])
+            || ! employeeIsInCurrentCompany((int) $this->getValueByName($data, 'employee_name'))) {
+            return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Cash advance not found.']);
+        }
        
         $this->caModel->update($id, [
             'date_issued'                       => date('Y-m-d',strtotime($this->getValueByName($data, 'date_issued'))),
@@ -151,6 +166,10 @@ class Ca extends Controller
 
     public function delete($id)
     {
+        $ca = $this->caModel->find((int) $id);
+        if (! $ca || ! employeeIsInCurrentCompany((int) $ca['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Cash advance not found');
+        }
         $this->caModel->delete($id);        
 
         return redirect()->to(base_url('/ca'))->with('success', 'Cash Advance entry deleted successfully');
@@ -167,6 +186,9 @@ class Ca extends Controller
         $employeeModel = new EmployeeModel();
 
         if ($emp_id) {
+            if (! employeeIsInCurrentCompany((int) $emp_id)) {
+                return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'msg' => 'Employee not found.']);
+            }
             $data = $employeeModel  
             ->select('employees.*,departments.name AS dep_name,positions.name AS pos_name, 
             CONCAT(e_supervisor.last_name,", ", e_supervisor.first_name, " ",e_supervisor.middle_name) AS supervisor')  
@@ -177,7 +199,11 @@ class Ca extends Controller
             ->where(['employees.id'=> $emp_id])
             ->findAll()[0];
         } else {
-            $data = $employeeModel         
+            $employeeQuery = $employeeModel;
+            if (! isSuperAdmin()) {
+                $employeeQuery->where('company_id', (int) session()->get('company_id'));
+            }
+            $data = $employeeQuery
             // ->orderBy('rs_no', 'ASC')
             ->findAll();
         }

@@ -429,12 +429,24 @@ class Employee extends Controller
             ]);
 
             $setupUrl = base_url('login/setup/' . $token);
-            $emailService = service('email');
-            $emailService->clear();
-            $emailService->setTo($email);
-            $emailService->setSubject('Set up your PayMS account');
-            $emailService->setMessage("Hello {$account['fullname']},\n\nHR has enabled PayMS login access for you. Use the one-time link below within one hour to choose your password:\n\n{$setupUrl}\n\nIf you did not expect this message, contact your HR administrator.");
-            if (! $emailService->send()) {
+            $subject = 'Set up your PayMS account';
+            $message = implode("\n", [
+                'Hello ' . $account['fullname'] . ',',
+                '',
+                'HR has enabled PayMS login access for you.',
+                'Use the one-time link below within one hour to choose your password:',
+                '',
+                $setupUrl,
+                '',
+                'If you did not expect this message, contact your HR administrator.',
+            ]);
+            $headers = [
+                'MIME-Version: 1.0',
+                'Content-Type: text/plain; charset=UTF-8',
+                'From: PayMS <noreply@tickageek.store>',
+            ];
+            if (! mail($email, $subject, $message, implode("\r\n", $headers))) {
+                log_message('error', 'PayMS employee setup email failed: PHP mail() returned false.');
                 throw new \RuntimeException('The setup email could not be sent. Check the configured email service; no account change was saved.');
             }
             if ($db->transStatus() === false) {

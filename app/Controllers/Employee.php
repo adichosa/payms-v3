@@ -443,7 +443,7 @@ class Employee extends Controller
             $headers = [
                 'MIME-Version: 1.0',
                 'Content-Type: text/plain; charset=UTF-8',
-                'From: PayMS <noreply@tickageek.store>',
+                'From: PayMS <payms@2k7.2d9.mytemp.website>',
             ];
             if (! mail($email, $subject, $message, implode("\r\n", $headers))) {
                 log_message('error', 'PayMS employee setup email failed: PHP mail() returned false.');

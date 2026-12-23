@@ -183,13 +183,15 @@ class Login extends BaseController
         if (! preg_match('/^[a-f0-9]{64}$/', $token)) {
             return null;
         }
-        return Database::connect()->table('employee_login_setup_tokens AS tokens')
+        $row = Database::connect()->table('employee_login_setup_tokens AS tokens')
             ->select('tokens.id, tokens.user_id, users.email')
             ->join('users', 'users.id = tokens.user_id')
             ->where('tokens.token_hash', hash('sha256', $token))
             ->where('tokens.used_at', null)
             ->where('tokens.expires_at >', date('Y-m-d H:i:s'))
-            ->first();
+            ->get()
+            ->getRowArray();
+        return $row ?: null;
     }
 
 

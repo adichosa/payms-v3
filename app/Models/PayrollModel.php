@@ -12,7 +12,7 @@ class PayrollModel extends Model
     protected $allowedFields = [
         'id', 'company_id','date_created',
         'from', 'to', 'payroll_type',
-        'include_contributions', 'selected_employee_ids', 'dtr_generated', 'net', 'status',
+        'include_contributions', 'selected_contributions', 'selected_employee_ids', 'dtr_generated', 'net', 'status',
         'created_at','created_by','modified_by','modified_at'
     ];
 

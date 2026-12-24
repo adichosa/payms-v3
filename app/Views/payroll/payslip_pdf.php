@@ -4,13 +4,14 @@
     <meta charset="utf-8">
     <title>Payroll Payslips</title>
     <style>
-        @page { size: letter portrait; margin: 0.16in; }
+        @page { size: <?= ! empty($four_per_page) ? 'letter portrait' : '4.25in 5.5in' ?>; margin: 0.08in; }
         * { box-sizing: border-box; }
-        body { color: #111; font-family: DejaVu Sans, sans-serif; font-size: 4.8pt; line-height: 1; margin: 0; }
+        body { color: #111; font-family: DejaVu Sans, sans-serif; font-size: 4.4pt; line-height: 1; margin: 0; }
         .page { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .page > tbody > tr > td { padding: 0; vertical-align: top; }
-        .page > tbody > tr + tr > td { padding-top: 30px; }
-        .slip { border: 1px solid #222; padding: 0.045in 0.08in; }
+        .page.four-up > tbody > tr { page-break-inside: avoid; break-inside: avoid; }
+        .slot { width: 50%; padding: 0.045in 0.09in; vertical-align: top; page-break-inside: avoid; break-inside: avoid; }
+        .page.single .slot { width: 100%; }
+        .slip { border: 1px solid #222; padding: 0.04in 0.055in; page-break-inside: avoid; break-inside: avoid; }
         .heading { text-align: center; padding-bottom: 1px; margin-bottom: 1px; border-bottom: 1px solid #222; }
         .company { font-size: 6pt; font-weight: bold; text-transform: uppercase; }
         .title { font-size: 6pt; font-weight: bold; margin-top: 0; }
@@ -21,34 +22,39 @@
         .summary td { padding: 0.25px 2px; }
         .summary .section td { background: #eee; border-top: 1px solid #222; border-bottom: 1px solid #222; font-weight: bold; text-align: center; letter-spacing: .3px; }
         .summary .columns td { font-weight: bold; border-bottom: 1px solid #777; }
-        .summary .label { width: 52%; padding-left: 8px; }
-        .summary .hours { width: 19%; text-align: center; }
-        .summary .amount { width: 29%; text-align: right; white-space: nowrap; }
+        .summary .label { width: 70%; padding-left: 8px; }
+        .summary .amount { width: 30%; text-align: right; white-space: nowrap; }
         .summary .total td { border-top: 1px solid #555; font-weight: bold; }
         .summary .net td { border-top: 1px solid #222; border-bottom: 2px double #222; font-weight: bold; padding-top: 1px; padding-bottom: 1px; }
-        .details { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 1px; font-size: 4.4pt; }
-        .details td { border: 1px solid #888; padding: 0.15px 2px; }
+        .details { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 1px; font-size: 3.9pt; }
+        .details td { border: 1px solid #888; padding: 0.1px 1px; }
         .details .section td { background: #eee; border-color: #222; text-align: center; font-weight: bold; }
         .details .head td { font-weight: bold; }
         .details .right { text-align: right; }
         .details .center { text-align: center; }
-        .signature { margin-top: 1px; }
-        .signature-line { display: inline-block; width: 32%; border-bottom: 1px solid #222; height: 5px; }
-        .spacer { display: inline-block; width: 4%; }
+        .signature { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 4px; }
+        .signature td { padding: 0 0.06in; vertical-align: top; text-align: center; }
+        .signature .received-field { width: 68%; }
+        .signature .date-field { width: 32%; }
+        .signature-space { height: 0.28in; border-bottom: 1px solid #222; margin-bottom: 2px; }
+        .signature-caption { font-size: 4pt; }
     </style>
 </head>
 <body>
 <?php
 $money = static function ($value): string {
     $value = (float) $value;
-    return $value < 0 ? '(' . number_format(abs($value), 2) . ')' : ($value == 0.0 ? '-' : number_format($value, 2));
+    return $value < 0
+        ? '₱ (' . number_format(abs($value), 2) . ')'
+        : '₱ ' . ($value == 0.0 ? '-' : number_format($value, 2));
 };
-$pages = array_chunk($payslips, ! empty($four_per_page) ? 2 : 1);
+$pages = array_chunk($payslips, ! empty($four_per_page) ? 4 : 1);
 ?>
 <?php foreach ($pages as $pageIndex => $page): ?>
-    <table class="page" style="<?= $pageIndex < count($pages) - 1 ? 'page-break-after: always;' : '' ?>"><tbody>
-    <?php foreach ($page as $payslip): $amounts = $payslip['amounts']; ?>
-        <tr><td>
+    <table class="page <?= ! empty($four_per_page) ? 'four-up' : 'single' ?>" style="<?= $pageIndex < count($pages) - 1 ? 'page-break-after: always;' : '' ?>"><tbody>
+    <?php foreach (array_chunk($page, ! empty($four_per_page) ? 2 : 1) as $row): ?><tr>
+    <?php foreach ($row as $payslip): $amounts = $payslip['amounts']; ?>
+        <td class="slot">
             <div class="slip">
                 <div class="heading">
                     <div class="company"><?= esc($payslip['company_name']) ?></div>
@@ -58,56 +64,81 @@ $pages = array_chunk($payslips, ! empty($four_per_page) ? 2 : 1);
                 <div class="employee">Employee: <strong><?= esc($payslip['employee_name']) ?></strong></div>
 
                 <table class="summary">
-                    <tr class="section"><td colspan="3">EARNINGS</td></tr>
-                    <tr class="columns"><td class="label">Earning Type</td><td class="hours">No. of Hours</td><td class="amount">Amount</td></tr>
-                    <tr><td class="label">Basic Pay</td><td class="hours">-</td><td class="amount"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
-                    <tr><td class="label">Hazard Pay Frontliner</td><td class="hours">-</td><td class="amount">-</td></tr>
-                    <tr><td class="label">Legal Holiday</td><td class="hours">-</td><td class="amount"><?= esc($money($amounts['holiday'])) ?></td></tr>
-                    <tr><td class="label">Technical Allowance</td><td class="hours">-</td><td class="amount">-</td></tr>
-                    <tr><td class="label">Other Allowance</td><td class="hours">-</td><td class="amount"><?= esc($money($amounts['allowances'])) ?></td></tr>
-                    <tr><td class="label">Retro</td><td class="hours">-</td><td class="amount">-</td></tr>
-                    <tr class="total"><td colspan="2">Total Earnings</td><td class="amount"><?= esc($money($amounts['gross_pay'])) ?></td></tr>
-                    <tr class="section"><td colspan="3">DEDUCTIONS</td></tr>
-                    <tr class="columns"><td class="label">Deduction Type</td><td class="hours">No. of Hours</td><td class="amount">Amount</td></tr>
-                    <tr><td class="label">Pag-ibig Prem</td><td class="hours">-</td><td class="amount"><?= esc($money($amounts['pagibig'])) ?></td></tr>
-                    <tr><td class="label">PhilHlth Prem</td><td class="hours">-</td><td class="amount"><?= esc($money($amounts['philhealth'])) ?></td></tr>
-                    <tr><td class="label">SSS Prem</td><td class="hours">-</td><td class="amount"><?= esc($money($amounts['sss'])) ?></td></tr>
-                    <tr class="total"><td colspan="2">Other Deductions (Loans, Advances, Tax)</td><td class="amount"><?= esc($money($amounts['advances'] + $amounts['pagibig_loan'] + $amounts['sss_loan'] + $amounts['withholding_tax'])) ?></td></tr>
-                    <tr class="net"><td colspan="2">NET PAY</td><td class="amount"><?= esc($money($amounts['net_pay'])) ?></td></tr>
+                    <tr class="section"><td colspan="2">EARNINGS</td></tr>
+                    <tr class="columns"><td class="label">Earning Type</td><td class="amount">Amount</td></tr>
+                    <tr><td class="label">Basic Pay</td><td class="amount"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
+                    <tr><td class="label">Holiday Pay</td><td class="amount"><?= esc($money($amounts['holiday'])) ?></td></tr>
+                    <tr><td class="label">Allowance</td><td class="amount"><?= esc($money($amounts['allowances'])) ?></td></tr>
+                    <tr><td class="label">Retro</td><td class="amount"><?= esc($money($amounts['retro'])) ?></td></tr>
+                    <tr class="total"><td>Total Earnings</td><td class="amount"><?= esc($money($amounts['gross_pay'])) ?></td></tr>
+                    <tr class="section"><td colspan="2">DEDUCTIONS</td></tr>
+                    <tr class="columns"><td class="label">Deduction Type</td><td class="amount">Amount</td></tr>
+                    <tr><td class="label">Pag-ibig</td><td class="amount"><?= esc($money($amounts['pagibig'])) ?></td></tr>
+                    <tr><td class="label">PhilHealth</td><td class="amount"><?= esc($money($amounts['philhealth'])) ?></td></tr>
+                    <tr><td class="label">SSS</td><td class="amount"><?= esc($money($amounts['sss'])) ?></td></tr>
+                    <tr><td class="label">Loans</td><td class="amount"><?= esc($money($amounts['pagibig_loan'] + $amounts['sss_loan'])) ?></td></tr>
+                    <tr><td class="label">CA</td><td class="amount"><?= esc($money($amounts['advances'])) ?></td></tr>
+                    <tr><td class="label">Withholding Tax</td><td class="amount"><?= esc($money($amounts['withholding_tax'])) ?></td></tr>
+                    <tr class="net"><td>NET PAY</td><td class="amount"><?= esc($money($amounts['net_pay'])) ?></td></tr>
                 </table>
 
                 <table class="details">
                     <tr class="section"><td colspan="4">EARNING DETAILS</td></tr>
-                    <tr class="head"><td>Earning Desc</td><td class="center">No. of Hours</td><td class="right">Hrly Rate</td><td class="right">Amount</td></tr>
-                    <tr><td>Basic Pay</td><td class="center">-</td><td class="right">-</td><td class="right"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
-                    <tr><td>Other Allowance</td><td class="center">-</td><td class="right">-</td><td class="right"><?= esc($money($amounts['allowances'])) ?></td></tr>
+                    <tr class="head"><td colspan="3">Earning Desc</td><td class="right">Amount</td></tr>
+                    <tr><td colspan="3">Basic Pay</td><td class="right"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
+                    <tr><td colspan="3">Allowance</td><td class="right"><?= esc($money($amounts['allowances'])) ?></td></tr>
                     <tr class="head"><td colspan="3" class="right">Total Earnings</td><td class="right"><?= esc($money($amounts['gross_pay'])) ?></td></tr>
                     <tr class="section"><td colspan="4">RETRO EARNINGS</td></tr>
-                    <tr class="head"><td>Date</td><td>No. of Hrs</td><td>Remarks / Retro</td><td class="right">Amount</td></tr>
-                    <tr><td colspan="3">&nbsp;</td><td class="right">-</td></tr>
-                    <tr class="head"><td colspan="3" class="right">Total Retro</td><td class="right">-</td></tr>
+                    <tr class="head"><td>Affected Period</td><td colspan="2">Reason</td><td class="right">Amount</td></tr>
+                    <?php foreach ($payslip['retro_details'] as $retro): ?>
+                        <tr><td><?= esc($retro['affected_from'] . ' – ' . $retro['affected_to']) ?></td><td colspan="2"><?= esc($retro['reason']) ?></td><td class="right"><?= esc($money($retro['amount'])) ?></td></tr>
+                    <?php endforeach; ?>
+                    <?php if ($payslip['retro_details'] === []): ?><tr><td colspan="3">-</td><td class="right"><?= esc($money(0)) ?></td></tr><?php endif; ?>
+                    <tr class="head"><td colspan="3" class="right">Total Retro</td><td class="right"><?= esc($money($amounts['retro'])) ?></td></tr>
                     <tr class="section"><td colspan="4">OVERTIME DETAILS</td></tr>
-                    <tr class="head"><td>OT Date / Desc</td><td class="center">No. of Hrs</td><td class="center">Hrly Rate / OT Rate</td><td class="right">Amount</td></tr>
-                    <tr><td colspan="3">&nbsp;</td><td class="right"><?= esc($money($amounts['overtime'])) ?></td></tr>
+                    <tr class="head"><td>OT Date / Desc</td><td class="center">OT No. of Hours</td><td class="center">OT Rate</td><td class="right">Amount</td></tr>
+                    <?php foreach ($payslip['details']['overtime'] as $overtime): ?>
+                        <tr><td><?= esc(date('M j, Y', strtotime($overtime['date'])) . ' / ' . $overtime['reason']) ?></td><td class="center"><?= esc(number_format($overtime['hours'], 2)) ?></td><td class="right"><?= esc($money($overtime['rate'])) ?></td><td class="right"><?= esc($money($overtime['amount'])) ?></td></tr>
+                    <?php endforeach; ?>
+                    <?php if ($payslip['details']['overtime'] === []): ?><tr><td colspan="3">-</td><td class="right"><?= esc($money($amounts['overtime'])) ?></td></tr><?php endif; ?>
                     <tr class="section"><td colspan="4">LEAVE DETAILS</td></tr>
-                    <tr class="head"><td>Leave Type</td><td>Date Availed</td><td>Availed this Period</td><td>Balance</td></tr>
-                    <tr><td>VL / SL</td><td>-</td><td>-</td><td>-</td></tr>
-                    <tr class="head"><td colspan="4">Leave Balance: Days / Availed This Period / Total Availed / Balance</td></tr>
-                    <tr class="section"><td colspan="4">ALUL DETAILS</td></tr>
+                    <tr class="head"><td>Leave Type</td><td>Date Availed</td><td>No. of Days</td><td>Remaining</td></tr>
+                    <?php foreach (['vl' => 'VL', 'sl' => 'SL'] as $leaveType => $leaveLabel): ?>
+                        <?php if ($payslip['details']['leave'][$leaveType] === []): ?>
+                            <tr><td><?= esc($leaveLabel) ?></td><td>-</td><td class="center">-</td><td class="right"><?= esc(number_format($payslip['details']['leave_remaining'][$leaveType], 2)) ?></td></tr>
+                        <?php else: foreach ($payslip['details']['leave'][$leaveType] as $leave): ?>
+                            <tr><td><?= esc($leaveLabel) ?></td><td><?= esc($leave['date']) ?></td><td class="center"><?= esc(number_format($leave['days'], 2)) ?></td><td class="right"><?= esc(number_format($payslip['details']['leave_remaining'][$leaveType], 2)) ?></td></tr>
+                        <?php endforeach; endif; ?>
+                    <?php endforeach; ?>
+                    <tr class="section"><td colspan="4">ALU</td></tr>
                     <tr class="head"><td>Date</td><td>Description</td><td class="center">No. of Hours</td><td class="right">Amount</td></tr>
-                    <tr><td>-</td><td>Late / Undertime / Absences</td><td class="center">-</td><td class="right"><?= esc($money($amounts['late'] + $amounts['undertime'] + $amounts['absences'])) ?></td></tr>
-                    <tr class="head"><td colspan="3" class="right">Total ALUL</td><td class="right"><?= esc($money($amounts['late'] + $amounts['undertime'] + $amounts['absences'])) ?></td></tr>
-                    <tr class="section"><td colspan="4">LOAN DETAILS &amp; REMITTANCE</td></tr>
-                    <tr class="head"><td>Loan Particulars</td><td>Loan Amt</td><td>Amortization / Payments</td><td class="right">Balance</td></tr>
-                    <tr><td>Pag-ibig / SSS</td><td>-</td><td><?= esc($money($amounts['pagibig_loan'] + $amounts['sss_loan'])) ?> / -</td><td class="right">-</td></tr>
-                    <tr class="head"><td>Remittance</td><td>Government Table</td><td colspan="2">Employee Contribution</td></tr>
-                    <tr><td>Pag-ibig / PhilHealth / SSS</td><td>-</td><td colspan="2"><?= esc($money($amounts['pagibig'])) ?> / <?= esc($money($amounts['philhealth'])) ?> / <?= esc($money($amounts['sss'])) ?></td></tr>
+                    <?php foreach ($payslip['details']['alul'] as $alul): ?>
+                        <tr><td><?= esc($alul['date']) ?></td><td><?= esc($alul['description']) ?></td><td class="center"><?= esc(number_format($alul['hours'], 2)) ?></td><td class="right"><?= esc($money($alul['amount'])) ?></td></tr>
+                    <?php endforeach; ?>
+                    <?php if ($payslip['details']['alul'] === []): ?><tr><td colspan="3">-</td><td class="right">-</td></tr><?php endif; ?>
+                    <tr class="head"><td colspan="3" class="right">Total ALU</td><td class="right"><?= esc($money($amounts['late'] + $amounts['undertime'] + $amounts['absences'])) ?></td></tr>
+                    <tr class="section"><td colspan="4">LOAN DETAILS</td></tr>
+                    <tr class="head"><td>Loan Particulars</td><td>Balance at Start</td><td>Payment This Period</td><td class="right">Remaining Balance</td></tr>
+                    <tr><td>HDMF Loan</td><td><?= esc($money($payslip['loan_balances']['hdmf']['opening'])) ?></td><td><?= esc($money($amounts['pagibig_loan'])) ?></td><td class="right"><?= esc($money($payslip['loan_balances']['hdmf']['balance'])) ?></td></tr>
+                    <tr><td>SSS Loan</td><td><?= esc($money($payslip['loan_balances']['sss']['opening'])) ?></td><td><?= esc($money($amounts['sss_loan'])) ?></td><td class="right"><?= esc($money($payslip['loan_balances']['sss']['balance'])) ?></td></tr>
+                    <tr class="section"><td colspan="4">REMITTANCE</td></tr>
+                    <tr class="head"><td colspan="3">Contribution</td><td class="right">Employee Amount</td></tr>
+                    <tr><td colspan="3">SSS</td><td class="right"><?= esc($money($amounts['sss'])) ?></td></tr>
+                    <tr><td colspan="3">Pag-ibig</td><td class="right"><?= esc($money($amounts['pagibig'])) ?></td></tr>
+                    <tr><td colspan="3">PhilHealth</td><td class="right"><?= esc($money($amounts['philhealth'])) ?></td></tr>
                 </table>
 
-                <div class="signature">Received by: <span class="signature-line"></span><span class="spacer"></span>Date: <span class="signature-line"></span></div>
+                <table class="signature">
+                    <tr>
+                        <td class="received-field"><div class="signature-space"></div><div class="signature-caption">Received By</div></td>
+                        <td class="date-field"><div class="signature-space"></div><div class="signature-caption">Date</div></td>
+                    </tr>
+                </table>
             </div>
-        </td></tr>
+        </td>
     <?php endforeach; ?>
+    <?php if (! empty($four_per_page) && count($row) === 1): ?><td class="slot"></td><?php endif; ?>
+    </tr><?php endforeach; ?>
     </tbody></table>
 <?php endforeach; ?>
 </body>

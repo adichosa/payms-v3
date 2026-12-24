@@ -70,15 +70,22 @@ tabindex="-1">
               <option value="3th month" class='<?=(in_array("13th month",$pat))?"":"d-none"?>'>13ᵗʰ Month</option>
             </select>
           </div>
-          <div class="col-5 d-flex align-items-center ">
-            <div class="form-check mb-0">
-                <p>&nbsp;</p>
-                <input type="checkbox" class="form-check-input" id="include_contrib">
-                <label class="form-check-label" for="include_contrib">
-                    Include Contributions
-                </label>
+          <fieldset class="col-12 pt-3" id="contribution_options" disabled>
+            <legend class="form-label fs-6 mb-2">Contributions to include</legend>
+            <div class="form-check form-check-inline">
+                <input type="checkbox" class="form-check-input contribution-option" id="include_sss" value="sss">
+                <label class="form-check-label" for="include_sss">SSS</label>
             </div>
-        </div>
+            <div class="form-check form-check-inline">
+                <input type="checkbox" class="form-check-input contribution-option" id="include_pagibig" value="pagibig">
+                <label class="form-check-label" for="include_pagibig">Pag-IBIG</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input type="checkbox" class="form-check-input contribution-option" id="include_philhealth" value="philhealth">
+                <label class="form-check-label" for="include_philhealth">PhilHealth</label>
+            </div>
+            <div class="form-text">Selections are saved with this payroll period and applied independently.</div>
+          </fieldset>
 
         </div>
         <div class="row pt-3" id="payroll-date-range">
@@ -218,7 +225,7 @@ $(document).ready(function()
 
         if (payrollType === '3th month' || !payrollType) {
           $('.emp-select').addClass('d-none');
-          $('#include_contrib').prop('checked', false).prop('disabled', true);
+          $('#contribution_options').prop('disabled', true).find('.contribution-option').prop('checked', false);
           return;
         }
 
@@ -226,9 +233,9 @@ $(document).ready(function()
           '<div class="d-flex justify-content-center align-items-center" style="height:10vh"><div class="spinner-border text-secondary" role="status"><span class="visually-hidden">Loading...</span></div></div>'
         );
         if (payrollType === 'bi-monthly') {
-          $('#include_contrib').prop('disabled', false).prop('checked', true);
+          $('#contribution_options').prop('disabled', false).find('.contribution-option').prop('checked', true);
         } else {
-          $('#include_contrib').prop('checked', false).prop('disabled', true);
+          $('#contribution_options').prop('disabled', true).find('.contribution-option').prop('checked', false);
         }
 
         employeeRequest = $.ajax({
@@ -366,12 +373,14 @@ $(document).ready(function()
 
 
 
+      const selectedContributions = $('.contribution-option:checked').map(function(){ return this.value; }).get();
       const payroll = {
         payroll_type: payrollType,
         year: is13thMonth ? payrollYear : null,
         from: is13thMonth ? `${payrollYear}-01-01` : $('#from').val(),
         to: is13thMonth ? `${payrollYear}-12-31` : $('#to').val(),
-        include_contributions: $('#include_contrib').is(':checked') ? 1 : 0,
+        include_contributions: selectedContributions.length > 0 ? 1 : 0,
+        selected_contributions: selectedContributions,
         selected_employee_ids: ['weekly', 'bi-monthly'].includes(payrollType)
           ? $('.employee-check:checked').map(function(){ return Number(this.value); }).get()
           : [],

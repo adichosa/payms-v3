@@ -21,6 +21,15 @@ class PerformanceEval extends BaseController
         ['code' => 'teamwork', 'label' => 'Teamwork'],
         ['code' => 'communication', 'label' => 'Communication'],
         ['code' => 'safety', 'label' => 'Safety and Compliance'],
+        ['code' => 'lates', 'label' => 'Lates', 'automatic' => true],
+        ['code' => 'absences', 'label' => 'Absences', 'automatic' => true],
+        ['code' => 'trainings', 'label' => 'Trainings', 'automatic' => true],
+    ];
+
+    private const DEFAULT_THRESHOLDS = [
+        'lates' => [2 => 10, 3 => 5, 4 => 2, 5 => 0],
+        'absences' => [2 => 10, 3 => 5, 4 => 2, 5 => 0],
+        'trainings' => [2 => 0.5, 3 => 1, 4 => 2, 5 => 3],
     ];
 
     protected $helpers = ['form', 'url'];
@@ -66,8 +75,116 @@ class PerformanceEval extends BaseController
             'page_name' => 'Performance Eval',
             'reviews' => $builder->paginate(15),
             'pager' => $model->pager,
+            'can_delete_reviews' => $this->isAdmin() && hasPageAccess('Performance Eval', 'write'),
         ];
         return view('performance_eval/index', $data);
+    }
+
+    public function thresholds()
+    {
+        if (! hasPageAccess('Performance Eval', 'write')) {
+            return $this->forbidden();
+        }
+        $companyId = $this->thresholdCompanyId();
+        if ($companyId < 1 && ! isSuperAdmin()) {
+            return redirect()->to(base_url('performance_eval'))->with('error', 'Choose a company to edit its thresholds.');
+        }
+        return view('performance_eval/thresholds', [
+            'title' => 'Performance Evaluation Thresholds',
+            'page_name' => 'Performance Eval',
+            'company_id' => $companyId,
+            'companies' => isSuperAdmin() ? (new CompanyModel())->orderBy('company_name', 'ASC')->findAll() : [],
+            'thresholds' => $this->getThresholds($companyId),
+            'threshold_units' => [
+                'lates' => 'Late workdays as a percentage of DTR workdays',
+                'absences' => 'Absent DTR workdays as a percentage of DTR workdays',
+                'trainings' => 'Completed trainings, annualized to a 12-month period',
+            ],
+        ]);
+    }
+
+    public function saveThresholds()
+    {
+        if (! hasPageAccess('Performance Eval', 'write')) {
+            return $this->forbidden();
+        }
+        $companyId = $this->thresholdCompanyId((int) $this->request->getPost('company_id'));
+        if ($companyId < 1) {
+            return $this->forbidden();
+        }
+        $input = $this->request->getPost('thresholds');
+        $validated = [];
+        foreach (['lates', 'absences', 'trainings'] as $criterion) {
+            foreach ([2, 3, 4, 5] as $rating) {
+                $raw = is_array($input) ? ($input[$criterion][$rating] ?? null) : null;
+                $maximum = $criterion === 'trainings' ? 100000 : 100;
+                if (! is_numeric($raw) || ! is_finite((float) $raw) || (float) $raw < 0 || (float) $raw > $maximum) {
+                    return redirect()->back()->withInput()->with('error', 'Enter a valid non-negative threshold for every rating band.');
+                }
+                $validated[$criterion][$rating] = round((float) $raw, 2);
+            }
+            $values = $validated[$criterion];
+            $ordered = $criterion === 'trainings'
+                ? ($values[2] <= $values[3] && $values[3] <= $values[4] && $values[4] <= $values[5])
+                : ($values[5] <= $values[4] && $values[4] <= $values[3] && $values[3] <= $values[2]);
+            if (! $ordered) {
+                return redirect()->back()->withInput()->with('error', 'Thresholds must increase in the direction shown for each criterion.');
+            }
+        }
+
+        $db = Database::connect();
+        $now = date('Y-m-d H:i:s');
+        $db->transBegin();
+        $db->table('performance_eval_thresholds')->where('company_id', $companyId)
+            ->whereIn('criterion_code', ['lates', 'absences', 'trainings'])->delete();
+        $rows = [];
+        foreach ($validated as $criterion => $ratings) {
+            foreach ($ratings as $rating => $threshold) {
+                $rows[] = [
+                    'company_id' => $companyId,
+                    'criterion_code' => $criterion,
+                    'rating' => $rating,
+                    'threshold_value' => $threshold,
+                    'updated_by' => (int) session()->get('user_id'),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+        if ($db->table('performance_eval_thresholds')->insertBatch($rows) === false || $db->transStatus() === false) {
+            $db->transRollback();
+            return redirect()->back()->withInput()->with('error', 'Could not save the performance evaluation thresholds.');
+        }
+        $db->transCommit();
+        return redirect()->to(base_url('performance_eval/thresholds' . (isSuperAdmin() ? '?company_id=' . $companyId : '')))
+            ->with('success', 'Company performance evaluation thresholds saved.');
+    }
+
+    public function metricsPreview()
+    {
+        if (! hasPageAccess('Performance Eval', 'write')) {
+            return $this->response->setStatusCode(403)->setJSON(['error' => 'Not authorized.']);
+        }
+        try {
+            $employeeId = (int) $this->request->getGet('employee_id');
+            $employee = $this->eligibleEmployee($employeeId);
+            $periodStart = $this->validDate($this->request->getGet('period_start'), 'Review period start');
+            $periodEnd = $this->validDate($this->request->getGet('period_end'), 'Review period end');
+            if (! $employee || $periodEnd < $periodStart) {
+                return $this->response->setStatusCode(400)->setJSON(['error' => 'Choose an eligible employee and valid review period.']);
+            }
+            $metrics = $this->automaticCriterionData($employee, $periodStart, $periodEnd);
+            $thresholds = $this->getThresholds((int) $employee['company_id']);
+            foreach ($metrics as $code => &$metric) {
+                $metric['rating'] = $metric['value'] === null
+                    ? 3
+                    : $this->ratingForMetric($code, (float) $metric['value'], $thresholds[$code]);
+            }
+            unset($metric);
+            return $this->response->setJSON(['metrics' => $metrics]);
+        } catch (\Throwable $e) {
+            return $this->response->setStatusCode(400)->setJSON(['error' => $e->getMessage()]);
+        }
     }
 
     public function rankings()
@@ -119,6 +236,36 @@ class PerformanceEval extends BaseController
         ]);
     }
 
+    public function deleteRanking($id)
+    {
+        if (! $this->canCreateRanking()) {
+            return $this->forbidden();
+        }
+        $periodModel = new EmployeeRankingPeriodModel();
+        $period = $periodModel->find((int) $id);
+        if (! $period || (! isSuperAdmin() && (int) $period['company_id'] !== (int) session()->get('company_id'))) {
+            return $this->notFound();
+        }
+
+        $db = Database::connect();
+        $db->transBegin();
+        try {
+            (new EmployeeRankingItemModel())->where('ranking_period_id', (int) $id)->delete();
+            if ($db->tableExists('employee_ranking_review_links')) {
+                $db->table('employee_ranking_review_links')->where('ranking_period_id', (int) $id)->delete();
+            }
+            if ($periodModel->delete((int) $id) === false || $db->transStatus() === false) {
+                throw new \RuntimeException('The ranking snapshot could not be deleted.');
+            }
+            $db->transCommit();
+            return redirect()->to(base_url('performance_eval/rankings'))->with('success', 'Ranking snapshot deleted. Performance evaluations were kept.');
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Ranking snapshot deletion failed: {message}', ['message' => $e->getMessage()]);
+            return redirect()->back()->with('error', 'The ranking snapshot could not be deleted.');
+        }
+    }
+
     public function createRanking()
     {
         if (! $this->canCreateRanking()) {
@@ -144,21 +291,25 @@ class PerformanceEval extends BaseController
                 throw new \InvalidArgumentException('There are no employees to rank for this company.');
             }
             $reviewRows = (new PerformanceReviewModel())
-                ->select('employee_id, AVG(overall_score) AS average_score, COUNT(*) AS review_count')
+                ->select('id, employee_id, overall_score')
                 ->where('company_id', $companyId)
                 ->where('status', 'Closed')
                 ->where('overall_score !=', null)
                 ->where('period_start >=', $start)
                 ->where('period_end <=', $end)
-                ->groupBy('employee_id')
                 ->findAll();
             $scores = [];
             foreach ($reviewRows as $reviewRow) {
-                $scores[(int) $reviewRow['employee_id']] = [
-                    'score' => round((float) $reviewRow['average_score'] * 20, 2),
-                    'review_count' => (int) $reviewRow['review_count'],
-                ];
+                $employeeId = (int) $reviewRow['employee_id'];
+                $scores[$employeeId]['score_total'] = ($scores[$employeeId]['score_total'] ?? 0) + (float) $reviewRow['overall_score'];
+                $scores[$employeeId]['review_count'] = ($scores[$employeeId]['review_count'] ?? 0) + 1;
+                $scores[$employeeId]['review_ids'][] = (int) $reviewRow['id'];
             }
+            foreach ($scores as &$scoreData) {
+                $scoreData['score'] = round($scoreData['score_total'] / $scoreData['review_count'] * 20, 2);
+                unset($scoreData['score_total']);
+            }
+            unset($scoreData);
             $rankedScores = [];
             foreach ($scores as $employeeId => $scoreData) {
                 $rankedScores[] = ['employee_id' => $employeeId, ...$scoreData];
@@ -202,6 +353,19 @@ class PerformanceEval extends BaseController
             }
             if ((new EmployeeRankingItemModel())->insertBatch($rankingItems) === false || $db->transStatus() === false) {
                 throw new \RuntimeException('Ranking results could not be saved.');
+            }
+            $reviewLinks = [];
+            foreach ($scores as $scoreData) {
+                foreach ($scoreData['review_ids'] as $reviewId) {
+                    $reviewLinks[] = [
+                        'ranking_period_id' => $periodId,
+                        'review_id' => $reviewId,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ];
+                }
+            }
+            if ($reviewLinks !== [] && $db->table('employee_ranking_review_links')->insertBatch($reviewLinks) === false) {
+                throw new \RuntimeException('Ranking source evaluations could not be recorded.');
             }
             $db->transCommit();
             return redirect()->to(base_url('performance_eval/rankings/' . $periodId))->with('success', 'Ranking period created from closed performance evaluations.');
@@ -257,7 +421,7 @@ class PerformanceEval extends BaseController
         }
 
         try {
-            [$header, $items, $score, $rating] = $this->validatedReviewInput();
+            [$header, $items, $score, $rating] = $this->validatedReviewInput($employee);
             $now = date('Y-m-d H:i:s');
             $db = Database::connect();
             $db->transBegin();
@@ -356,7 +520,7 @@ class PerformanceEval extends BaseController
         }
 
         try {
-            [$header, $itemRows, $score, $rating] = $this->validatedReviewInput();
+            [$header, $itemRows, $score, $rating] = $this->validatedReviewInput($review);
             $db = Database::connect();
             $db->transBegin();
             $updated = $this->reviews->update((int) $id, [
@@ -406,6 +570,82 @@ class PerformanceEval extends BaseController
             'can_manage' => $canManage,
             'is_admin' => $this->isAdmin(),
         ]);
+    }
+
+    public function deleteReview($id)
+    {
+        if (! $this->isAdmin() || ! hasPageAccess('Performance Eval', 'write')) {
+            return $this->forbidden();
+        }
+        $review = $this->findReview((int) $id);
+        if (! $review) {
+            return $this->notFound();
+        }
+        $rankingTitles = $this->rankingTitlesUsingReview($review);
+        if ($rankingTitles !== []) {
+            return redirect()->to(base_url('performance_eval'))->with(
+                'error',
+                'This evaluation is used in ranking snapshot(s): ' . implode(', ', $rankingTitles) . '. Delete those snapshots before deleting the evaluation.'
+            );
+        }
+
+        $db = Database::connect();
+        $db->transBegin();
+        try {
+            $itemsDeleted = $this->items->where('review_id', (int) $id)->delete();
+            $reviewDeleted = $this->reviews->delete((int) $id);
+            if ($itemsDeleted === false || $reviewDeleted === false || $db->transStatus() === false) {
+                throw new \RuntimeException('The performance evaluation could not be deleted.');
+            }
+            $db->transCommit();
+            return redirect()->to(base_url('performance_eval'))->with('success', 'Performance evaluation deleted. Existing ranking snapshots were not changed.');
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Performance evaluation deletion failed: {message}', ['message' => $e->getMessage()]);
+            return redirect()->to(base_url('performance_eval'))->with('error', 'The performance evaluation could not be deleted.');
+        }
+    }
+
+    private function rankingTitlesUsingReview(array $review): array
+    {
+        $db = Database::connect();
+        $titles = [];
+        $linkedPeriodIds = [];
+        $hasLinkTable = $db->tableExists('employee_ranking_review_links');
+        if ($hasLinkTable) {
+            $linkedRows = $db->table('employee_ranking_review_links AS links')
+                ->select('periods.id, periods.title')
+                ->join('employee_ranking_periods AS periods', 'periods.id = links.ranking_period_id')
+                ->where('links.review_id', (int) $review['id'])
+                ->get()->getResultArray();
+            foreach ($linkedRows as $row) {
+                $linkedPeriodIds[] = (int) $row['id'];
+                $titles[] = (string) $row['title'];
+            }
+        }
+
+        if (($review['status'] ?? '') !== 'Closed' || ($review['overall_score'] ?? null) === null) {
+            return array_values(array_unique($titles));
+        }
+        $legacyQuery = $db->table('employee_ranking_periods AS periods')
+            ->select('periods.id, periods.title, periods.created_at')
+            ->join('employee_ranking_items AS ranking_items', 'ranking_items.ranking_period_id = periods.id')
+            ->where('periods.company_id', (int) $review['company_id'])
+            ->where('ranking_items.employee_id', (int) $review['employee_id'])
+            ->where('ranking_items.review_count >', 0)
+            ->where('periods.period_start <=', $review['period_start'])
+            ->where('periods.period_end >=', $review['period_end']);
+        if ($linkedPeriodIds !== []) {
+            $legacyQuery->whereNotIn('periods.id', $linkedPeriodIds);
+        }
+        foreach ($legacyQuery->get()->getResultArray() as $row) {
+            $closedAt = trim((string) ($review['closed_at'] ?? ''));
+            $snapshotCreatedAt = trim((string) ($row['created_at'] ?? ''));
+            if ($closedAt === '' || $snapshotCreatedAt === '' || strtotime($closedAt) <= strtotime($snapshotCreatedAt)) {
+                $titles[] = (string) $row['title'];
+            }
+        }
+        return array_values(array_unique($titles));
     }
 
     public function submit($id)
@@ -471,7 +711,7 @@ class PerformanceEval extends BaseController
         return redirect()->to(base_url('performance_eval/view/' . $id))->with('success', $message);
     }
 
-    private function validatedReviewInput(): array
+    private function validatedReviewInput(array $employee): array
     {
         $periodStart = $this->validDate($this->request->getPost('period_start'), 'Review period start');
         $periodEnd = $this->validDate($this->request->getPost('period_end'), 'Review period end');
@@ -488,13 +728,25 @@ class PerformanceEval extends BaseController
 
         $items = [];
         $scores = [];
+        $automaticMetrics = $this->automaticCriterionData($employee, $periodStart, $periodEnd);
+        $thresholds = $this->getThresholds((int) $employee['company_id']);
         foreach (self::CRITERIA as $criterion) {
             $input = $itemsInput[$criterion['code']] ?? null;
-            $rating = is_array($input) ? filter_var($input['rating'] ?? null, FILTER_VALIDATE_INT) : false;
+            if (! empty($criterion['automatic'])) {
+                $metric = $automaticMetrics[$criterion['code']];
+                $rating = $metric['value'] === null
+                    ? 3
+                    : $this->ratingForMetric($criterion['code'], (float) $metric['value'], $thresholds[$criterion['code']]);
+            } else {
+                $rating = is_array($input) ? filter_var($input['rating'] ?? null, FILTER_VALIDATE_INT) : false;
+            }
             if ($rating === false || $rating < 1 || $rating > 5) {
                 throw new \InvalidArgumentException('Choose a rating from 1 to 5 for every criterion.');
             }
             $evidence = trim((string) ($input['evidence'] ?? ''));
+            if (! empty($criterion['automatic'])) {
+                $evidence = $automaticMetrics[$criterion['code']]['evidence'] . ($evidence === '' ? '' : "\nReviewer notes: " . $evidence);
+            }
             $items[] = [
                 'criterion_code' => $criterion['code'],
                 'criterion_label' => $criterion['label'],
@@ -535,10 +787,116 @@ class PerformanceEval extends BaseController
         return $value;
     }
 
+    private function thresholdCompanyId(?int $requestedCompanyId = null): int
+    {
+        if (isSuperAdmin()) {
+            $companyId = $requestedCompanyId ?: (int) $this->request->getGet('company_id');
+            return $companyId > 0 && (new CompanyModel())->find($companyId) ? $companyId : 0;
+        }
+        $companyId = (int) session()->get('company_id');
+        return $requestedCompanyId === null || $requestedCompanyId === $companyId ? $companyId : 0;
+    }
+
+    private function getThresholds(int $companyId): array
+    {
+        $thresholds = self::DEFAULT_THRESHOLDS;
+        $db = Database::connect();
+        if ($companyId < 1 || ! $db->tableExists('performance_eval_thresholds')) {
+            return $thresholds;
+        }
+        $rows = $db->table('performance_eval_thresholds')
+            ->select('criterion_code, rating, threshold_value')
+            ->where('company_id', $companyId)
+            ->whereIn('criterion_code', ['lates', 'absences', 'trainings'])
+            ->get()->getResultArray();
+        foreach ($rows as $row) {
+            $code = (string) $row['criterion_code'];
+            $rating = (int) $row['rating'];
+            if (isset($thresholds[$code]) && $rating >= 2 && $rating <= 5) {
+                $thresholds[$code][$rating] = (float) $row['threshold_value'];
+            }
+        }
+        return $thresholds;
+    }
+
+    private function automaticCriterionData(array $employee, string $periodStart, string $periodEnd): array
+    {
+        $db = Database::connect();
+        $dtrRows = $db->query(
+            'SELECT COUNT(*) AS dtr_days,
+                    SUM(CASE WHEN day_rows.late_minutes > 0 THEN 1 ELSE 0 END) AS late_days,
+                    SUM(CASE WHEN day_rows.worked_hours <= 0 THEN 1 ELSE 0 END) AS absence_days,
+                    SUM(day_rows.late_minutes) AS late_minutes
+             FROM (
+                 SELECT pd.date,
+                        MAX(COALESCE(pd.late, 0)) AS late_minutes,
+                        MAX(COALESCE(pd.hrs_worked, 0)) AS worked_hours
+                 FROM payroll_dtr AS pd
+                 INNER JOIN payroll AS p ON p.id = pd.payroll_id
+                 WHERE pd.emp_no = ? AND p.company_id = ? AND pd.date >= ? AND pd.date <= ?
+                 GROUP BY pd.date
+             ) AS day_rows',
+            [(string) ($employee['bio_id'] ?? ''), (int) $employee['company_id'], $periodStart, $periodEnd]
+        )->getRowArray() ?: [];
+        $dtrDays = (int) ($dtrRows['dtr_days'] ?? 0);
+        $lateDays = (int) ($dtrRows['late_days'] ?? 0);
+        $absenceDays = (int) ($dtrRows['absence_days'] ?? 0);
+        $lateMinutes = round((float) ($dtrRows['late_minutes'] ?? 0), 2);
+        $periodDays = (new DateTime($periodStart))->diff(new DateTime($periodEnd))->days + 1;
+        $trainingRow = $db->query(
+            'SELECT COUNT(*) AS total
+             FROM employee_trainings
+             WHERE employee_id = ? AND status = ?
+               AND COALESCE(start_date, end_date) <= ?
+               AND COALESCE(end_date, start_date) >= ?',
+            [(int) $employee['id'], 'Completed', $periodEnd, $periodStart]
+        )->getRowArray() ?: [];
+        $trainingCount = (int) ($trainingRow['total'] ?? 0);
+        $trainingRate = round($trainingCount * 365.25 / max(1, $periodDays), 2);
+        $latePercent = $dtrDays > 0 ? round($lateDays * 100 / $dtrDays, 2) : null;
+        $absencePercent = $dtrDays > 0 ? round($absenceDays * 100 / $dtrDays, 2) : null;
+
+        return [
+            'lates' => [
+                'value' => $latePercent,
+                'display' => $dtrDays > 0 ? "$lateDays late days / $dtrDays DTR days ($latePercent%; $lateMinutes late minutes)" : 'No DTR records in this review period',
+                'evidence' => $dtrDays > 0 ? "DTR: $lateDays late days out of $dtrDays distinct workdays ($latePercent%); $lateMinutes total late minutes." : 'DTR: no records in the review period; neutral rating applied.',
+            ],
+            'absences' => [
+                'value' => $absencePercent,
+                'display' => $dtrDays > 0 ? "$absenceDays absence days / $dtrDays DTR days ($absencePercent%)" : 'No DTR records in this review period',
+                'evidence' => $dtrDays > 0 ? "DTR: $absenceDays absence days out of $dtrDays distinct workdays ($absencePercent%)." : 'DTR: no records in the review period; neutral rating applied.',
+            ],
+            'trainings' => [
+                'value' => $trainingRate,
+                'display' => "$trainingCount completed training(s); annualized rate $trainingRate per 12 months",
+                'evidence' => "Training records: $trainingCount completed training(s) overlapping $periodDays review-period day(s); annualized rate $trainingRate per 12 months.",
+            ],
+        ];
+    }
+
+    private function ratingForMetric(string $criterion, float $value, array $thresholds): int
+    {
+        if ($criterion === 'trainings') {
+            foreach ([5, 4, 3, 2] as $rating) {
+                if ($value >= (float) $thresholds[$rating]) {
+                    return $rating;
+                }
+            }
+            return 1;
+        }
+        foreach ([5, 4, 3, 2] as $rating) {
+            if ($value <= (float) $thresholds[$rating]) {
+                return $rating;
+            }
+        }
+        return 1;
+    }
+
     private function eligibleEmployees(): array
     {
         $builder = $this->employees
-            ->select('employees.id, employees.company_id, employees.employee_no, employees.first_name, employees.last_name')
+            ->select('employees.id, employees.company_id, employees.bio_id, employees.employee_no, employees.first_name, employees.last_name')
             ->join('employee_employment_details', 'employee_employment_details.employee_id = employees.id')
             ->orderBy('employees.last_name', 'ASC')
             ->orderBy('employees.first_name', 'ASC');
@@ -570,7 +928,7 @@ class PerformanceEval extends BaseController
     {
         $model = new PerformanceReviewModel();
         $review = $model
-            ->select('performance_reviews.*, employees.employee_no, employees.first_name, employees.last_name, users.fullname AS reviewer_name')
+            ->select('performance_reviews.*, employees.bio_id, employees.employee_no, employees.first_name, employees.last_name, users.fullname AS reviewer_name')
             ->join('employees', 'employees.id = performance_reviews.employee_id')
             ->join('users', 'users.id = performance_reviews.reviewer_user_id', 'LEFT')
             ->where('performance_reviews.id', $id)

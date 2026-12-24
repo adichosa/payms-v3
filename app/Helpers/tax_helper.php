@@ -36,3 +36,32 @@ if (!function_exists('calculate_withholding_tax')) {
         return round($tax, 2); // round to 2 decimal places
     }
 }
+
+if (! function_exists('calculate_ph_semi_monthly_withholding_tax')) {
+    /**
+     * Calculate Philippine compensation withholding tax using BIR Annex E's
+     * semi-monthly table, effective January 1, 2023 and onwards.
+     */
+    function calculate_ph_semi_monthly_withholding_tax(float $taxableCompensation): float
+    {
+        $taxableCompensation = max(0, $taxableCompensation);
+
+        if ($taxableCompensation <= 10417) {
+            return 0.0;
+        }
+        if ($taxableCompensation <= 16666) {
+            return round(($taxableCompensation - 10417) * 0.15, 2);
+        }
+        if ($taxableCompensation <= 33332) {
+            return round(937.50 + (($taxableCompensation - 16667) * 0.20), 2);
+        }
+        if ($taxableCompensation <= 83332) {
+            return round(4270.70 + (($taxableCompensation - 33333) * 0.25), 2);
+        }
+        if ($taxableCompensation <= 333332) {
+            return round(16770.70 + (($taxableCompensation - 83333) * 0.30), 2);
+        }
+
+        return round(91770.70 + (($taxableCompensation - 333333) * 0.35), 2);
+    }
+}

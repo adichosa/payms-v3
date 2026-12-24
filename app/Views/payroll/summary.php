@@ -58,6 +58,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+<?php $selectedContributions = $payroll['selected_contributions'] ?? []; ?>
 <button id="fab-bottom">↓</button>
 <div class="card card-primary card-outline mb-4">
 <!--begin::Header-->
@@ -117,6 +118,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Rate</th>
             <th rowspan="2"><?= $isThirteenthMonth ? 'Basic Earned' : 'Regular Pay' ?></th>
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Allowances</th>  
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Retro</th>
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">SL/VL<br />PAY</th>
             <!-- <th rowspan="2">VL</th> -->
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">OT</th>
@@ -160,6 +162,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="salary-rate <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['monthly_pay'])?></td>
                 <td class="regular_pay"><?=toMoney(@$value2['regular_pay'])?></td>
                 <td class="allowances <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['allowance'])?></td>
+                <td class="retro-amount <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['retro'] ?? 0)?></td>
                 <td class="leave <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['leave_in_amt'])?></td>
                
                 <td class="ot <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['ot'])?></td>
@@ -169,16 +172,16 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="absences <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['dtr']['total_absences_amt'])?></td>
                 <td class="gross-pay"><?=toMoney(@$value2['gross_pay'])?></td>
                 <td class="advances <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['advances'])?></td>
-                <td class="pagibig-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
-                <td class="pagibig-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
-                <td class="sss-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
-                <td class="sss-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['contributions']['sss']['employee_share'])?></td>
-                <td class="philhealth-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['philhealth']['employer_share'])?></td>
-                <td class="philhealth-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= empty($payroll['include_contributions']) || $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['contributions']['philhealth']['employee_share'])?></td>
+                <td class="pagibig-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('pagibig', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
+                <td class="pagibig-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('pagibig', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
+                <td class="sss-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('sss', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
+                <td class="sss-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('sss', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney(@$value2['contributions']['sss']['employee_share'])?></td>
+                <td class="philhealth-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('philhealth', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['philhealth']['employer_share'])?></td>
+                <td class="philhealth-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('philhealth', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['philhealth']['employee_share'])?></td>
                 <td class="hdmf-loan" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['hdmf-loan'])?></td>
                 <td class="sss-loan" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['sss-loan'])?></td>
                 
-                <td class="w-tax" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['w-tax'])?></td>
+                <td class="w-tax" contenteditable="<?= ($payroll['payroll_type'] === 'bi-monthly' || $isPayrollLocked) ? 'false' : 'true' ?>" title="<?= $payroll['payroll_type'] === 'bi-monthly' ? 'Calculated using the BIR semi-monthly withholding tax table.' : '' ?>"><?=toMoney($value2['w-tax'])?></td>
                 <td class="less-2"><?=toMoney($value2['less-2'])?></td>
                 <td class="net-pay"><?=toMoney(@$value2['net-pay'])?></td>
                 <td><button type="button" class="btn btn-sm btn-outline-primary generate-payslip <?= GotAccess('Payroll', 0, 0, 1) ?>" aria-label="Generate payslip for <?= esc($value2['first_name'] . ' ' . $value2['last_name']) ?>" title="Generate Payslip">
@@ -190,6 +193,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <td colspan="3" class="fw-bold">TOTAL:</td><td></td>
             <td class="total_regular_pay"></td>
             <td class="total_allowances"></td>
+            <td class="total_retro <?= $hideForThirteenthMonth ?>"></td>
             <td class="total_leave"></td>
             <td class="total_ot"></td>
             <td class="total_holiday"></td>
@@ -247,6 +251,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
 $(document).ready(function() 
 { 
     let payrollCsrfHash = <?= json_encode(csrf_hash()) ?>;
+    const autoSemiMonthlyWht = <?= json_encode(($payroll['payroll_type'] ?? '') === 'bi-monthly') ?>;
     const updateCsrfHash = (response) => {
         if (response && response.csrf_hash) payrollCsrfHash = response.csrf_hash;
     };
@@ -276,6 +281,18 @@ $(document).ready(function()
         let hdmfLoan = toNumber(row.find('.hdmf-loan').text());
         let sssLoan = toNumber(row.find('.sss-loan').text());
         let wTax = toNumber(row.find('.w-tax').text());
+
+        if (autoSemiMonthlyWht) {
+            const taxableCompensation = Math.max(0, grossPay - advances - pagibigEmployee - sssEmployee - philhealthEmployee);
+            if (taxableCompensation <= 10417) wTax = 0;
+            else if (taxableCompensation <= 16666) wTax = (taxableCompensation - 10417) * 0.15;
+            else if (taxableCompensation <= 33332) wTax = 937.50 + (taxableCompensation - 16667) * 0.20;
+            else if (taxableCompensation <= 83332) wTax = 4270.70 + (taxableCompensation - 33333) * 0.25;
+            else if (taxableCompensation <= 333332) wTax = 16770.70 + (taxableCompensation - 83333) * 0.30;
+            else wTax = 91770.70 + (taxableCompensation - 333333) * 0.35;
+            wTax = Math.round((wTax + Number.EPSILON) * 100) / 100;
+            row.find('.w-tax').text(wTax.toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+        }
 
         let totalDeduction =
             advances +
@@ -309,6 +326,7 @@ $(document).ready(function()
     function computeTotals() {
         let totalRegularPay = 0;
         let totalAllowances = 0;
+        let totalRetro = 0;
         let totalLeave = 0;
         let totalOt = 0;
         let totalHoliday = 0;
@@ -336,6 +354,7 @@ $(document).ready(function()
 
             let regular_pay = toNumber(row.find('.regular_pay').text());
             let allowances = toNumber(row.find('.allowances').text());
+            let retro = toNumber(row.find('.retro-amount').text());
             let leave = toNumber(row.find('.leave').text());
             let ot = toNumber(row.find('.ot').text());
             let holiday = toNumber(row.find('.holiday').text());
@@ -362,6 +381,7 @@ $(document).ready(function()
 
             totalRegularPay += regular_pay;
             totalAllowances += allowances;
+            totalRetro += retro;
             totalLeave += leave;
             totalOt += ot;
             totalHoliday += holiday;
@@ -389,6 +409,7 @@ $(document).ready(function()
         // update TOTAL row
         $('.total_regular_pay').text(formatAmount(totalRegularPay));
         $('.total_allowances').text(formatAmount(totalAllowances));
+        $('.total_retro').text(formatAmount(totalRetro));
         $('.total_leave').text(formatAmount(totalLeave));
 
         $('.total_ot').text(formatAmount(totalOt));
@@ -512,6 +533,7 @@ $(document).ready(function()
             salary_rate: amount('.salary-rate'),
             regular_pay: amount('.regular_pay'),
             allowances: amount('.allowances'),
+            retro: amount('.retro-amount'),
             leave: amount('.leave'),
             overtime: amount('.ot'),
             holiday: amount('.holiday'),
@@ -538,6 +560,7 @@ $(document).ready(function()
             salary_rate: amount('.salary-rate'),
             regular_pay: amount('.regular_pay'),
             allowances: amount('.allowances'),
+            retro: amount('.retro-amount'),
             leave: amount('.leave'),
             overtime: amount('.ot'),
             holiday: amount('.holiday'),

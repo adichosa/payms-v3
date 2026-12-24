@@ -461,6 +461,105 @@ class Employee extends Controller
         }
     }
 
+    public function createLoginCredentials($id)
+    {
+        $employeeId = (int) $id;
+        if (! hasPageAccess('Employees', 'write') || ! employeeIsInCurrentCompany($employeeId)) {
+            return redirect()->back()->with('error', 'You do not have access to manage this employee account.');
+        }
+        $employee = $this->employeeModel->find($employeeId);
+        if (! $employee) {
+            return redirect()->to(base_url('employee'))->with('error', 'Employee not found.');
+        }
+
+        $password = (string) $this->request->getPost('password');
+        $confirmation = (string) $this->request->getPost('password_confirmation');
+        if (strlen($password) < 12 || strlen($password) > 128) {
+            return redirect()->back()->with('error', 'Choose a password between 12 and 128 characters.');
+        }
+        if (! hash_equals($password, $confirmation)) {
+            return redirect()->back()->with('error', 'The passwords do not match.');
+        }
+
+        $account = $this->userModel->where('employee_id', $employeeId)->first();
+        $email = trim((string) ($account['email'] ?? $employee['email_address'] ?? ''));
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return redirect()->back()->with('error', 'Add a valid employee work email before creating login credentials.');
+        }
+        $duplicate = $this->userModel->where('email', $email);
+        if ($account) {
+            $duplicate->where('id !=', (int) $account['id']);
+        }
+        if ($duplicate->countAllResults() > 0) {
+            return redirect()->back()->with('error', 'This email is already used by another login account. Resolve the duplicate email in Users first.');
+        }
+
+        $db = Database::connect();
+        $db->transBegin();
+        try {
+            $db->query('SELECT id FROM employees WHERE id = ? FOR UPDATE', [$employeeId]);
+            $account = $this->userModel->where('employee_id', $employeeId)->first();
+            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+            if (! $account) {
+                $fullName = trim(implode(' ', array_filter([
+                    $employee['first_name'] ?? '', $employee['middle_name'] ?? '', $employee['last_name'] ?? '',
+                ])));
+                $username = trim((string) ($employee['nickname'] ?? ''));
+                if ($username === '') {
+                    $username = preg_replace('/[^A-Za-z0-9_.-]/', '', $fullName) ?: (string) $employee['employee_no'];
+                }
+                $accessRights = [];
+                foreach ([
+                    'Contributions' => 'none', 'Selfie Grabber' => 'none', 'Performance Eval' => 'read',
+                    'Trainings' => 'none', 'Payroll' => 'none', 'DTR' => 'none', 'CA' => 'none',
+                    'Presence Check/ Selfie' => 'none', 'Field Assignment' => 'read/write', 'OT' => 'read/write',
+                    'Leave' => 'read/write', 'Manage Users' => 'none', 'Holidays' => 'none',
+                    'Positions' => 'none', 'Departments' => 'none', 'Companies' => 'none', 'Employees' => 'none',
+                ] as $form => $access) {
+                    $accessRights[] = (object) ['form' => $form, 'access_right' => $access];
+                }
+                $saved = $this->userModel->insert([
+                    'username' => $username,
+                    'fullname' => $fullName,
+                    'email' => $email,
+                    'password' => $password,
+                    'extra' => $passwordHash,
+                    'role_id' => 5,
+                    'status' => 'active',
+                    'access_rights' => serialize($accessRights),
+                    'company_id' => (int) $employee['company_id'],
+                    'payroll_access_type' => serialize([]),
+                    'employee_id' => $employeeId,
+                ]);
+                if ($saved === false || (int) $this->userModel->getInsertID() < 1) {
+                    throw new \RuntimeException('Could not create the linked login account.');
+                }
+                $account = $this->userModel->find((int) $this->userModel->getInsertID());
+            } else {
+                $updated = $this->userModel->update((int) $account['id'], [
+                    'password' => $passwordHash,
+                    'extra' => $passwordHash,
+                    'status' => 'active',
+                ]);
+                if ($updated === false) {
+                    throw new \RuntimeException('Could not save the login credentials.');
+                }
+            }
+
+            $db->table('employee_login_setup_tokens')->where('user_id', (int) $account['id'])
+                ->where('used_at', null)->update(['used_at' => date('Y-m-d H:i:s')]);
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Could not save the login credentials.');
+            }
+            $db->transCommit();
+            return redirect()->back()->with('success', 'Login credentials were created or updated for ' . $email . '.');
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Employee login credential creation failed: {message}', ['message' => $e->getMessage()]);
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
     public function deactivateLogin($id)
     {
         $employeeId = (int) $id;

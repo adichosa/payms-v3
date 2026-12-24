@@ -9,6 +9,9 @@
         </div>
         <?php if (hasPageAccess('Performance Eval', 'write')): ?>
             <div class="d-flex flex-wrap gap-2">
+                <a href="<?= base_url('performance_eval/thresholds') ?>" class="btn btn-outline-secondary">
+                    <i class="bi bi-sliders me-1" aria-hidden="true"></i> Rating Thresholds
+                </a>
                 <a href="<?= base_url('performance_eval/rankings') ?>" class="btn btn-outline-primary">
                     <i class="bi bi-trophy me-1" aria-hidden="true"></i> Employee Rankings
                 </a>
@@ -61,7 +64,17 @@
                                 <td class="text-center"><?= $review['overall_score'] !== null ? esc(number_format((float) $review['overall_score'], 2)) : '—' ?></td>
                                 <td><?= esc($review['overall_rating'] ?? '—') ?></td>
                                 <td><span class="badge text-bg-<?= esc($badge) ?>"><?= esc($review['status']) ?></span></td>
-                                <td class="text-center"><a href="<?= base_url('performance_eval/view/' . (int) $review['id']) ?>" class="btn btn-sm btn-outline-primary">View</a></td>
+                                <td class="text-center">
+                                    <div class="d-inline-flex gap-1">
+                                        <a href="<?= base_url('performance_eval/view/' . (int) $review['id']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                        <?php if (! empty($can_delete_reviews)): ?>
+                                            <form action="<?= base_url('performance_eval/delete/' . (int) $review['id']) ?>" method="post" onsubmit="return confirm('Delete this performance evaluation and its criterion ratings? Existing ranking snapshots will be unchanged.');">
+                                                <?= csrf_field() ?>
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

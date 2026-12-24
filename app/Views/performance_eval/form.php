@@ -58,7 +58,7 @@ $value = static fn (string $field, $default = '') => old($field, $review[$field]
             </div>
 
             <h4 class="h5">Evaluation Criteria</h4>
-            <p class="text-secondary small">Rate each area from 1 to 5 and include brief examples to support the rating.</p>
+            <p class="text-secondary small">Rate the reviewer-assessed areas from 1 to 5. Lates, Absences, and Trainings are fetched for this review period and rated automatically using the company thresholds.</p>
             <div class="table-responsive mb-4">
                 <table class="table table-bordered align-middle">
                     <thead class="table-light"><tr><th>Criterion</th><th style="width: 220px">Rating</th><th>Evidence and comments</th></tr></thead>
@@ -67,15 +67,20 @@ $value = static fn (string $field, $default = '') => old($field, $review[$field]
                             <?php $item = $items[$criterion['code']] ?? []; $oldItem = $oldCriteria[$criterion['code']] ?? []; ?>
                             <tr>
                                 <th scope="row"><?= esc($criterion['label']) ?></th>
-                                <td>
-                                    <select class="form-select" name="criteria[<?= esc($criterion['code']) ?>][rating]" required>
-                                        <option value="">Select rating</option>
-                                        <?php foreach ([1 => '1 — Unsatisfactory', 2 => '2 — Needs Improvement', 3 => '3 — Meets Expectations', 4 => '4 — Exceeds Expectations', 5 => '5 — Outstanding'] as $score => $label): ?>
-                                            <option value="<?= $score ?>" <?= (string) ($oldItem['rating'] ?? $item['rating'] ?? '') === (string) $score ? 'selected' : '' ?>><?= esc($label) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </td>
-                                <td><textarea class="form-control" name="criteria[<?= esc($criterion['code']) ?>][evidence]" rows="2" maxlength="4000" placeholder="Examples that support this rating"><?= esc($oldItem['evidence'] ?? $item['evidence'] ?? '') ?></textarea></td>
+                                <?php if (! empty($criterion['automatic'])): ?>
+                                    <td><span class="badge text-bg-secondary" id="metric-rating-<?= esc($criterion['code']) ?>">Waiting for review period</span></td>
+                                    <td><span id="metric-value-<?= esc($criterion['code']) ?>" class="text-secondary">Choose an employee and review dates to fetch this metric.</span></td>
+                                <?php else: ?>
+                                    <td>
+                                        <select class="form-select" name="criteria[<?= esc($criterion['code']) ?>][rating]" required>
+                                            <option value="">Select rating</option>
+                                            <?php foreach ([1 => '1 — Unsatisfactory', 2 => '2 — Needs Improvement', 3 => '3 — Meets Expectations', 4 => '4 — Exceeds Expectations', 5 => '5 — Outstanding'] as $score => $label): ?>
+                                                <option value="<?= $score ?>" <?= (string) ($oldItem['rating'] ?? $item['rating'] ?? '') === (string) $score ? 'selected' : '' ?>><?= esc($label) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
+                                    <td><textarea class="form-control" name="criteria[<?= esc($criterion['code']) ?>][evidence]" rows="2" maxlength="4000" placeholder="Examples that support this rating"><?= esc($oldItem['evidence'] ?? $item['evidence'] ?? '') ?></textarea></td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -92,4 +97,41 @@ $value = static fn (string $field, $default = '') => old($field, $review[$field]
         <?= form_close() ?>
     </div>
 </div>
+<script>
+(() => {
+    const form = document.getElementById('performanceReviewForm');
+    if (!form) return;
+    const employee = form.querySelector('[name="employee_id"]');
+    const start = form.querySelector('[name="period_start"]');
+    const end = form.querySelector('[name="period_end"]');
+    const ratingLabels = {1: 'Unsatisfactory', 2: 'Needs Improvement', 3: 'Meets Expectations', 4: 'Exceeds Expectations', 5: 'Outstanding'};
+    const refreshMetrics = async () => {
+        const employeeId = employee ? employee.value : '';
+        if (!employeeId || !start.value || !end.value || end.value < start.value) {
+            ['lates', 'absences', 'trainings'].forEach((code) => {
+                document.getElementById('metric-rating-' + code).textContent = 'Waiting for review period';
+                document.getElementById('metric-value-' + code).textContent = 'Choose an employee and valid review dates to fetch this metric.';
+            });
+            return;
+        }
+        const query = new URLSearchParams({employee_id: employeeId, period_start: start.value, period_end: end.value});
+        try {
+            const response = await fetch('<?= base_url('performance_eval/metrics/preview') ?>?' + query.toString(), {headers: {'Accept': 'application/json'}});
+            const payload = await response.json();
+            if (!response.ok || !payload.metrics) throw new Error(payload.error || 'Could not fetch performance data.');
+            Object.entries(payload.metrics).forEach(([code, metric]) => {
+                document.getElementById('metric-rating-' + code).textContent = 'Rating ' + metric.rating + ' — ' + ratingLabels[metric.rating];
+                document.getElementById('metric-value-' + code).textContent = metric.display;
+            });
+        } catch (error) {
+            ['lates', 'absences', 'trainings'].forEach((code) => {
+                document.getElementById('metric-rating-' + code).textContent = 'Unavailable';
+                document.getElementById('metric-value-' + code).textContent = error.message;
+            });
+        }
+    };
+    [employee, start, end].filter(Boolean).forEach((input) => input.addEventListener('change', refreshMetrics));
+    refreshMetrics();
+})();
+</script>
 <?= $this->endSection() ?>

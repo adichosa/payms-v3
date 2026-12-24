@@ -140,6 +140,16 @@
                     <i class="bi bi-cash"></i><p>Payroll</p>
                   </a>               
                 </li>
+                <li class="nav-item <?=GotAccess('Payroll')?>">
+                  <a href="<?=base_url('payroll/loans')?>" class="nav-link <?=($page_name=='Government Loans')?'active':''?>">
+                    <i class="bi bi-journal-text"></i><p>HDMF / SSS Loans</p>
+                  </a>
+                </li>
+                <li class="nav-item <?=GotAccess('Payroll')?>">
+                  <a href="<?=base_url('payroll/retro')?>" class="nav-link <?=($page_name=='Retro Earnings')?'active':''?>">
+                    <i class="bi bi-arrow-counterclockwise"></i><p>Retro Earnings</p>
+                  </a>
+                </li>
                   
                   
                   

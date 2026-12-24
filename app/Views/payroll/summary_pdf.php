@@ -82,6 +82,7 @@ $money = static function ($value): string {
             <th>Rate</th>
             <th>Regular<br>Pay</th>
             <th>Allowances</th>
+            <th>Retro</th>
             <th>SL/VL<br>Pay</th>
             <th>OT</th>
             <th>Holiday</th>
@@ -112,6 +113,7 @@ $money = static function ($value): string {
                 <td class="amount"><?= esc($money($a['salary_rate'])) ?></td>
                 <td class="amount"><?= esc($money($a['regular_pay'])) ?></td>
                 <td class="amount"><?= esc($money($a['allowances'])) ?></td>
+                <td class="amount"><?= esc($money($a['retro'])) ?></td>
                 <td class="amount"><?= esc($money($a['leave'])) ?></td>
                 <td class="amount"><?= esc($money($a['overtime'])) ?></td>
                 <td class="amount"><?= esc($money($a['holiday'])) ?></td>
@@ -136,7 +138,7 @@ $money = static function ($value): string {
             <tr class="total">
                 <td colspan="2">TOTAL</td>
                 <td></td>
-                <?php foreach (['regular_pay', 'allowances', 'leave', 'overtime', 'holiday', 'late', 'undertime', 'absences', 'gross_pay', 'advances'] as $field): ?>
+                <?php foreach (['regular_pay', 'allowances', 'retro', 'leave', 'overtime', 'holiday', 'late', 'undertime', 'absences', 'gross_pay', 'advances'] as $field): ?>
                     <td class="amount"><?= esc($money($totals[$field])) ?></td>
                 <?php endforeach; ?>
                 <td class="amount"><?= esc($money($totals['pagibig_employer'])) ?></td>

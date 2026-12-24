@@ -25,17 +25,22 @@ $routes->get('/sso/login', 'Login::sso_login');
 $routes->group('performance_eval', ['filter' => 'auth'], function ($routes) {
     $routes->get('/', 'PerformanceEval::index');
     $routes->get('create', 'PerformanceEval::create');
+    $routes->get('thresholds', 'PerformanceEval::thresholds');
+    $routes->post('thresholds/save', 'PerformanceEval::saveThresholds', ['filter' => 'csrf']);
+    $routes->get('metrics/preview', 'PerformanceEval::metricsPreview');
     $routes->post('store', 'PerformanceEval::store', ['filter' => 'csrf']);
     $routes->get('edit/(:num)', 'PerformanceEval::edit/$1');
     $routes->get('correct/(:num)', 'PerformanceEval::correct/$1');
     $routes->post('update/(:num)', 'PerformanceEval::update/$1', ['filter' => 'csrf']);
     $routes->get('view/(:num)', 'PerformanceEval::view/$1');
+    $routes->post('delete/(:num)', 'PerformanceEval::deleteReview/$1', ['filter' => 'csrf']);
     $routes->post('submit/(:num)', 'PerformanceEval::submit/$1', ['filter' => 'csrf']);
     $routes->post('acknowledge/(:num)', 'PerformanceEval::acknowledge/$1', ['filter' => 'csrf']);
     $routes->post('close/(:num)', 'PerformanceEval::close/$1', ['filter' => 'csrf']);
     $routes->get('rankings', 'PerformanceEval::rankings');
     $routes->get('rankings/(:num)', 'PerformanceEval::ranking/$1');
     $routes->post('rankings/create', 'PerformanceEval::createRanking', ['filter' => 'csrf']);
+    $routes->post('rankings/(:num)/delete', 'PerformanceEval::deleteRanking/$1', ['filter' => 'csrf']);
 });
 
 $routes->group('trainings', ['filter' => 'auth'], function ($routes) {
@@ -50,6 +55,7 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->get('photo/(:segment)', 'Employee::photo/$1');
     $routes->post('update/(:num)', 'Employee::update/$1');
     $routes->post('account/(:num)/setup', 'Employee::manageLogin/$1', ['filter' => 'csrf']);
+    $routes->post('account/(:num)/credentials', 'Employee::createLoginCredentials/$1', ['filter' => 'csrf']);
     $routes->post('account/(:num)/deactivate', 'Employee::deactivateLogin/$1', ['filter' => 'csrf']);
     $routes->get('delete/(:num)', 'Employee::delete/$1');
     
@@ -139,6 +145,12 @@ $routes->group('payroll', ['filter' => 'auth'],function ($routes) {
     $routes->post('store/dtr', 'Payroll::storeDTR', ['filter' => 'csrf']);
     $routes->get('delete/(:num)', 'Payroll::delete/$1');
     $routes->get('summary/(:num)', 'Payroll::summary/$1');
+    $routes->get('loans', 'Payroll::governmentLoans');
+    $routes->post('loans/save', 'Payroll::saveGovernmentLoans', ['filter' => 'csrf']);
+    $routes->get('retro', 'Payroll::retroAdjustments');
+    $routes->post('retro/save', 'Payroll::saveRetroAdjustment', ['filter' => 'csrf']);
+    $routes->post('retro/(:num)/approve', 'Payroll::approveRetroAdjustment/$1', ['filter' => 'csrf']);
+    $routes->post('retro/(:num)/delete', 'Payroll::deleteRetroAdjustment/$1', ['filter' => 'csrf']);
     $routes->post('status/(:num)', 'Payroll::updateStatus/$1', ['filter' => 'csrf']);
     $routes->post('summary/(:num)/save', 'Payroll::saveSummary/$1', ['filter' => 'csrf']);
     $routes->post('summary/(:num)/report', 'Payroll::summaryReport/$1', ['filter' => 'csrf']);

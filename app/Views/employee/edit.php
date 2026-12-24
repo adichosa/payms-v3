@@ -114,12 +114,32 @@
                         <?= csrf_field() ?>
                         <button type="submit" class="btn btn-outline-primary"><?= $loginAccount ? (strtolower($loginAccount['status']) === 'active' ? 'Send Password Reset Link' : 'Resend Setup Link') : 'Create Login and Send Setup Link' ?></button>
                     </form>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#adminLoginCredentials" aria-expanded="false" aria-controls="adminLoginCredentials">Set Password as Admin</button>
                     <?php if ($loginAccount && strtolower($loginAccount['status']) === 'active'): ?>
                         <form method="post" action="<?= base_url('employee/account/' . (int) $employee['id'] . '/deactivate') ?>" onsubmit="return confirm('Deactivate this login account? Employee and account history will be retained.');">
                             <?= csrf_field() ?>
                             <button type="submit" class="btn btn-outline-danger">Deactivate Login</button>
                         </form>
                     <?php endif; ?>
+                </div>
+            </div>
+            <div class="collapse border-top" id="adminLoginCredentials">
+                <div class="card-body">
+                    <p class="text-secondary small mb-3">Set or reset the employee’s password directly. They can sign in with it immediately.</p>
+                    <form method="post" action="<?= base_url('employee/account/' . (int) $employee['id'] . '/credentials') ?>" class="row g-3 align-items-end" onsubmit="return confirm('Set this password for the employee and activate their login?');">
+                        <?= csrf_field() ?>
+                        <div class="col-12 col-md-5">
+                            <label for="admin_login_password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="admin_login_password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label for="admin_login_password_confirmation" class="form-label">Confirm password</label>
+                            <input type="password" class="form-control" id="admin_login_password_confirmation" name="password_confirmation" minlength="12" maxlength="128" autocomplete="new-password" required>
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">Save Credentials</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

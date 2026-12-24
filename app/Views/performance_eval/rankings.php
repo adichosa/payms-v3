@@ -64,7 +64,17 @@
                             <td><?= esc($period['title']) ?></td>
                             <td><?= esc($period['company_name'] ?? '—') ?></td>
                             <td><?= esc($period['period_start']) ?> – <?= esc($period['period_end']) ?></td>
-                            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="<?= base_url('performance_eval/rankings/' . (int) $period['id']) ?>">View</a></td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a class="btn btn-sm btn-outline-primary" href="<?= base_url('performance_eval/rankings/' . (int) $period['id']) ?>">View</a>
+                                    <?php if ($can_create): ?>
+                                        <form action="<?= base_url('performance_eval/rankings/' . (int) $period['id'] . '/delete') ?>" method="post" onsubmit="return confirm('Delete this ranking snapshot and its saved rankings? Performance evaluations will be kept.');">
+                                            <?= csrf_field() ?>
+                                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; endif; ?>
                 </tbody>

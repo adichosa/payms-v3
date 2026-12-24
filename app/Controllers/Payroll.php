@@ -106,6 +106,9 @@ class Payroll extends BaseController
        if ($payroll && in_array($payroll['status'] ?? 'Draft', ['Finalized', 'Paid'], true)) {
            return redirect()->to(base_url('/payroll'))->with('error', 'Finalized or paid payroll periods cannot be deleted.');
        }
+        if (\Config\Database::connect()->table('payroll_retro_adjustments')->where('payroll_id', (int) $id)->countAllResults() > 0) {
+            return redirect()->to(base_url('/payroll'))->with('error', 'Remove retro adjustments from this draft payroll before deleting it.');
+        }
        $this->payrolldtrModel->where('payroll_id',$id)->delete();      
         $this->payrollModel->delete($id);
 
@@ -160,6 +163,7 @@ class Payroll extends BaseController
     }
 
     public function summary($id){
+        helper('tax');
         $data['title'] = 'Payroll Summary';
         $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
         $isAdmin = isSuperAdmin();
@@ -169,6 +173,8 @@ class Payroll extends BaseController
             return redirect()->to('/payroll')->with('error', 'Payroll record not found.');
         }
 
+        $payroll['selected_contributions'] = $this->selectedContributionTypes($payroll);
+        $payroll['include_contributions'] = $payroll['selected_contributions'] !== [] ? 1 : 0;
         $companyId = (int) $payroll['company_id'];
         $company = $this->companyModel->find($companyId);
         if (! $company) {
@@ -399,6 +405,16 @@ class Payroll extends BaseController
                 $overrideRows = (new PayrollSummaryModel())->where('payroll_id', (int) $id)->findAll();
                 $overrides = [];
                 foreach ($overrideRows as $row) $overrides[(int) $row['employee_id']] = $row;
+                $retroRows = \Config\Database::connect()->table('payroll_retro_adjustments')
+                    ->where('payroll_id', (int) $id)
+                    ->whereIn('status', ['Approved', 'Paid'])
+                    ->orderBy('affected_from', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray();
+                $retroTotals = $retroDetails = [];
+                foreach ($retroRows as $retroRow) {
+                    $retroEmployeeId = (int) $retroRow['employee_id'];
+                    $retroTotals[$retroEmployeeId] = ($retroTotals[$retroEmployeeId] ?? 0) + (float) $retroRow['amount'];
+                    $retroDetails[$retroEmployeeId][] = $retroRow;
+                }
 
                 $startDate = new DateTime($payroll['from']);
                 $endDate = (new DateTime($payroll['to']))->modify('+1 day');
@@ -445,6 +461,7 @@ class Payroll extends BaseController
                     $leaveDays = $leaveTotals[$employeeId] ?? 0;
                     $leaveAmount = round($leaveDays * $dailyRate, 2);
                     $advance = round($advanceTotals[$employeeId] ?? 0, 2);
+                    $retroAmount = round($retroTotals[$employeeId] ?? 0, 2);
                     $lateAmount = round((float) $totals['total_late'] * $minuteRate, 2);
                     $undertimeAmount = round((float) $totals['total_undertime'] * $minuteRate, 2);
                     $absenceAmount = round($absenceDays * 8 * 60 * $minuteRate, 2);
@@ -483,27 +500,26 @@ class Payroll extends BaseController
                             'employer_share' => $philhealthBase * ((float) ($philhealth['employer_share'] ?? 0) / 100),
                         ],
                     ];
-                    if (empty($payroll['include_contributions'])) {
-                        foreach ($contributions as &$contribution) {
+                    foreach ($contributions as $type => &$contribution) {
+                        if (! in_array($type, $payroll['selected_contributions'], true)) {
                             $contribution['employee_share'] = 0;
                             $contribution['employer_share'] = 0;
                         }
-                        unset($contribution);
                     }
+                    unset($contribution);
 
                     $override = $overrides[$employeeId] ?? [];
-                    if (! empty($payroll['include_contributions'])) {
-                        foreach (['pagibig', 'sss', 'philhealth'] as $type) {
-                            foreach (['employee', 'employer'] as $share) {
-                                $key = $type . '_' . $share;
-                                if (array_key_exists($key, $override)) $contributions[$type][$share . '_share'] = (float) $override[$key];
-                            }
+                    foreach ($payroll['selected_contributions'] as $type) {
+                        foreach (['employee', 'employer'] as $share) {
+                            $key = $type . '_' . $share;
+                            if (array_key_exists($key, $override)) $contributions[$type][$share . '_share'] = (float) $override[$key];
                         }
                     }
 
-                    // The configured helper currently contains sample tax brackets; require a reviewed manual value.
+                    // Weekly tax remains a reviewed manual entry. Semi-monthly tax is
+                    // calculated from the BIR table after taxable compensation is known.
                     $withholdingTax = isset($override['withholding_tax']) ? (float) $override['withholding_tax'] : 0;
-                    if (! isset($override['withholding_tax'])) $taxNeedsReview = true;
+                    if ($payrollType === 'weekly' && ! isset($override['withholding_tax'])) $taxNeedsReview = true;
                     $hdmfLoan = (float) ($override['hdmf_loan'] ?? 0);
                     $sssLoan = (float) ($override['sss_loan'] ?? 0);
                     $employeeContribution = (float) $contributions['pagibig']['employee_share']
@@ -515,8 +531,16 @@ class Payroll extends BaseController
                         : $monthlyPay / 2;
                     $regularPay = round($basePay - $leaveAmount - ($holidayEntitlementHours * $hourlyRate), 2);
                     $allowance = $allowanceTotals[$employeeId] ?? 0;
-                    $grossPay = round($regularPay + $leaveAmount + $allowance + $advance + $overtimeAmount + $holidayAmount
+                    $grossPay = round($regularPay + $leaveAmount + $allowance + $advance + $overtimeAmount + $holidayAmount + $retroAmount
                         - $lateAmount - $undertimeAmount - $absenceAmount, 2);
+
+                    if ($payrollType === 'bi-monthly') {
+                        // Advances are reimbursements/loans rather than compensation.
+                        // Deduct only employee mandatory contributions from taxable pay.
+                        $taxableCompensation = max(0, $grossPay - $advance - $employeeContribution);
+                        $withholdingTax = calculate_ph_semi_monthly_withholding_tax($taxableCompensation);
+                        $totalDeductions = $advance + $employeeContribution + $hdmfLoan + $sssLoan + $withholdingTax;
+                    }
 
                     $employees[$index]['compensation'] = [
                         'monthly_pay' => $monthlyPay,
@@ -534,6 +558,8 @@ class Payroll extends BaseController
                     $employees[$index]['leave_in_days'] = $leaveDays;
                     $employees[$index]['leave_in_amt'] = $leaveAmount;
                     $employees[$index]['advances'] = $advance;
+                    $employees[$index]['retro'] = $retroAmount;
+                    $employees[$index]['retro_details'] = $retroDetails[$employeeId] ?? [];
                     $employees[$index]['contributions'] = $contributions;
                     $employees[$index]['allowance'] = $allowance;
                     $employees[$index]['ot'] = $overtimeAmount;
@@ -548,7 +574,7 @@ class Payroll extends BaseController
                 }
 
                 if ($taxNeedsReview) {
-                    $data['summary_warning'] = 'Withholding tax uses no automatic estimate because the current tax helper contains sample rates. Enter the approved tax amount for each employee and save before finalizing.';
+                    $data['summary_warning'] = 'Weekly withholding tax is not calculated automatically. Enter the approved tax amount for each employee and save before finalizing.';
                 }
             }
         }
@@ -579,6 +605,11 @@ class Payroll extends BaseController
         }
         if (! $this->payrollModel->update((int) $id, ['status' => $requested])) {
             return redirect()->to('/payroll/summary/' . (int) $id)->with('error', 'Payroll status could not be updated.');
+        }
+        if ($requested === 'Paid') {
+            \Config\Database::connect()->table('payroll_retro_adjustments')
+                ->where('payroll_id', (int) $id)->where('status', 'Approved')
+                ->update(['status' => 'Paid', 'paid_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')]);
         }
         return redirect()->to('/payroll/summary/' . (int) $id)->with('success', 'Payroll status updated to ' . $requested . '.');
     }
@@ -761,6 +792,393 @@ class Payroll extends BaseController
         return $this->generatePayslipsPdf((int) $id, $requestData['payslips'], 'payslips-' . (int) $id . '.pdf', true);
     }
 
+    public function governmentLoans()
+    {
+        if (! hasPageAccess('Payroll', 'read')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to payroll loan records.');
+        }
+
+        $companyId = (int) session()->get('company_id');
+        $employeeBuilder = $this->employeeModel->orderBy('last_name', 'ASC')->orderBy('first_name', 'ASC');
+        if (! isSuperAdmin()) {
+            $employeeBuilder->where('company_id', $companyId);
+        }
+        $employees = $employeeBuilder->findAll();
+        $employeeIds = array_map(static fn ($employee) => (int) $employee['id'], $employees);
+        $accounts = [];
+        $history = [];
+        if ($employeeIds !== []) {
+            $db = \Config\Database::connect();
+            foreach ($db->table('employee_government_loans')->whereIn('employee_id', $employeeIds)->get()->getResultArray() as $account) {
+                $accounts[(int) $account['employee_id']][$account['loan_type']] = $account;
+            }
+            $history = $db->table('payroll_summary ps')
+                ->select('ps.employee_id, ps.hdmf_loan, ps.sss_loan, p.id AS payroll_id, p.from, p.to, p.payroll_type, e.first_name, e.last_name')
+                ->join('payroll p', 'p.id = ps.payroll_id')
+                ->join('employees e', 'e.id = ps.employee_id')
+                ->whereIn('ps.employee_id', $employeeIds)
+                ->groupStart()->where('ps.hdmf_loan !=', 0)->orWhere('ps.sss_loan !=', 0)->groupEnd()
+                ->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+        }
+
+        return view('payroll/government_loans', [
+            'title' => 'HDMF / SSS Loan Balances', 'page_name' => 'Government Loans',
+            'employees' => $employees, 'accounts' => $accounts, 'history' => $history,
+        ]);
+    }
+
+    public function saveGovernmentLoans()
+    {
+        if (! hasPageAccess('Payroll', 'write')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to update payroll loan records.');
+        }
+        $entries = $this->request->getPost('loans');
+        if (! is_array($entries)) {
+            return redirect()->to(base_url('payroll/loans'))->with('error', 'Loan balances were not submitted.');
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            foreach ($entries as $employeeId => $types) {
+                $employeeId = (int) $employeeId;
+                if (! employeeIsInCurrentCompany($employeeId) || ! is_array($types)) {
+                    throw new \InvalidArgumentException('An employee is outside your company.');
+                }
+                foreach (['hdmf', 'sss'] as $type) {
+                    $entry = $types[$type] ?? null;
+                    if (! is_array($entry)) continue;
+                    $raw = trim((string) ($entry['balance'] ?? '0'));
+                    $effectiveDate = trim((string) ($entry['effective_date'] ?? ''));
+                    if (! preg_match('/^\d+(?:\.\d{1,2})?$/', $raw)
+                        || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $effectiveDate)) {
+                        throw new \InvalidArgumentException('Enter a valid balance and effective date.');
+                    }
+                    $existing = $db->table('employee_government_loans')
+                        ->where(['employee_id' => $employeeId, 'loan_type' => $type])->get()->getRowArray();
+                    $values = ['opening_balance' => round((float) $raw, 2), 'effective_date' => $effectiveDate, 'updated_at' => date('Y-m-d H:i:s')];
+                    if ($existing) {
+                        $db->table('employee_government_loans')->where('id', $existing['id'])->update($values);
+                    } else {
+                        $db->table('employee_government_loans')->insert($values + [
+                            'employee_id' => $employeeId, 'loan_type' => $type, 'created_at' => date('Y-m-d H:i:s'),
+                        ]);
+                    }
+                }
+            }
+            if ($db->transStatus() === false) throw new \RuntimeException('Database update failed.');
+            $db->transCommit();
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            return redirect()->to(base_url('payroll/loans'))->with('error', $exception instanceof \InvalidArgumentException ? $exception->getMessage() : 'Loan balances could not be saved.');
+        }
+
+        return redirect()->to(base_url('payroll/loans'))->with('success', 'Government loan opening balances saved.');
+    }
+
+    public function retroAdjustments()
+    {
+        if (! hasPageAccess('Payroll', 'read')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to payroll retro adjustments.');
+        }
+
+        $companyId = (int) session()->get('company_id');
+        $employeeBuilder = $this->employeeModel->orderBy('last_name', 'ASC')->orderBy('first_name', 'ASC');
+        $payrollBuilder = $this->payrollModel
+            ->whereIn('payroll_type', ['weekly', 'bi-monthly'])
+            ->where('status', 'Draft')
+            ->orderBy('from', 'DESC');
+        if (! isSuperAdmin()) {
+            $employeeBuilder->where('company_id', $companyId);
+            $payrollBuilder->where('company_id', $companyId);
+        }
+        $db = \Config\Database::connect();
+        $historyBuilder = $db->table('payroll_retro_adjustments ra')
+            ->select('ra.*, e.first_name, e.last_name, e.employee_no, p.from AS payroll_from, p.to AS payroll_to, p.status AS payroll_status')
+            ->join('employees e', 'e.id = ra.employee_id')
+            ->join('payroll p', 'p.id = ra.payroll_id')
+            ->orderBy('ra.created_at', 'DESC')->orderBy('ra.id', 'DESC');
+        if (! isSuperAdmin()) $historyBuilder->where('ra.company_id', $companyId);
+
+        return view('payroll/retro', [
+            'title' => 'Retro Earnings', 'page_name' => 'Retro Earnings',
+            'employees' => $employeeBuilder->findAll(),
+            'payrolls' => $payrollBuilder->findAll(),
+            'adjustments' => $historyBuilder->get()->getResultArray(),
+        ]);
+    }
+
+    public function saveRetroAdjustment()
+    {
+        if (! hasPageAccess('Payroll', 'write')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to add retro adjustments.');
+        }
+        $employeeId = (int) $this->request->getPost('employee_id');
+        $payrollId = (int) $this->request->getPost('payroll_id');
+        $affectedFrom = trim((string) $this->request->getPost('affected_from'));
+        $affectedTo = trim((string) $this->request->getPost('affected_to'));
+        $reason = trim((string) $this->request->getPost('reason'));
+        $amountInput = trim((string) $this->request->getPost('amount'));
+        $fromDate = \DateTime::createFromFormat('!Y-m-d', $affectedFrom);
+        $toDate = \DateTime::createFromFormat('!Y-m-d', $affectedTo);
+        if ($employeeId <= 0 || $payrollId <= 0
+            || ! $fromDate || $fromDate->format('Y-m-d') !== $affectedFrom
+            || ! $toDate || $toDate->format('Y-m-d') !== $affectedTo
+            || $fromDate > $toDate || $reason === '' || (function_exists('mb_strlen') ? mb_strlen($reason) : strlen($reason)) > 255
+            || ! preg_match('/^\d+(?:\.\d{1,2})?$/', $amountInput) || (float) $amountInput <= 0) {
+            return redirect()->to(base_url('payroll/retro'))->with('error', 'Enter an employee, payroll period, affected date range, reason, and positive amount.');
+        }
+
+        $payroll = $this->payrollModel->find($payrollId);
+        $employee = $this->employeeModel
+            ->where('id', $employeeId)
+            ->where('company_id', (int) ($payroll['company_id'] ?? 0))
+            ->first();
+        if (! $payroll || ! in_array($payroll['payroll_type'], ['weekly', 'bi-monthly'], true)
+            || ($payroll['status'] ?? 'Draft') !== 'Draft'
+            || (! isSuperAdmin() && (int) $payroll['company_id'] !== (int) session()->get('company_id'))
+            || ! $employee) {
+            return redirect()->to(base_url('payroll/retro'))->with('error', 'Choose an employee and open draft payroll period in your company.');
+        }
+        $selectedEmployeeIds = json_decode($payroll['selected_employee_ids'] ?? '[]', true) ?: [];
+        if ($selectedEmployeeIds !== [] && ! in_array($employeeId, array_map('intval', $selectedEmployeeIds), true)) {
+            return redirect()->to(base_url('payroll/retro'))->with('error', 'This employee is not included in the selected payroll period.');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $inserted = \Config\Database::connect()->table('payroll_retro_adjustments')->insert([
+            'company_id' => (int) $payroll['company_id'],
+            'employee_id' => $employeeId,
+            'payroll_id' => $payrollId,
+            'affected_from' => $affectedFrom,
+            'affected_to' => $affectedTo,
+            'reason' => $reason,
+            'amount' => round((float) $amountInput, 2),
+            'status' => 'Draft',
+            'created_by' => (int) session()->get('user_id'),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        if (! $inserted) return redirect()->to(base_url('payroll/retro'))->with('error', 'Retro adjustment could not be saved.');
+
+        return redirect()->to(base_url('payroll/retro'))->with('success', 'Retro adjustment saved as Draft. Approve it to include it in the selected payroll.');
+    }
+
+    public function approveRetroAdjustment($id)
+    {
+        if (! hasPageAccess('Payroll', 'write')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to approve retro adjustments.');
+        }
+        $db = \Config\Database::connect();
+        $adjustment = $db->table('payroll_retro_adjustments')->where('id', (int) $id)->get()->getRowArray();
+        $payroll = $adjustment ? $this->payrollModel->find((int) $adjustment['payroll_id']) : null;
+        if (! $adjustment || ! $payroll
+            || (! isSuperAdmin() && (int) $adjustment['company_id'] !== (int) session()->get('company_id'))
+            || $adjustment['status'] !== 'Draft' || ($payroll['status'] ?? 'Draft') !== 'Draft') {
+            return redirect()->to(base_url('payroll/retro'))->with('error', 'Only a draft adjustment attached to a draft payroll can be approved.');
+        }
+        $db->table('payroll_retro_adjustments')->where('id', (int) $id)->update([
+            'status' => 'Approved', 'approved_by' => (int) session()->get('user_id'),
+            'approved_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        return redirect()->to(base_url('payroll/retro'))->with('success', 'Retro adjustment approved and included in its payroll period.');
+    }
+
+    public function deleteRetroAdjustment($id)
+    {
+        if (! hasPageAccess('Payroll', 'write')) {
+            return service('response')->setStatusCode(403)->setBody('You do not have access to delete retro adjustments.');
+        }
+        $db = \Config\Database::connect();
+        $adjustment = $db->table('payroll_retro_adjustments')->where('id', (int) $id)->get()->getRowArray();
+        $payroll = $adjustment ? $this->payrollModel->find((int) $adjustment['payroll_id']) : null;
+        if (! $adjustment || ! $payroll
+            || (! isSuperAdmin() && (int) $adjustment['company_id'] !== (int) session()->get('company_id'))
+            || ! in_array($adjustment['status'], ['Draft', 'Approved'], true)
+            || ($payroll['status'] ?? 'Draft') !== 'Draft') {
+            return redirect()->to(base_url('payroll/retro'))->with('error', 'Only an adjustment attached to a draft payroll can be removed.');
+        }
+        $db->table('payroll_retro_adjustments')->where('id', (int) $id)->delete();
+        return redirect()->to(base_url('payroll/retro'))->with('success', 'Retro adjustment removed.');
+    }
+
+    private function savedLoanBalance(int $employeeId, string $type, array $payroll): array
+    {
+        $db = \Config\Database::connect();
+        $account = $db->table('employee_government_loans')
+            ->where(['employee_id' => $employeeId, 'loan_type' => $type])->get()->getRowArray();
+        $field = $type === 'hdmf' ? 'hdmf_loan' : 'sss_loan';
+        $current = $db->table('payroll_summary ps')
+            ->select("ps.{$field} AS payment, p.id AS payroll_id, p.to AS period_end")
+            ->join('payroll p', 'p.id = ps.payroll_id')
+            ->where('ps.employee_id', $employeeId)
+            ->groupStart()->where('p.to <', $payroll['to'])->orGroupStart()->where('p.to', $payroll['to'])->where('p.id <=', (int) $payroll['id'])->groupEnd()->groupEnd();
+        if ($account) $current->where('p.to >=', $account['effective_date']);
+        $payments = $current->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+        $priorPayments = 0.0;
+        $currentPayment = 0.0;
+        foreach ($payments as $payment) {
+            if ((int) $payment['payroll_id'] === (int) $payroll['id']) {
+                $currentPayment = (float) $payment['payment'];
+            } else {
+                $priorPayments += (float) $payment['payment'];
+            }
+        }
+        $balanceAtStart = max(0, round((float) ($account['opening_balance'] ?? 0) - $priorPayments, 2));
+        return [
+            'opening' => $balanceAtStart,
+            'balance' => max(0, round($balanceAtStart - $currentPayment, 2)),
+            'payment' => $currentPayment,
+        ];
+    }
+
+    private function payslipDetails(int $employeeId, string $bioId, array $payroll, array $company, float $salaryRate): array
+    {
+        $dtrRows = $this->payrolldtrModel
+            ->where('payroll_id', (int) $payroll['id'])
+            ->where('emp_no', $bioId)
+            ->orderBy('date', 'ASC')->findAll();
+        $hourlyRate = ($salaryRate * 12 / 313) / 8;
+        $minuteRate = $hourlyRate / 60;
+
+        $overtimeRows = $this->otModel
+            ->where('employee_id', $employeeId)
+            ->where('status', 'approved')
+            ->where('date_of_ot >=', $payroll['from'])
+            ->where('date_of_ot <=', $payroll['to'])
+            ->orderBy('date_of_ot', 'ASC')->findAll();
+        $overtime = [];
+        foreach ($overtimeRows as $row) {
+            $minutes = max(0, (strtotime($row['date_of_ot'] . ' ' . $row['end_time']) - strtotime($row['date_of_ot'] . ' ' . $row['start_time'])) / 60);
+            $hours = round($minutes / 60, 2);
+            $overtime[] = [
+                'date' => $row['date_of_ot'],
+                'reason' => trim((string) ($row['reason_for_ot'] ?: $row['desc_of_work_to_be_completed'] ?: 'Overtime')),
+                'hours' => $hours,
+                'rate' => round($hourlyRate * 1.25, 2),
+                'amount' => round($hours * $hourlyRate * 1.25, 2),
+            ];
+        }
+
+        $workdayFrom = (int) ($company['working_day_from'] ?? 1);
+        $workdayTo = (int) ($company['working_day_to'] ?? 5);
+        if ($workdayFrom < 1 || $workdayFrom > 7 || $workdayTo < 1 || $workdayTo > 7) {
+            $workdayFrom = 1;
+            $workdayTo = 5;
+        }
+        $isWorkday = static fn (int $day): bool => $workdayFrom <= $workdayTo
+            ? $day >= $workdayFrom && $day <= $workdayTo
+            : $day >= $workdayFrom || $day <= $workdayTo;
+        $scheduledMinutes = static function (DateTimeImmutable $start, DateTimeImmutable $end) use ($isWorkday): int {
+            if ($end <= $start) return 0;
+            $minutes = 0;
+            for ($day = $start->setTime(0, 0), $last = $end->setTime(0, 0); $day <= $last; $day = $day->modify('+1 day')) {
+                if (! $isWorkday((int) $day->format('N'))) continue;
+                foreach ([['08:00', '12:00'], ['13:00', '17:00']] as [$from, $to]) {
+                    [$fromHour, $fromMinute] = array_map('intval', explode(':', $from));
+                    [$toHour, $toMinute] = array_map('intval', explode(':', $to));
+                    $shiftStart = $day->setTime($fromHour, $fromMinute);
+                    $shiftEnd = $day->setTime($toHour, $toMinute);
+                    $overlapStart = $start > $shiftStart ? $start : $shiftStart;
+                    $overlapEnd = $end < $shiftEnd ? $end : $shiftEnd;
+                    if ($overlapEnd > $overlapStart) $minutes += (int) (($overlapEnd->getTimestamp() - $overlapStart->getTimestamp()) / 60);
+                }
+            }
+            return $minutes;
+        };
+
+        $periodStart = new DateTimeImmutable($payroll['from'] . ' 00:00:00');
+        $periodEnd = (new DateTimeImmutable($payroll['to'] . ' 00:00:00'))->modify('+1 day');
+        $leaveRows = $this->leaveModel
+            ->select('leave_type, start_date, end_date, ndays')
+            ->where('employee_id', $employeeId)
+            ->where('leave_status', 'approved')
+            ->whereIn('leave_type', ['sl', 'vl'])
+            ->where('start_date <=', $payroll['to'])
+            ->where('end_date >=', $payroll['from'])
+            ->orderBy('start_date', 'ASC')->findAll();
+        $leaveDetails = ['vl' => [], 'sl' => []];
+        foreach ($leaveRows as $row) {
+            $leaveStart = new DateTimeImmutable($row['start_date']);
+            $leaveEnd = new DateTimeImmutable($row['end_date']);
+            $requestMinutes = $scheduledMinutes($leaveStart, $leaveEnd);
+            if ($requestMinutes <= 0) continue;
+            $overlapStart = $leaveStart > $periodStart ? $leaveStart : $periodStart;
+            $overlapEnd = $leaveEnd < $periodEnd ? $leaveEnd : $periodEnd;
+            $overlapMinutes = $scheduledMinutes($overlapStart, $overlapEnd);
+            if ($overlapMinutes <= 0) continue;
+            $leaveDetails[$row['leave_type']][] = [
+                'date' => $leaveStart->format('Y-m-d') === $leaveEnd->format('Y-m-d')
+                    ? $leaveStart->format('M j, Y')
+                    : $leaveStart->format('M j') . ' – ' . $leaveEnd->format('M j, Y'),
+                'days' => round((float) $row['ndays'] * min(1, $overlapMinutes / $requestMinutes), 2),
+            ];
+        }
+        $leaveYear = (int) (new DateTime($payroll['to']))->format('Y');
+        $yearStart = sprintf('%04d-01-01', $leaveYear);
+        $yearEnd = sprintf('%04d-01-01', $leaveYear + 1);
+        $usedLeaveRows = $this->leaveModel
+            ->select('leave_type, SUM(ndays) AS used_days')
+            ->where('employee_id', $employeeId)
+            ->where('leave_status', 'approved')
+            ->where('start_date >=', $yearStart)
+            ->where('start_date <', min($yearEnd, (new DateTime($payroll['to']))->modify('+1 day')->format('Y-m-d')))
+            ->whereIn('leave_type', ['sl', 'vl'])
+            ->groupBy('leave_type')->findAll();
+        $usedLeave = ['vl' => 0.0, 'sl' => 0.0];
+        foreach ($usedLeaveRows as $row) $usedLeave[$row['leave_type']] = (float) $row['used_days'];
+        $leaveRemaining = [
+            'vl' => max(0, 5 - $usedLeave['vl']),
+            'sl' => max(0, 5 - $usedLeave['sl']),
+        ];
+
+        $presentDates = [];
+        $alul = [];
+        foreach ($dtrRows as $row) {
+            $date = $row['date'];
+            $hasAttendance = (float) ($row['hrs_worked'] ?? 0) > 0;
+            foreach (['am_in', 'am_out', 'pm_in', 'pm_out'] as $field) {
+                $time = trim((string) ($row[$field] ?? ''));
+                if ($time !== '' && $time !== '00:00:00' && $time !== '00:00') $hasAttendance = true;
+            }
+            if ($hasAttendance) $presentDates[$date] = true;
+            foreach (['late' => 'Late', 'undertime' => 'Undertime'] as $field => $label) {
+                $minutes = (float) ($row[$field] ?? 0);
+                if ($minutes > 0) {
+                    $alul[] = [
+                        'date' => date('M j, Y', strtotime($date)), 'description' => $label,
+                        'hours' => round($minutes / 60, 2), 'amount' => round($minutes * $minuteRate, 2),
+                    ];
+                }
+            }
+        }
+        $holidays = [];
+        foreach ($this->holidayModel->getHolidaysInRange($payroll['from'], $payroll['to']) as $holiday) {
+            $holidays[$holiday['date']] = $holiday['type'];
+        }
+        $cursor = new DateTime($payroll['from']);
+        $lastDate = new DateTime($payroll['to']);
+        while ($cursor <= $lastDate) {
+            $date = $cursor->format('Y-m-d');
+            $dateType = $holidays[$date] ?? null;
+            if ($isWorkday((int) $cursor->format('N')) && ! isset($presentDates[$date])
+                && ($dateType === null || $dateType === 'regular')) {
+                $alul[] = [
+                    'date' => $cursor->format('M j, Y'), 'description' => 'Absence',
+                    'hours' => 8.0, 'amount' => round(8 * $hourlyRate, 2),
+                ];
+            }
+            $cursor->modify('+1 day');
+        }
+
+        return [
+            'overtime' => $overtime,
+            'leave' => $leaveDetails,
+            'leave_remaining' => $leaveRemaining,
+            'alul' => $alul,
+        ];
+    }
+
     private function generatePayslipsPdf(int $id, array $items, string $filename, bool $fourPerPage = false)
     {
         $payroll = $this->payrollModel->find($id);
@@ -771,8 +1189,9 @@ class Payroll extends BaseController
         }
 
         $selectedEmployeeIds = json_decode($payroll['selected_employee_ids'] ?? '[]', true) ?: [];
+        $selectedContributions = $this->selectedContributionTypes($payroll);
         $amountFields = [
-            'salary_rate', 'regular_pay', 'allowances', 'leave', 'overtime', 'holiday',
+            'salary_rate', 'regular_pay', 'allowances', 'retro', 'leave', 'overtime', 'holiday',
             'late', 'undertime', 'absences', 'gross_pay', 'advances', 'sss',
             'philhealth', 'pagibig', 'pagibig_loan', 'sss_loan', 'withholding_tax',
             'total_deductions', 'net_pay',
@@ -820,7 +1239,33 @@ class Payroll extends BaseController
                     return $this->csrfJsonResponse(['message' => 'Payslip contains an invalid amount.'], 422);
                 }
                 $amounts[$field] = round((float) $raw * ($negative ? -1 : 1), 2);
+                if (in_array($field, ['sss', 'pagibig', 'philhealth'], true)
+                    && ! in_array($field, $selectedContributions, true)) {
+                    $amounts[$field] = 0;
+                }
             }
+
+            $savedSummary = (new PayrollSummaryModel())
+                ->where('payroll_id', $id)
+                ->where('employee_id', $employeeId)
+                ->first();
+            $loanBalances = [];
+            foreach (['hdmf' => ['hdmf_loan', 'pagibig_loan'], 'sss' => ['sss_loan', 'sss_loan']] as $loanType => [$summaryField, $payslipField]) {
+                $amounts[$payslipField] = (float) ($savedSummary[$summaryField] ?? 0);
+                $loanBalances[$loanType] = $this->savedLoanBalance($employeeId, $loanType, $payroll);
+            }
+            $retroDetails = \Config\Database::connect()->table('payroll_retro_adjustments')
+                ->where('payroll_id', $id)->where('employee_id', $employeeId)
+                ->whereIn('status', ['Approved', 'Paid'])
+                ->orderBy('affected_from', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray();
+            $amounts['retro'] = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $retroDetails)), 2);
+            $details = $this->payslipDetails(
+                $employeeId,
+                (string) ($employee['bio_id'] ?? ''),
+                $payroll,
+                $company,
+                (float) ($amounts['salary_rate'] ?? 0)
+            );
 
             $payslips[] = [
                 'company_name' => $company['company_name'] ?? '',
@@ -828,6 +1273,9 @@ class Payroll extends BaseController
                 'period' => $periodLabel,
                 'is_thirteenth_month' => $isThirteenthMonth,
                 'amounts' => $amounts,
+                'loan_balances' => $loanBalances,
+                'details' => $details,
+                'retro_details' => $retroDetails,
             ];
         }
 
@@ -836,7 +1284,7 @@ class Payroll extends BaseController
             'payslips' => $payslips,
             'four_per_page' => $fourPerPage,
         ]), 'UTF-8');
-        $dompdf->setPaper($fourPerPage ? 'letter' : [0, 0, 306, 324], 'portrait');
+        $dompdf->setPaper($fourPerPage ? 'letter' : [0, 0, 306, 396], 'portrait');
         $dompdf->render();
 
         return $this->response
@@ -862,8 +1310,9 @@ class Payroll extends BaseController
         }
 
         $selectedEmployeeIds = json_decode($payroll['selected_employee_ids'] ?? '[]', true) ?: [];
+        $selectedContributions = $this->selectedContributionTypes($payroll);
         $amountFields = [
-            'salary_rate', 'regular_pay', 'allowances', 'leave', 'overtime', 'holiday',
+            'salary_rate', 'regular_pay', 'allowances', 'retro', 'leave', 'overtime', 'holiday',
             'late', 'undertime', 'absences', 'gross_pay', 'advances',
             'pagibig_employer', 'pagibig_employee', 'sss_employer', 'sss_employee',
             'philhealth_employer', 'philhealth_employee', 'hdmf_loan', 'sss_loan',
@@ -903,6 +1352,12 @@ class Payroll extends BaseController
                     return $this->csrfJsonResponse(['message' => 'Payroll summary contains an invalid amount.'], 422);
                 }
                 $amounts[$field] = round((float) $raw * ($negative ? -1 : 1), 2);
+                $contributionType = explode('_', $field, 2)[0];
+                if (! str_ends_with($field, '_loan')
+                    && in_array($contributionType, ['sss', 'pagibig', 'philhealth'], true)
+                    && ! in_array($contributionType, $selectedContributions, true)) {
+                    $amounts[$field] = 0;
+                }
                 $totals[$field] += $amounts[$field];
             }
 
@@ -996,6 +1451,7 @@ class Payroll extends BaseController
             'pagibig_employer', 'pagibig_employee', 'sss_employer', 'sss_employee',
             'philhealth_employer', 'philhealth_employee', 'hdmf_loan', 'sss_loan', 'withholding_tax',
         ];
+        $selectedContributions = $this->selectedContributionTypes($payroll);
         $rows = [];
         foreach ($payload as $item) {
             $row = ['payroll_id' => (int) $id, 'employee_id' => (int) ($item['employee_id'] ?? 0)];
@@ -1007,6 +1463,12 @@ class Payroll extends BaseController
                     return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Enter valid amounts using up to two decimal places.'], 422);
                 }
                 $row[$field] = round((float) $value * ($negative ? -1 : 1), 2);
+                $contributionType = explode('_', $field, 2)[0];
+                if (! str_ends_with($field, '_loan')
+                    && in_array($contributionType, ['sss', 'pagibig', 'philhealth'], true)
+                    && ! in_array($contributionType, $selectedContributions, true)) {
+                    $row[$field] = 0;
+                }
             }
             if ($payroll['payroll_type'] === '3th month') {
                 // A 13th-month payment must never be counted as basic salary earnings for the same year.
@@ -1046,6 +1508,17 @@ class Payroll extends BaseController
         try {
             if ($toInsert !== [] && $summaryModel->insertBatch($toInsert) === false) throw new \RuntimeException('Insert failed');
             if ($toUpdate !== [] && $summaryModel->updateBatch($toUpdate, 'id') === false) throw new \RuntimeException('Update failed');
+            // Keep government loan repayments explicit in the persisted summary row.
+            // These are independent of the selected SSS/Pag-ibig contribution set.
+            foreach ($toUpdate as $row) {
+                $loanUpdate = $db->table('payroll_summary')
+                    ->where('id', (int) $row['id'])
+                    ->update([
+                        'hdmf_loan' => (float) $row['hdmf_loan'],
+                        'sss_loan' => (float) $row['sss_loan'],
+                    ]);
+                if ($loanUpdate === false) throw new \RuntimeException('Loan deduction update failed');
+            }
             if ($this->payrollModel->update((int) $id, ['net' => $netTotal]) === false) throw new \RuntimeException('Payroll net total update failed');
             if ($db->transStatus() === false) throw new \RuntimeException('Transaction failed');
             $db->transCommit();
@@ -1069,6 +1542,22 @@ class Payroll extends BaseController
         return $totals;
     }
 
+    private function selectedContributionTypes(array $payroll): array
+    {
+        $allowed = ['sss', 'pagibig', 'philhealth'];
+        $stored = $payroll['selected_contributions'] ?? null;
+        if (is_array($stored)) {
+            return array_values(array_intersect($allowed, $stored));
+        }
+        if (is_string($stored) && trim($stored) !== '') {
+            $decoded = json_decode($stored, true);
+            if (is_array($decoded)) {
+                return array_values(array_intersect($allowed, $decoded));
+            }
+        }
+        return ! empty($payroll['include_contributions']) ? $allowed : [];
+    }
+
     public function store(){
         $data = $this->request->getJSON(true);
         if (! is_array($data)) {
@@ -1081,6 +1570,26 @@ class Payroll extends BaseController
         $allowedTypes = ['weekly', 'bi-monthly', '13th month'];
         if (! in_array($permissionType, $allowedTypes, true)) {
             return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose a valid payroll type.'], 422);
+        }
+
+        $allowedContributions = ['sss', 'pagibig', 'philhealth'];
+        if (array_key_exists('selected_contributions', $data)) {
+            if (! is_array($data['selected_contributions'])) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose valid contribution types.'], 422);
+            }
+            $requestedContributions = array_values(array_unique(array_map(
+                static fn ($value) => is_scalar($value) ? strtolower(trim((string) $value)) : '',
+                $data['selected_contributions']
+            )));
+            if (array_diff($requestedContributions, $allowedContributions) !== []) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose valid contribution types.'], 422);
+            }
+            $selectedContributions = $requestedContributions;
+        } else {
+            $selectedContributions = ! empty($data['include_contributions']) ? $allowedContributions : [];
+        }
+        if ($permissionType !== 'bi-monthly') {
+            $selectedContributions = [];
         }
 
         if ($permissionType === '13th month') {
@@ -1137,7 +1646,7 @@ class Payroll extends BaseController
             }
         }
 
-        $includeContributions = ! empty($data['include_contributions']) ? 1 : 0;
+        $includeContributions = $selectedContributions !== [] ? 1 : 0;
         if ($this->payrollModel->isDuplicate($payrollType, $from, $to)) {
             return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Duplicate entry detected!']);
         }
@@ -1153,6 +1662,7 @@ class Payroll extends BaseController
                 'payroll_type' => $payrollType,
                 'status' => 'Draft',
                 'include_contributions' => $includeContributions,
+                'selected_contributions' => json_encode($selectedContributions),
                 'selected_employee_ids' => $selectedIds === [] ? null : json_encode($selectedIds),
                 'created_by' => session()->get('user_id'),
             ])) {
@@ -1178,6 +1688,7 @@ class Payroll extends BaseController
             'to' => $to,
             'payroll_type' => $payrollType,
             'include_contributions' => $includeContributions,
+            'selected_contributions' => $selectedContributions,
             'selected_employee_ids' => $selectedIds,
             'id' => $id,
         ]);
@@ -1207,6 +1718,7 @@ class Payroll extends BaseController
             'to' => $payroll['to'],
             'payroll_type' => $payroll['payroll_type'],
             'include_contributions' => (int) ($payroll['include_contributions'] ?? 1),
+            'selected_contributions' => $this->selectedContributionTypes($payroll),
             'selected_employee_ids' => json_decode($payroll['selected_employee_ids'] ?? '[]', true) ?: [],
         ];
 

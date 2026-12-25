@@ -1,7 +1,6 @@
 <?php
 namespace App\Controllers;
 use App\Models\CompanyModel;
-use App\Libraries\RecordUsage;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -126,7 +125,19 @@ class Company extends Controller
             return redirect()->to(base_url('/companies'))->with('error', 'Company not found.');
         }
 
-        $usage = RecordUsage::find('companies', $companyId, ['company_id']);
+        $db = db_connect();
+        $usage = [];
+        // Keep this list limited to tables that own a company_id reference. Employee
+        // transactions that belong to a company are protected through employees/payroll.
+        foreach ([
+            'employees', 'users', 'dtr', 'payroll', 'selfies', 'performance_reviews',
+            'employee_ranking_periods', 'payroll_retro_adjustments', 'performance_eval_thresholds',
+        ] as $table) {
+            if ($db->tableExists($table) && $db->fieldExists('company_id', $table)
+                && $db->table($table)->where('company_id', $companyId)->countAllResults() > 0) {
+                $usage[] = $table;
+            }
+        }
 
         if ($usage !== []) {
             return redirect()->to(base_url('/companies'))->with(

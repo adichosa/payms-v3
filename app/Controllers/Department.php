@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 use App\Models\DepartmentModel;
+use App\Libraries\RecordUsage;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -106,7 +107,16 @@ class Department extends Controller
 
     public function delete($id)
     {
-        $this->departmentModel->delete($id);
+        $departmentId = (int) $id;
+        if (! $this->departmentModel->find($departmentId)) {
+            return redirect()->to(base_url('/departments'))->with('error', 'Department not found.');
+        }
+        $usage = RecordUsage::find('departments', $departmentId, ['department_id']);
+        if ($usage !== []) {
+            return redirect()->to(base_url('/departments'))->with('error', 'Cannot delete this department because it is in use by: ' . implode(', ', $usage) . '.');
+        }
+
+        $this->departmentModel->delete($departmentId);
        
         return redirect()->to(base_url('/departments'))->with('success', 'Department deleted successfully');
     }   

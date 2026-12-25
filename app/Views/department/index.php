@@ -6,6 +6,9 @@
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success"><?= session()->getFlashdata('success') ?></div>
     <?php endif; ?>
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger"><?= esc(session()->getFlashdata('error')) ?></div>
+    <?php endif; ?>
         
     <a href="<?= base_url('departments/create') ?>" class="btn btn-primary mb-3">
         <i class="fas fa-plus"></i> Add a Department

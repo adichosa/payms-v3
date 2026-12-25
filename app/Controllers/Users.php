@@ -1,5 +1,6 @@
 <?php
 namespace App\Controllers;
+use App\Libraries\RecordUsage;
 use App\Models\UserModel;
 use App\Models\CompanyModel;
 use App\Models\RoleModel;
@@ -268,6 +269,15 @@ class Users extends BaseController
         if ($target && strtolower((string) $target['email']) === 'admin@example.com') {
             return redirect()->to('/users')->with('error', 'The superadmin account cannot be deleted.');
         }
+
+        $usage = RecordUsage::find('users', (int) $id, [
+            'user_id', 'created_by', 'modified_by', 'added_by', 'updated_by',
+            'reviewer_user_id', 'acknowledged_by', 'closed_by',
+        ]);
+        if ($usage !== []) {
+            return redirect()->to('/users')->with('error', 'Cannot delete this user because the account is referenced by: ' . implode(', ', $usage) . '.');
+        }
+
         $userModel->delete($id);
 
         return redirect()->to('/users')->with('success', 'User deleted successfully');

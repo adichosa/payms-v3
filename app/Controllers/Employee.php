@@ -15,6 +15,7 @@ use App\Models\PositionModel;
 use App\Models\UserModel;
 use App\Models\LeaveModel;
 use App\Models\LeaveBalModel;
+use App\Libraries\RecordUsage;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -1052,7 +1053,21 @@ class Employee extends Controller
 
     public function delete($id)
     {
-        
+        $employeeId = (int) $id;
+        if (! $this->employeeModel->find($employeeId)) {
+            return redirect()->to(base_url('/employee'))->with('error', 'Employee not found.');
+        }
+
+        $ownedTables = [
+            'employee_benefits', 'employee_compensation', 'employee_edu_background',
+            'employee_employment_details', 'employee_govt_nos', 'employee_skills',
+            'employee_trainings', 'leave_balances', 'employee_government_loans',
+        ];
+        $usage = RecordUsage::find('employees', $employeeId, ['employee_id'], $ownedTables);
+        if ($usage !== []) {
+            return redirect()->to(base_url('/employee'))->with('error', 'Cannot delete this employee because the record is in use by: ' . implode(', ', $usage) . '.');
+        }
+
         $this->employeebenefitModel->where('employee_id',$id)->delete();
         $this->employeecompensationModel->where('employee_id',$id)->delete();
         $this->employeeedubackgroundModel->where('employee_id',$id)->delete();

@@ -1,5 +1,6 @@
 <?php
 namespace App\Controllers;
+use App\Libraries\RecordUsage;
 use App\Models\HolidayModel;
 use CodeIgniter\Controller;
 use Config\Database;
@@ -113,10 +114,15 @@ class Holiday extends Controller
 
     public function delete($id)
     {
-        if (! $this->holidayModel->find($id)) {
+        $holidayId = (int) $id;
+        if (! $this->holidayModel->find($holidayId)) {
             throw new \CodeIgniter\Exceptions\PageNotFoundException('Holiday not found');
         }
-        $this->holidayModel->delete($id);
+        $usage = RecordUsage::find('holidays', $holidayId, ['holiday_id']);
+        if ($usage !== []) {
+            return redirect()->to(base_url('/holidays'))->with('error', 'Cannot delete this holiday because it is in use by: ' . implode(', ', $usage) . '.');
+        }
+        $this->holidayModel->delete($holidayId);
        
         return redirect()->to(base_url('/holidays'))->with('success', 'Holiday deleted successfully');
     }   

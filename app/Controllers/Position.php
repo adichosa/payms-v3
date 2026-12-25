@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 use App\Models\PositionModel;
+use App\Libraries\RecordUsage;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -105,7 +106,16 @@ class Position extends Controller
 
     public function delete($id)
     {
-        $this->positionModel->delete($id);
+        $positionId = (int) $id;
+        if (! $this->positionModel->find($positionId)) {
+            return redirect()->to(base_url('/positions'))->with('error', 'Position not found.');
+        }
+        $usage = RecordUsage::find('positions', $positionId, ['position_id']);
+        if ($usage !== []) {
+            return redirect()->to(base_url('/positions'))->with('error', 'Cannot delete this position because it is in use by: ' . implode(', ', $usage) . '.');
+        }
+
+        $this->positionModel->delete($positionId);
        
         return redirect()->to(base_url('/positions'))->with('success', 'Position deleted successfully');
     }   

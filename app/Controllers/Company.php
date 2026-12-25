@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 use App\Models\CompanyModel;
+use App\Libraries\RecordUsage;
 use CodeIgniter\Controller;
 use Config\Database;
 
@@ -120,8 +121,22 @@ class Company extends Controller
 
     public function delete($id)
     {
-        $this->companyModel->delete($id);
-       
+        $companyId = (int) $id;
+        if ($companyId <= 0 || ! $this->companyModel->find($companyId)) {
+            return redirect()->to(base_url('/companies'))->with('error', 'Company not found.');
+        }
+
+        $usage = RecordUsage::find('companies', $companyId, ['company_id']);
+
+        if ($usage !== []) {
+            return redirect()->to(base_url('/companies'))->with(
+                'error',
+                'Cannot delete this company because it is in use by: ' . implode(', ', $usage) . '.'
+            );
+        }
+
+        $this->companyModel->delete($companyId);
+
         return redirect()->to(base_url('/companies'))->with('success', 'Company deleted successfully');
     }   
     

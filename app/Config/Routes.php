@@ -17,6 +17,10 @@ $routes->get('/login/hash', 'Login::test');
 $routes->get('/logout', 'Login::logout');
 $routes->get('/login/arrtojson', 'Login::arr_to_json');
 $routes->get('/admin/login-logs', 'LoginLogs::index', ['filter' => 'auth']);
+$routes->group('admin', ['filter' => 'auth'], function ($routes) {
+    $routes->get('data-maintenance', 'DataMaintenance::index');
+    $routes->post('data-maintenance/clear', 'DataMaintenance::clear', ['filter' => 'csrf']);
+});
 
 $routes->post('/login/notif', 'Login::notif');
 

@@ -175,6 +175,13 @@
                     <i class="bi bi-camera"></i><p>Selfie Grabber</p>
                   </a>               
                 </li>
+                <?php if (isAdminUser()): ?>
+                <li class="nav-item">
+                  <a href="<?=base_url('admin/data-maintenance')?>" class="nav-link <?=($page_name=='Data Maintenance')?'active':''?>">
+                    <i class="bi bi-trash"></i><p>Data Maintenance</p>
+                  </a>
+                </li>
+                <?php endif ?>
                 
                
             </ul>

@@ -125,7 +125,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Holiday</th>
             <th colspan="3" class="<?= $hideForThirteenthMonth ?>">Less</th>
             <th rowspan="2"><?= $isThirteenthMonth ? '13th Month Pay' : 'GROSS <br />PAY' ?></th>
-            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Advances</th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">CA Payment</th>
             <th colspan="2" class="<?= $hideForThirteenthMonth ?>">Pag-ibig</th>
             <th colspan="2" class="<?= $hideForThirteenthMonth ?>">SSS</th>
             <th colspan="2" class="<?= $hideForThirteenthMonth ?>">Philhealth</th>
@@ -171,7 +171,9 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="undertime <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['undertime_amount'] ?? 0)?></td>
                 <td class="absences <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['dtr']['total_absences_amt'])?></td>
                 <td class="gross-pay"><?=toMoney(@$value2['gross_pay'])?></td>
-                <td class="advances <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['advances'])?></td>
+                <td class="advances <?= $hideForThirteenthMonth ?>"
+                    contenteditable="<?= $isPayrollLocked || $isThirteenthMonth ? 'false' : 'true' ?>"
+                    title="CA issued this period: <?= esc(number_format((float) ($value2['ca_issued_this_period'] ?? 0), 2)) ?>; balance available before payment: <?= esc(number_format((float) ($value2['ca_balance_before_payment'] ?? 0), 2)) ?>"><?=toMoney($value2['advances'])?></td>
                 <td class="pagibig-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('pagibig', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
                 <td class="pagibig-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('pagibig', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
                 <td class="sss-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('sss', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
@@ -283,7 +285,7 @@ $(document).ready(function()
         let wTax = toNumber(row.find('.w-tax').text());
 
         if (autoSemiMonthlyWht) {
-            const taxableCompensation = Math.max(0, grossPay - advances - pagibigEmployee - sssEmployee - philhealthEmployee);
+            const taxableCompensation = Math.max(0, grossPay - pagibigEmployee - sssEmployee - philhealthEmployee);
             if (taxableCompensation <= 10417) wTax = 0;
             else if (taxableCompensation <= 16666) wTax = (taxableCompensation - 10417) * 0.15;
             else if (taxableCompensation <= 33332) wTax = 937.50 + (taxableCompensation - 16667) * 0.20;
@@ -542,6 +544,7 @@ $(document).ready(function()
             absences: amount('.absences'),
             gross_pay: amount('.gross-pay'),
             advances: amount('.advances'),
+            ca_payment: amount('.advances'),
             sss: amount('.sss-employee'),
             philhealth: amount('.philhealth-employee'),
             pagibig: amount('.pagibig-employee'),
@@ -569,6 +572,7 @@ $(document).ready(function()
             absences: amount('.absences'),
             gross_pay: amount('.gross-pay'),
             advances: amount('.advances'),
+            ca_payment: amount('.advances'),
             pagibig_employer: amount('.pagibig-employer'),
             pagibig_employee: amount('.pagibig-employee'),
             sss_employer: amount('.sss-employer'),

@@ -460,7 +460,7 @@ class Payroll extends BaseController
 
                     $leaveDays = $leaveTotals[$employeeId] ?? 0;
                     $leaveAmount = round($leaveDays * $dailyRate, 2);
-                    $advance = round($advanceTotals[$employeeId] ?? 0, 2);
+                    $caIssuedThisPeriod = round($advanceTotals[$employeeId] ?? 0, 2);
                     $retroAmount = round($retroTotals[$employeeId] ?? 0, 2);
                     $lateAmount = round((float) $totals['total_late'] * $minuteRate, 2);
                     $undertimeAmount = round((float) $totals['total_undertime'] * $minuteRate, 2);
@@ -509,6 +509,12 @@ class Payroll extends BaseController
                     unset($contribution);
 
                     $override = $overrides[$employeeId] ?? [];
+                    $caBalance = $this->caBalanceForPayroll($employeeId, $payroll);
+                    $advance = array_key_exists('ca_payment', $override)
+                        ? max(0, (float) $override['ca_payment'])
+                        : min($caIssuedThisPeriod, $caBalance['available']);
+                    if ($payrollType === '3th month') $advance = 0;
+                    $advance = round($advance, 2);
                     foreach ($payroll['selected_contributions'] as $type) {
                         foreach (['employee', 'employer'] as $share) {
                             $key = $type . '_' . $share;
@@ -530,14 +536,16 @@ class Payroll extends BaseController
                         ? $dailyRate * $periodWorkdays
                         : $monthlyPay / 2;
                     $regularPay = round($basePay - $leaveAmount - ($holidayEntitlementHours * $hourlyRate), 2);
+                    $earnedRegularPay = $presentDates === []
+                        ? 0
+                        : max(0, $regularPay - $absenceAmount);
                     $allowance = $allowanceTotals[$employeeId] ?? 0;
-                    $grossPay = round($regularPay + $leaveAmount + $allowance + $advance + $overtimeAmount + $holidayAmount + $retroAmount
-                        - $lateAmount - $undertimeAmount - $absenceAmount, 2);
+                    $grossPay = round($earnedRegularPay + $leaveAmount + $allowance + $overtimeAmount + $holidayAmount + $retroAmount
+                        - $lateAmount - $undertimeAmount, 2);
 
                     if ($payrollType === 'bi-monthly') {
-                        // Advances are reimbursements/loans rather than compensation.
-                        // Deduct only employee mandatory contributions from taxable pay.
-                        $taxableCompensation = max(0, $grossPay - $advance - $employeeContribution);
+                        // CA repayments are deductions, not taxable compensation.
+                        $taxableCompensation = max(0, $grossPay - $employeeContribution);
                         $withholdingTax = calculate_ph_semi_monthly_withholding_tax($taxableCompensation);
                         $totalDeductions = $advance + $employeeContribution + $hdmfLoan + $sssLoan + $withholdingTax;
                     }
@@ -558,6 +566,8 @@ class Payroll extends BaseController
                     $employees[$index]['leave_in_days'] = $leaveDays;
                     $employees[$index]['leave_in_amt'] = $leaveAmount;
                     $employees[$index]['advances'] = $advance;
+                    $employees[$index]['ca_issued_this_period'] = $caIssuedThisPeriod;
+                    $employees[$index]['ca_balance_before_payment'] = $caBalance['available'];
                     $employees[$index]['retro'] = $retroAmount;
                     $employees[$index]['retro_details'] = $retroDetails[$employeeId] ?? [];
                     $employees[$index]['contributions'] = $contributions;
@@ -807,23 +817,32 @@ class Payroll extends BaseController
         $employeeIds = array_map(static fn ($employee) => (int) $employee['id'], $employees);
         $accounts = [];
         $history = [];
+        $caIssuedByEmployee = [];
         if ($employeeIds !== []) {
             $db = \Config\Database::connect();
             foreach ($db->table('employee_government_loans')->whereIn('employee_id', $employeeIds)->get()->getResultArray() as $account) {
                 $accounts[(int) $account['employee_id']][$account['loan_type']] = $account;
             }
             $history = $db->table('payroll_summary ps')
-                ->select('ps.employee_id, ps.hdmf_loan, ps.sss_loan, p.id AS payroll_id, p.from, p.to, p.payroll_type, e.first_name, e.last_name')
+                ->select('ps.employee_id, ps.hdmf_loan, ps.sss_loan, ps.ca_payment, p.id AS payroll_id, p.from, p.to, p.payroll_type, e.first_name, e.last_name')
                 ->join('payroll p', 'p.id = ps.payroll_id')
                 ->join('employees e', 'e.id = ps.employee_id')
                 ->whereIn('ps.employee_id', $employeeIds)
-                ->groupStart()->where('ps.hdmf_loan !=', 0)->orWhere('ps.sss_loan !=', 0)->groupEnd()
+                ->groupStart()->where('ps.hdmf_loan !=', 0)->orWhere('ps.sss_loan !=', 0)->orWhere('ps.ca_payment !=', 0)->groupEnd()
                 ->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+            foreach ($db->table('ca')
+                ->select('employee_id, SUM(amount) AS total_issued')
+                ->whereIn('employee_id', $employeeIds)
+                ->where('status', 'approved')
+                ->groupBy('employee_id')->get()->getResultArray() as $caRow) {
+                $caIssuedByEmployee[(int) $caRow['employee_id']] = (float) $caRow['total_issued'];
+            }
         }
 
         return view('payroll/government_loans', [
             'title' => 'HDMF / SSS Loan Balances', 'page_name' => 'Government Loans',
             'employees' => $employees, 'accounts' => $accounts, 'history' => $history,
+            'ca_issued_by_employee' => $caIssuedByEmployee,
         ]);
     }
 
@@ -1002,26 +1021,23 @@ class Payroll extends BaseController
         return redirect()->to(base_url('payroll/retro'))->with('success', 'Retro adjustment removed.');
     }
 
-    private function savedLoanBalance(int $employeeId, string $type, array $payroll): array
+    private function savedLoanBalance(int $employeeId, string $type, array $payroll, float $currentPayment): array
     {
         $db = \Config\Database::connect();
         $account = $db->table('employee_government_loans')
             ->where(['employee_id' => $employeeId, 'loan_type' => $type])->get()->getRowArray();
+        $currentPayment = abs($currentPayment);
         $field = $type === 'hdmf' ? 'hdmf_loan' : 'sss_loan';
         $current = $db->table('payroll_summary ps')
             ->select("ps.{$field} AS payment, p.id AS payroll_id, p.to AS period_end")
             ->join('payroll p', 'p.id = ps.payroll_id')
             ->where('ps.employee_id', $employeeId)
             ->groupStart()->where('p.to <', $payroll['to'])->orGroupStart()->where('p.to', $payroll['to'])->where('p.id <=', (int) $payroll['id'])->groupEnd()->groupEnd();
-        if ($account) $current->where('p.to >=', $account['effective_date']);
         $payments = $current->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
         $priorPayments = 0.0;
-        $currentPayment = 0.0;
         foreach ($payments as $payment) {
-            if ((int) $payment['payroll_id'] === (int) $payroll['id']) {
-                $currentPayment = (float) $payment['payment'];
-            } else {
-                $priorPayments += (float) $payment['payment'];
+            if ((int) $payment['payroll_id'] !== (int) $payroll['id']) {
+                $priorPayments += abs((float) $payment['payment']);
             }
         }
         $balanceAtStart = max(0, round((float) ($account['opening_balance'] ?? 0) - $priorPayments, 2));
@@ -1029,6 +1045,40 @@ class Payroll extends BaseController
             'opening' => $balanceAtStart,
             'balance' => max(0, round($balanceAtStart - $currentPayment, 2)),
             'payment' => $currentPayment,
+        ];
+    }
+
+    private function caBalanceForPayroll(int $employeeId, array $payroll): array
+    {
+        $db = \Config\Database::connect();
+        $issuedThroughPeriod = (float) ($db->table('ca')
+            ->selectSum('amount', 'total_issued')
+            ->where('employee_id', $employeeId)
+            ->where('status', 'approved')
+            ->where('date_issued <=', $payroll['to'])
+            ->get()->getRowArray()['total_issued'] ?? 0);
+        $issuedThisPeriod = (float) ($db->table('ca')
+            ->selectSum('amount', 'total_issued')
+            ->where('employee_id', $employeeId)
+            ->where('status', 'approved')
+            ->where('date_issued >=', $payroll['from'])
+            ->where('date_issued <=', $payroll['to'])
+            ->get()->getRowArray()['total_issued'] ?? 0);
+        $priorPayments = (float) ($db->table('payroll_summary ps')
+            ->selectSum('ps.ca_payment', 'total_paid')
+            ->join('payroll p', 'p.id = ps.payroll_id')
+            ->where('ps.employee_id', $employeeId)
+            ->where('p.company_id', (int) $payroll['company_id'])
+            ->groupStart()
+                ->where('p.to <', $payroll['to'])
+                ->orGroupStart()->where('p.to', $payroll['to'])->where('p.id <', (int) $payroll['id'])->groupEnd()
+            ->groupEnd()
+            ->get()->getRowArray()['total_paid'] ?? 0);
+
+        return [
+            'opening' => max(0, round($issuedThroughPeriod - $issuedThisPeriod - $priorPayments, 2)),
+            'issued_this_period' => round($issuedThisPeriod, 2),
+            'available' => max(0, round($issuedThroughPeriod - $priorPayments, 2)),
         ];
     }
 
@@ -1245,15 +1295,22 @@ class Payroll extends BaseController
                 }
             }
 
-            $savedSummary = (new PayrollSummaryModel())
-                ->where('payroll_id', $id)
-                ->where('employee_id', $employeeId)
-                ->first();
             $loanBalances = [];
-            foreach (['hdmf' => ['hdmf_loan', 'pagibig_loan'], 'sss' => ['sss_loan', 'sss_loan']] as $loanType => [$summaryField, $payslipField]) {
-                $amounts[$payslipField] = (float) ($savedSummary[$summaryField] ?? 0);
-                $loanBalances[$loanType] = $this->savedLoanBalance($employeeId, $loanType, $payroll);
+            foreach (['hdmf' => 'pagibig_loan', 'sss' => 'sss_loan'] as $loanType => $payslipField) {
+                $currentLoanPayment = abs((float) ($amounts[$payslipField] ?? 0));
+                $loanBalances[$loanType] = $this->savedLoanBalance($employeeId, $loanType, $payroll, $currentLoanPayment);
             }
+            $caPayment = (float) ($amounts['advances'] ?? 0);
+            $caBalance = $this->caBalanceForPayroll($employeeId, $payroll);
+            if ($caPayment < 0 || $caPayment > $caBalance['available']) {
+                return $this->csrfJsonResponse(['message' => 'CA payment cannot exceed the employee’s current CA balance.'], 422);
+            }
+            $loanBalances['ca'] = [
+                'opening' => $caBalance['available'],
+                'issued_this_period' => $caBalance['issued_this_period'],
+                'balance' => max(0, round($caBalance['available'] - $caPayment, 2)),
+                'payment' => $caPayment,
+            ];
             $retroDetails = \Config\Database::connect()->table('payroll_retro_adjustments')
                 ->where('payroll_id', $id)->where('employee_id', $employeeId)
                 ->whereIn('status', ['Approved', 'Paid'])
@@ -1449,7 +1506,7 @@ class Payroll extends BaseController
 
         $fields = [
             'pagibig_employer', 'pagibig_employee', 'sss_employer', 'sss_employee',
-            'philhealth_employer', 'philhealth_employee', 'hdmf_loan', 'sss_loan', 'withholding_tax',
+            'philhealth_employer', 'philhealth_employee', 'hdmf_loan', 'sss_loan', 'ca_payment', 'withholding_tax',
         ];
         $selectedContributions = $this->selectedContributionTypes($payroll);
         $rows = [];
@@ -1463,6 +1520,16 @@ class Payroll extends BaseController
                     return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Enter valid amounts using up to two decimal places.'], 422);
                 }
                 $row[$field] = round((float) $value * ($negative ? -1 : 1), 2);
+                if ($field === 'ca_payment') {
+                    if ($row[$field] < 0) {
+                        return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'CA payment cannot be negative.'], 422);
+                    }
+                    if ($payroll['payroll_type'] === '3th month') {
+                        $row[$field] = 0;
+                    } elseif ($row[$field] > $this->caBalanceForPayroll((int) $row['employee_id'], $payroll)['available']) {
+                        return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'CA payment cannot exceed the employee’s current CA balance.'], 422);
+                    }
+                }
                 $contributionType = explode('_', $field, 2)[0];
                 if (! str_ends_with($field, '_loan')
                     && in_array($contributionType, ['sss', 'pagibig', 'philhealth'], true)
@@ -1647,10 +1714,6 @@ class Payroll extends BaseController
         }
 
         $includeContributions = $selectedContributions !== [] ? 1 : 0;
-        if ($this->payrollModel->isDuplicate($payrollType, $from, $to)) {
-            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Duplicate entry detected!']);
-        }
-
         $db = \Config\Database::connect();
         $db->transBegin();
         try {

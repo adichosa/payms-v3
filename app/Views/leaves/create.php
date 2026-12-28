@@ -437,6 +437,8 @@
 
         $('.btnSave').on('click', function() {
             console.log('Save button pressed!');
+            const saveButton = $(this);
+            saveButton.prop('disabled', true);
             var leave = $('#leaveForm').serializeArray();
             
             console.log("Leave",leave);
@@ -464,6 +466,12 @@
                     } else {
                         alert('Save failed. '+ res.msg);
                     }
+                },
+                error: function(xhr) {
+                    alert('Save failed. ' + (xhr.responseJSON?.msg || 'The leave request could not be saved. Please try again.'));
+                },
+                complete: function() {
+                    saveButton.prop('disabled', false);
                 }
             });
         });

@@ -185,20 +185,28 @@ class Leaves extends Controller
     
     public function store()
     {  
-        $data=  $this->request->getJSON(); 
-        $emp_id = $this->getValueByName($data, 'employee_name');
+        $data = $this->request->getJSON();
+        if (! is_array($data)) {
+            return $this->response->setStatusCode(400)->setJSON(['status' => 'error', 'msg' => 'Invalid leave request.']);
+        }
+
+        $emp_id = (int) $this->getValueByName($data, 'employee_name');
         if (! employeeIsInCurrentCompany((int) $emp_id)) {
             return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'msg' => 'Employee is outside your company.']);
         }
-        $leave_type = $this->getValueByName($data, 'leave_type');
+        $leaveType = (string) $this->getValueByName($data, 'leave_type');
+        if (! in_array($leaveType, ['sl', 'vl', 'pl', 'mpl', 'bl', 'ol'], true)) {
+            return $this->response->setStatusCode(422)->setJSON(['status' => 'error', 'msg' => 'Choose a valid leave type.']);
+        }
 
-        $start = new \DateTime(
-            date('Y-m-d H:i:s', strtotime($this->getValueByName($data, 'start_date_leave')))
-        );
-
-        $end = new \DateTime(
-            date('Y-m-d H:i:s', strtotime($this->getValueByName($data, 'end_date_leave')))
-        );
+        $startValue = trim((string) $this->getValueByName($data, 'start_date_leave'));
+        $endValue = trim((string) $this->getValueByName($data, 'end_date_leave'));
+        $start = \DateTime::createFromFormat('!Y-m-d\\TH:i', $startValue);
+        $end = \DateTime::createFromFormat('!Y-m-d\\TH:i', $endValue);
+        if (! $start || ! $end || $start->format('Y-m-d\\TH:i') !== $startValue
+            || $end->format('Y-m-d\\TH:i') !== $endValue || $start >= $end) {
+            return $this->response->setStatusCode(422)->setJSON(['status' => 'error', 'msg' => 'Choose a valid start and end date.']);
+        }
 
         $employee = $this->employeeModel->find((int) $emp_id);
         $working_days = $this->companyModel->find((int) $employee['company_id']);
@@ -211,61 +219,74 @@ class Leaves extends Controller
         
 
         // Convert to equivalent working days (8 hrs/day)
-        $requestedDays = $workingHours / 8;
+        $requestedDays = round($workingHours / 8, 2);
+        if ($requestedDays <= 0) {
+            return $this->response->setStatusCode(422)->setJSON(['status' => 'error', 'msg' => 'The selected range contains no working leave hours.']);
+        }
 
-        // return $this->response->setJSON(['status'=>'debug', 'Requested no. of Days'=>$requestedDays]);
-
-        $remaining = $this->getRemainingLeaves($emp_id);        
+        $remaining = $this->getRemainingLeaves($emp_id);
+        $status = (string) ($this->getValueByName($data, 'leave_status') ?: 'pending');
+        if (! in_array($status, ['approved', 'not approved', 'pending'], true)) {
+            $status = 'pending';
+        }
+        if (! isAdminUser()) {
+            $status = 'pending';
+        }
         
-        if (($leave_type=='sl' && $requestedDays > $remaining['total_leaves_sl'])
-            || ($leave_type=='vl' && $requestedDays > $remaining['total_leaves_vl'])) {  
-            
-            $leave_with_pay=['sl'=>'Sick Leave', 'vl'=>'Vacation Leave'];
+        if (($leaveType === 'sl' && $requestedDays > (float) $remaining['total_leaves_sl'])
+            || ($leaveType === 'vl' && $requestedDays > (float) $remaining['total_leaves_vl'])) {
+            $leave_with_pay = ['sl' => 'Sick Leave', 'vl' => 'Vacation Leave'];
             return $this->response->setJSON(['status' => 'error',
-                'msg'=>"Not enough {$leave_with_pay[$leave_type]} balance!",
-                'workingHours'=>$workingHours,
-                'requestedDays'=>$requestedDays,
-                'remaining'=> $remaining
-                
+                'msg' => "Not enough {$leave_with_pay[$leaveType]} balance!",
+                'workingHours' => $workingHours,
+                'requestedDays' => $requestedDays,
+                'remaining' => $remaining,
             ]);
         }
 
-        $this->leaveModel->save([
-            'doc_no'                    => $this->getValueByName($data, 'doc_no'),  
-            'rev_no'                    => $this->getValueByName($data, 'rev_no'),                    
-            'effectivity_date'          => $this->getValueByName($data, 'effectivity_date'),
-
-            'date'                      => date('Y-m-d'),
-            'employee_id'               => $this->getValueByName($data, 'employee_name'),      
-            'leave_type'                => $this->getValueByName($data, 'leave_type'),
-
-            'start_date'                => $start->format('Y-m-d H:i'),
-            'end_date'                  => $end->format('Y-m-d H:i'), 
-            'ndays'                     => $this->getValueByName($data, 'total_leave_days'),
-
-            'reason'                    => $this->getValueByName($data, 'reason_for_leave'),
-            'supporting_docs'           => $this->getValueByName($data, 'supporting_docs'),
-            'leave_status'              => $this->getValueByName($data, 'leave_status'),
-            'comments'                  => $this->getValueByName($data, 'comments'),
-            'supervisor'                => (int) $this->getValueByName($data, 'supervisor'),
-            'supervisor_date'           => $this->getValueByName($data, 'supervisor_date'),                
-            'hro'                       => (int) $this->getValueByName($data, 'hro'),
-            'hro_date'                  => $this->getValueByName($data, 'hro_date'),
-        ]);
-
-
-        //Update only if approved
-        if ($this->getValueByName($data, 'leave_status')=='approved'){
-            $leave_id = $this->leaveModel->getInsertID(); 
-
-            $leave_id = @$this->leavebalModel
-            ->select('id')
-            ->where(['employee_id'=>$emp_id, 'year'=>date('Y')])
-            ->first();
-
-            $this->leavebalModel->update($leave_id,[
-                'total_leaves' => $remaining- $requestedDays
+        $db = Database::connect();
+        $db->transBegin();
+        try {
+            $saved = $this->leaveModel->save([
+                'doc_no' => $this->getValueByName($data, 'doc_no') ?? $this->getValueByName($data, 'document_no'),
+                'rev_no' => $this->getValueByName($data, 'rev_no') ?? $this->getValueByName($data, 'revision_no'),
+                'effectivity_date' => $this->getValueByName($data, 'effectivity_date') ?: null,
+                'date' => date('Y-m-d'),
+                'employee_id' => $emp_id,
+                'leave_type' => $leaveType,
+                'start_date' => $start->format('Y-m-d H:i:s'),
+                'end_date' => $end->format('Y-m-d H:i:s'),
+                'ndays' => $requestedDays,
+                'reason' => $this->getValueByName($data, 'reason_for_leave'),
+                'supporting_docs' => $this->getValueByName($data, 'supporting_docs'),
+                'leave_status' => $status,
+                'comments' => $this->getValueByName($data, 'comments'),
+                'supervisor' => (int) ($this->getValueByName($data, 'supervisor') ?: 0),
+                'supervisor_date' => $this->getValueByName($data, 'supervisor_date') ?: null,
+                'hro' => (int) ($this->getValueByName($data, 'hro') ?: 0),
+                'hro_date' => $this->getValueByName($data, 'hro_date') ?: null,
             ]);
+            if ($saved === false) {
+                throw new \RuntimeException('Leave record could not be saved.');
+            }
+
+            if ($status === 'approved' && in_array($leaveType, ['sl', 'vl'], true)) {
+                $balanceField = 'total_leaves_' . $leaveType;
+                $db->table('leave_balances')
+                    ->set($balanceField, $balanceField . ' - ' . number_format($requestedDays, 2, '.', ''), false)
+                    ->where('employee_id', $emp_id)
+                    ->where('year', (int) date('Y'))
+                    ->update();
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Leave transaction failed.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            log_message('error', 'Leave creation failed: {message}', ['message' => $exception->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['status' => 'error', 'msg' => 'Leave could not be saved. Please check the details and try again.']);
         }
 
         return $this->response->setJSON(['status' => 'success']);
@@ -311,14 +332,13 @@ class Leaves extends Controller
         if (! $data['leave'] || ! employeeIsInCurrentCompany((int) $data['leave']['employee_id'])) {
             throw new \CodeIgniter\Exceptions\PageNotFoundException('Leave not found');
         }
-
        
         
         $data['leave']['employee']         =  $this->employeeModel->find( @$data['leave']['employee_id']);  
         $data['leave']['supervisor']       =  $this->employeeModel->find( @$data['leave']['supervisor']);  
         $data['leave']['hro']              =  $this->employeeModel->find( @$data['leave']['hro']); 
 
-        // dd($data);
+        //dd($data);
 
         $data['page_name']                  = 'Leaves';
         
@@ -355,8 +375,8 @@ class Leaves extends Controller
             'leave_type'                => $leave_type,
             
             
-            'start_date'                => $start->format('Y-m-d H:i'),
-            'end_date'                  => $end->format('Y-m-d H:i'), 
+            'start_date'                => $start->format('Y-m-d H:i:s'),
+            'end_date'                  => $end->format('Y-m-d H:i:s'),
             'ndays'                     => $this->getValueByName($data, 'total_leave_days'),
 
 
@@ -471,6 +491,22 @@ class Leaves extends Controller
 
         //get leave balance
         $leave_bal = $this->getRemainingLeaves($emp_id);
+
+        $leaveId = (int) $this->request->getPost('leave_id');
+        if ($leaveId > 0) {
+            $editingLeave = $this->leaveModel->find($leaveId);
+            if ($editingLeave
+                && (int) $editingLeave['employee_id'] === (int) $emp_id
+                && ($editingLeave['leave_status'] ?? '') === 'approved'
+                && in_array($editingLeave['leave_type'] ?? '', ['sl', 'vl'], true)
+                && (int) date('Y', strtotime((string) $editingLeave['start_date'])) === (int) date('Y')) {
+                $balanceField = 'total_leaves_' . $editingLeave['leave_type'];
+                $leave_bal[$balanceField] = round(
+                    (float) ($leave_bal[$balanceField] ?? 0) + (float) ($editingLeave['ndays'] ?? 0),
+                    2
+                );
+            }
+        }
 
         //insert leave balance to array $data
         $data['leave_balance']= $leave_bal;

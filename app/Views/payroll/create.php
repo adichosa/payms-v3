@@ -428,14 +428,38 @@ $(document).ready(function()
     });
 
 
-    $(document).on('mouseleave', '#timesheetTable tr', function () {
-      let $row = $(this).closest('tr');
-      $row.removeClass('table-warning');
-    });
-
     $(document).on('input', '.am-in, .am-out, .pm-in, .pm-out', function () {
+      updateDtrRowAttention($(this).closest('tr'));
       re_compute($(this).closest('tr'));
     });
+
+    function updateDtrRowAttention($row) {
+      const hasPunch = function(value) {
+        const time = String(value || '').trim();
+        return time !== '' && time !== '00:00' && time !== '00:00:00';
+      };
+      const toMinutes = function(value) {
+        const parts = String(value || '').trim().split(':');
+        return Number(parts[0]) * 60 + Number(parts[1] || 0);
+      };
+      let hasMissingPunch = false;
+      let hasInvalidOrder = false;
+      [['.am-in', '.am-out'], ['.pm-in', '.pm-out']].forEach(function(pair) {
+        const clockIn = $row.find(pair[0]).text();
+        const clockOut = $row.find(pair[1]).text();
+        const hasIn = hasPunch(clockIn);
+        const hasOut = hasPunch(clockOut);
+        if (!hasIn || !hasOut) hasMissingPunch = true;
+        if (hasIn && hasOut && toMinutes(clockOut) <= toMinutes(clockIn)) hasInvalidOrder = true;
+      });
+      $row.toggleClass('table-warning', hasMissingPunch && !hasInvalidOrder)
+        .toggleClass('table-danger', hasInvalidOrder)
+        .toggleClass('dtr-missing-punch', hasMissingPunch && !hasInvalidOrder)
+        .toggleClass('dtr-invalid-time', hasInvalidOrder)
+        .attr('title', hasInvalidOrder
+          ? 'Clock-out time is not after its clock-in time.'
+          : (hasMissingPunch ? 'One or more clock-in or clock-out times are missing.' : ''));
+    }
     
 
     $(document).on('focus', '.editable', function () {
@@ -471,7 +495,6 @@ $(document).ready(function()
       let logs=[];
        $(".btnSave").prop("disabled", true);
 
-      $row.addClass('table-warning');
       logs.push({
         employee_no: $row.find('.employee-no').text(),
         am_in: $row.find('.am-in').text(),
@@ -627,6 +650,7 @@ $(document).ready(function()
             // alert('Invalid time format. Use HH:MM');
             e.target.innerText = ''; // fallback value
         }
+        updateDtrRowAttention($(e.target).closest('tr'));
     }, true);
 
     // Keep cursor at end
@@ -862,6 +886,7 @@ $(document).ready(function()
         if (punch==='pm-out') $row.find('.'+punch).text('<?=session()->get('company')['out_pm']?>');
 
 
+        updateDtrRowAttention($row);
         re_compute($row);
       }
 

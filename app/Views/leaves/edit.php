@@ -396,6 +396,21 @@
     });
 
     $(document).ready(function() {
+        let availableLeaveBalance = { sl: 0, vl: 0 };
+
+        function updateRemainingLeaveDisplays() {
+            let remainingSl = availableLeaveBalance.sl;
+            let remainingVl = availableLeaveBalance.vl;
+            const requestedDays = Math.max(0, parseFloat($('#total_leave_days').val()) || 0);
+            if ($('#leave_status').val() === 'approved') {
+                const leaveType = $('input[name="leave_type"]:checked').val();
+                if (leaveType === 'sl') remainingSl -= requestedDays;
+                if (leaveType === 'vl') remainingVl -= requestedDays;
+            }
+            $('#remaining_sl').val(Math.max(0, remainingSl).toFixed(2));
+            $('#remaining_vl').val(Math.max(0, remainingVl).toFixed(2));
+        }
+
         $('#employee_name, #supervisor, #hro').select2({
             placeholder: 'Search or select employee',
             allowClear: true,
@@ -430,10 +445,23 @@
     
         function getWorkingHours(start, end) {
             let totalMinutes = 0;
+            const workdayFrom = <?= (int) (session()->get('company')['working_day_from'] ?? 1) ?>;
+            const workdayTo = <?= (int) (session()->get('company')['working_day_to'] ?? 5) ?>;
 
             let current = new Date(start);
 
             while (current < end) {
+                let dayNumber = current.getDay();
+                dayNumber = dayNumber === 0 ? 7 : dayNumber;
+                const isWorkday = workdayFrom <= workdayTo
+                    ? dayNumber >= workdayFrom && dayNumber <= workdayTo
+                    : dayNumber >= workdayFrom || dayNumber <= workdayTo;
+                if (!isWorkday) {
+                    current.setHours(0, 0, 0, 0);
+                    current.setDate(current.getDate() + 1);
+                    continue;
+                }
+
                 const day = new Date(current);
 
                 // Morning shift: 8AM - 12PM
@@ -477,6 +505,7 @@
         function calculateDays() {
             if (!startDate.value || !endDate.value) {
                 daysDiff.value = '';
+                updateRemainingLeaveDisplays();
                 return;
             }
 
@@ -491,6 +520,7 @@
             const leaveDays = workingHours / 8;
             console.log('Leave Days: ', leaveDays);
             daysDiff.value =leaveDays;
+            updateRemainingLeaveDisplays();
         }
 
         
@@ -507,7 +537,10 @@
             $.ajax({
                 url: '<?=base_url("/leaves/get-emp-detail")?>',       // your CI4 controller route
                 type: 'POST',
-                data: {emp_id:$('#employee_name').val()}, // send form data
+                data: {
+                    emp_id: $('#employee_name').val(),
+                    leave_id: <?= (int) $leave['id'] ?>
+                },
                 dataType: 'json',
                 success: function (response) {
                 if (response.status === 'success') {
@@ -519,8 +552,9 @@
                     $("#department").val(response.res.dep_name);
                     $("#position").val(response.res.pos_name);
 
-                    $("#remaining_sl").val(response.res.leave_balance.total_leaves_sl);
-                    $("#remaining_vl").val(response.res.leave_balance.total_leaves_vl);
+                    availableLeaveBalance.sl = parseFloat(response.res.leave_balance.total_leaves_sl) || 0;
+                    availableLeaveBalance.vl = parseFloat(response.res.leave_balance.total_leaves_vl) || 0;
+                    updateRemainingLeaveDisplays();
                 } else {
                     console.log("Something went wrong saving the contractor!");
                 }
@@ -574,6 +608,8 @@
 
         startDate.addEventListener('change', calculateDays);
         endDate.addEventListener('change', calculateDays);
+
+        $('input[name="leave_type"], #leave_status').on('change', updateRemainingLeaveDisplays);
         
         // calculateDays();
     

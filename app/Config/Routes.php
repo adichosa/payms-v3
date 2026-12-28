@@ -194,7 +194,7 @@ $routes->group('selfies', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Selfies::index');    
     $routes->get('edit/(:num)', 'Selfies::edit/$1');    
     $routes->post('search', 'Selfies::search');
-});
+}); 
 
 $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Leaves::index');

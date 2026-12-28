@@ -5,7 +5,7 @@
 $paymentsByAccount = [];
 foreach ($history as $payment) {
     foreach (['hdmf' => 'hdmf_loan', 'sss' => 'sss_loan'] as $type => $field) {
-        $amount = (float) $payment[$field];
+        $amount = abs((float) $payment[$field]);
         if (abs($amount) < 0.005) continue;
         $employeeId = (int) $payment['employee_id'];
         $paymentsByAccount[$employeeId][$type][] = ['amount' => $amount, 'row' => $payment];
@@ -18,7 +18,7 @@ foreach ($history as $payment) {
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <p class="text-muted mb-0">Set each employee’s outstanding balance as of a date. Saved payroll deductions are then applied to it.</p>
+        <p class="text-muted mb-0">Enter each employee’s opening loan balance. Saved payroll deductions are subtracted to show the remaining balance.</p>
     </div>
 </div>
 
@@ -26,7 +26,7 @@ foreach ($history as $payment) {
 <?= csrf_field() ?>
 <div class="table-responsive">
     <table class="table table-bordered table-striped align-middle">
-        <thead><tr><th>Employee</th><th>HDMF Opening Balance</th><th>Effective Date</th><th>SSS Opening Balance</th><th>Effective Date</th><th>Remaining HDMF</th><th>Remaining SSS</th></tr></thead>
+        <thead><tr><th>Employee</th><th>HDMF Opening Balance</th><th>Balance Date</th><th>SSS Opening Balance</th><th>Balance Date</th><th>Remaining HDMF</th><th>Remaining SSS</th></tr></thead>
         <tbody>
         <?php foreach ($employees as $employee): $employeeId = (int) $employee['id']; ?>
             <?php
@@ -36,7 +36,7 @@ foreach ($history as $payment) {
             foreach (['hdmf' => $hdmf, 'sss' => $sss] as $type => $account) {
                 $paid = 0.0;
                 foreach ($paymentsByAccount[$employeeId][$type] ?? [] as $payment) {
-                    if ($account && $payment['row']['to'] >= $account['effective_date']) $paid += $payment['amount'];
+                    $paid += $payment['amount'];
                 }
                 $remaining[$type] = max(0, (float) ($account['opening_balance'] ?? 0) - $paid);
             }

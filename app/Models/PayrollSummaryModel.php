@@ -13,7 +13,7 @@ class PayrollSummaryModel extends Model
         'pagibig_employer', 'pagibig_employee',
         'sss_employer', 'sss_employee',
         'philhealth_employer', 'philhealth_employee',
-        'hdmf_loan', 'sss_loan', 'withholding_tax',
+        'hdmf_loan', 'sss_loan', 'ca_payment', 'withholding_tax',
         'basic_salary_earned',
         'created_at', 'updated_at',
     ];

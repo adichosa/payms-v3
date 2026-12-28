@@ -540,8 +540,10 @@ class Payroll extends BaseController
                         ? 0
                         : max(0, $regularPay - $absenceAmount);
                     $allowance = $allowanceTotals[$employeeId] ?? 0;
-                    $grossPay = round($earnedRegularPay + $leaveAmount + $allowance + $overtimeAmount + $holidayAmount + $retroAmount
-                        - $lateAmount - $undertimeAmount, 2);
+                    // $grossPay = round($earnedRegularPay + $leaveAmount + $allowance + $overtimeAmount + $holidayAmount + $retroAmount
+                    //     - $lateAmount - $undertimeAmount, 2);
+
+                        $grossPay = round($earnedRegularPay + $leaveAmount + $allowance + $overtimeAmount + $holidayAmount + $retroAmount - $lateAmount - $undertimeAmount, 2);
 
                     if ($payrollType === 'bi-monthly') {
                         // CA repayments are deductions, not taxable compensation.

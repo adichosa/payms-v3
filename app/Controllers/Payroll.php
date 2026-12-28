@@ -512,7 +512,7 @@ class Payroll extends BaseController
                     $caBalance = $this->caBalanceForPayroll($employeeId, $payroll);
                     $advance = array_key_exists('ca_payment', $override)
                         ? max(0, (float) $override['ca_payment'])
-                        : min($caIssuedThisPeriod, $caBalance['available']);
+                        : 0;
                     if ($payrollType === '3th month') $advance = 0;
                     $advance = round($advance, 2);
                     foreach ($payroll['selected_contributions'] as $type) {
@@ -567,6 +567,7 @@ class Payroll extends BaseController
                     $employees[$index]['leave_in_amt'] = $leaveAmount;
                     $employees[$index]['advances'] = $advance;
                     $employees[$index]['ca_issued_this_period'] = $caIssuedThisPeriod;
+                    $employees[$index]['ca_balance_opening'] = $caBalance['opening'];
                     $employees[$index]['ca_balance_before_payment'] = $caBalance['available'];
                     $employees[$index]['retro'] = $retroAmount;
                     $employees[$index]['retro_details'] = $retroDetails[$employeeId] ?? [];

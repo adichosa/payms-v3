@@ -125,7 +125,9 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Holiday</th>
             <th colspan="3" class="<?= $hideForThirteenthMonth ?>">Less</th>
             <th rowspan="2"><?= $isThirteenthMonth ? '13th Month Pay' : 'GROSS <br />PAY' ?></th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">CA Balance</th>
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">CA Payment</th>
+            <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">CA Remaining</th>
             <th colspan="2" class="<?= $hideForThirteenthMonth ?>">Pag-ibig</th>
             <th colspan="2" class="<?= $hideForThirteenthMonth ?>">SSS</th>
             <th colspan="2" class="<?= $hideForThirteenthMonth ?>">Philhealth</th>
@@ -171,9 +173,12 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="undertime <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['undertime_amount'] ?? 0)?></td>
                 <td class="absences <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['dtr']['total_absences_amt'])?></td>
                 <td class="gross-pay"><?=toMoney(@$value2['gross_pay'])?></td>
+                <td class="ca-balance <?= $hideForThirteenthMonth ?>"
+                    title="Opening balance: <?= esc(number_format((float) ($value2['ca_balance_opening'] ?? 0), 2)) ?>; approved CA issued this period: <?= esc(number_format((float) ($value2['ca_issued_this_period'] ?? 0), 2)) ?>; balance before this period's payment: <?= esc(number_format((float) ($value2['ca_balance_before_payment'] ?? 0), 2)) ?>"><?=toMoney($value2['ca_balance_before_payment'] ?? 0)?></td>
                 <td class="advances <?= $hideForThirteenthMonth ?>"
                     contenteditable="<?= $isPayrollLocked || $isThirteenthMonth ? 'false' : 'true' ?>"
-                    title="CA issued this period: <?= esc(number_format((float) ($value2['ca_issued_this_period'] ?? 0), 2)) ?>; balance available before payment: <?= esc(number_format((float) ($value2['ca_balance_before_payment'] ?? 0), 2)) ?>"><?=toMoney($value2['advances'])?></td>
+                    title="Enter the CA amount to deduct from this payroll. Maximum available: <?= esc(number_format((float) ($value2['ca_balance_before_payment'] ?? 0), 2)) ?>"><?=toMoney($value2['advances'])?></td>
+                <td class="ca-remaining <?= $hideForThirteenthMonth ?>"><?=toMoney(max(0, (float) ($value2['ca_balance_before_payment'] ?? 0) - (float) ($value2['advances'] ?? 0)))?></td>
                 <td class="pagibig-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('pagibig', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['pagibig']['employer_share'])?></td>
                 <td class="pagibig-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('pagibig', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['pagibig']['employee_share'])?></td>
                 <td class="sss-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('sss', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney(@$value2['contributions']['sss']['employer_share'])?></td>
@@ -203,7 +208,9 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <td class="total_undertime"></td>
             <td class="total_absences"></td>
             <td class="total_gross_pay"></td>
+            <td></td>
             <td class="total_advances"></td>
+            <td class="total_ca_remaining"></td>
             <td class="total_pagibig_employer"></td>
             <td class="total_pagibig_employee"></td>
             <td class="total_sss_employer"></td>
@@ -275,6 +282,8 @@ $(document).ready(function()
         let grossPay = toNumber(row.find('.gross-pay').text());
 
         let advances = toNumber(row.find('.advances').text());
+        const caBalance = toNumber(row.find('.ca-balance').text());
+        row.find('.ca-remaining').text(formatAmount(Math.max(0, caBalance - advances)));
 
         let pagibigEmployee = toNumber(row.find('.pagibig-employee').text());
         let sssEmployee = toNumber(row.find('.sss-employee').text());
@@ -338,6 +347,7 @@ $(document).ready(function()
 
         let totalGross = 0;
         let totalAdvances = 0;
+        let totalCaRemaining = 0;
         let totalPagibigEmployee = 0;
         let totalSssEmployee = 0;
         let totalPhilhealthEmployee = 0;
@@ -392,6 +402,7 @@ $(document).ready(function()
             totalAbsences += absences;
             totalGross += grossPay;
             totalAdvances += advances;
+            totalCaRemaining += toNumber(row.find('.ca-remaining').text());
 
             totalPagibigEmployee += pagibigEmployee;
             totalSssEmployee += sssEmployee;
@@ -422,6 +433,7 @@ $(document).ready(function()
 
         $('.total_gross_pay').text(formatAmount(totalGross));
         $('.total_advances').text(formatAmount(totalAdvances));
+        $('.total_ca_remaining').text(formatAmount(totalCaRemaining));
 
         $('.total_pagibig_employee').text(formatAmount(totalPagibigEmployee));
         $('.total_sss_employee').text(formatAmount(totalSssEmployee));
@@ -496,6 +508,7 @@ $(document).ready(function()
                 philhealth_employee: row.find('.philhealth-employee').text().trim(),
                 hdmf_loan: row.find('.hdmf-loan').text().trim(),
                 sss_loan: row.find('.sss-loan').text().trim(),
+                ca_payment: row.find('.advances').text().trim(),
                 withholding_tax: row.find('.w-tax').text().trim()
             });
         });

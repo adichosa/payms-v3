@@ -1,6 +1,8 @@
 <?= $this->extend('main') ?>
 <?= $this->section('content') ?>
 
+<button id="fab-bottom" class="dtr-scroll-fab" type="button" aria-label="Scroll to bottom" title="Scroll to bottom">↓</button>
+
 <?php
 $loanCategories = [
     'SSS' => [
@@ -119,4 +121,12 @@ foreach ($history as $payment) {
     </table>
 </div>
 
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+document.getElementById('fab-bottom')?.addEventListener('click', function() {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+});
+</script>
 <?= $this->endSection() ?>

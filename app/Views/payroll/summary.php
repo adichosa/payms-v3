@@ -54,6 +54,14 @@
     left: 110px;
 }
 
+#loanBreakdownModal {
+    z-index: 100000000 !important;
+}
+
+.modal-backdrop.loan-breakdown-backdrop {
+    z-index: 99999999 !important;
+}
+
 </style>
 <?= $this->endSection() ?>
 
@@ -157,8 +165,17 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
         </thead>
         <tbody>
            <?php foreach ($employees as $key2 => $value2) {
+            $defaultLoanBreakdown = [
+                'hdmf_multi_purpose' => (float) ($value2['hdmf-loan'] ?? 0),
+                'hdmf_calamity' => 0,
+                'hdmf_safe' => 0,
+                'sss_calamity' => 0,
+                'sss_salary' => (float) ($value2['sss-loan'] ?? 0),
+                'sss_emergency' => 0,
+            ];
+            $loanBreakdown = array_merge($defaultLoanBreakdown, is_array($value2['loan_breakdown'] ?? null) ? $value2['loan_breakdown'] : []);
             ?>
-            <tr data-id="<?=@$value2['id']?>" class="new-row"
+            <tr data-id="<?=@$value2['id']?>" data-loan-breakdown="<?= esc(json_encode($loanBreakdown), 'attr') ?>" class="new-row"
                 data-late-weighted-minutes="<?= esc((string) ($value2['late_weighted_minutes'] ?? 0)) ?>"
                 data-late-minute-rate="<?= esc((string) ($value2['late_minute_rate'] ?? 0)) ?>">
                 <td class="id <?= $hideForThirteenthMonth ?>"><?=esc($value2['id'])?></td>
@@ -201,8 +218,10 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="sss-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('sss', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney(@$value2['contributions']['sss']['employee_share'])?></td>
                 <td class="philhealth-employer <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('philhealth', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['philhealth']['employer_share'])?></td>
                 <td class="philhealth-employee <?= $hideForThirteenthMonth ?>" contenteditable="<?= in_array('philhealth', $selectedContributions, true) && ! $isPayrollLocked ? 'true' : 'false' ?>"><?=toMoney($value2['contributions']['philhealth']['employee_share'])?></td>
-                <td class="hdmf-loan" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney(@$value2['hdmf-loan'])?></td>
-                <td class="sss-loan" contenteditable="<?= $isPayrollLocked ? 'false' : 'true' ?>"><?=toMoney($value2['sss-loan'])?></td>
+                <td class="hdmf-loan"><span class="loan-total-value"><?=toMoney(@$value2['hdmf-loan'])?></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary edit-loan-breakdown" title="Edit HDMF and SSS loan categories" aria-label="Edit loan categories for <?= esc($value2['first_name'] . ' ' . $value2['last_name']) ?>" <?= $isPayrollLocked ? 'disabled' : '' ?>><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                </td>
+                <td class="sss-loan"><?=toMoney($value2['sss-loan'])?></td>
                 
                 <td class="w-tax" contenteditable="<?= ($payroll['payroll_type'] === 'bi-monthly' || $isPayrollLocked) ? 'false' : 'true' ?>" title="<?= $payroll['payroll_type'] === 'bi-monthly' ? 'Calculated using the BIR semi-monthly withholding tax table.' : '' ?>"><?=toMoney($value2['w-tax'])?></td>
                 <td class="less-2"><?=toMoney($value2['less-2'])?></td>
@@ -246,6 +265,37 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
         </table>
         
 </div>
+<div class="modal fade" id="loanBreakdownModal" style="z-index: 100000000;" tabindex="-1" aria-labelledby="loanBreakdownModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="loanBreakdownModalLabel">Loan Repayment Breakdown</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Split the payroll deduction across the loan categories. The category amounts become the SSS and HDMF totals used for payroll deductions.</p>
+                <h6>SSS</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-4"><label class="form-label" for="loan-sss-calamity">Calamity</label><input id="loan-sss-calamity" class="form-control loan-breakdown-input" data-loan-type="sss_calamity" type="number" min="0" step="0.01"></div>
+                    <div class="col-4"><label class="form-label" for="loan-sss-salary">Salary</label><input id="loan-sss-salary" class="form-control loan-breakdown-input" data-loan-type="sss_salary" type="number" min="0" step="0.01"></div>
+                    <div class="col-4"><label class="form-label" for="loan-sss-emergency">Emergency</label><input id="loan-sss-emergency" class="form-control loan-breakdown-input" data-loan-type="sss_emergency" type="number" min="0" step="0.01"></div>
+                </div>
+                <div class="small mb-3">SSS total: <strong id="loan-sss-total">0.00</strong></div>
+                <h6>HDMF</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-4"><label class="form-label" for="loan-hdmf-multi-purpose">Multi-Purpose</label><input id="loan-hdmf-multi-purpose" class="form-control loan-breakdown-input" data-loan-type="hdmf_multi_purpose" type="number" min="0" step="0.01"></div>
+                    <div class="col-4"><label class="form-label" for="loan-hdmf-calamity">Calamity</label><input id="loan-hdmf-calamity" class="form-control loan-breakdown-input" data-loan-type="hdmf_calamity" type="number" min="0" step="0.01"></div>
+                    <div class="col-4"><label class="form-label" for="loan-hdmf-safe">Safe</label><input id="loan-hdmf-safe" class="form-control loan-breakdown-input" data-loan-type="hdmf_safe" type="number" min="0" step="0.01"></div>
+                </div>
+                <div class="small">HDMF total: <strong id="loan-hdmf-total">0.00</strong></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="saveLoanBreakdown">Apply Breakdown</button>
+            </div>
+        </div>
+    </div>
+</div>
 <div class="col-auto">                
     <button type="button" id="btnPay1" class="btn btn-primary btnSave <?=GotAccess('Payroll',0,0,1)?>" <?= $employees === [] || $isPayrollLocked ? 'disabled' : '' ?> aria-label="Save payroll adjustments" title="Save payroll adjustments">
         <i class="bi bi-floppy"></i>
@@ -281,6 +331,70 @@ $(document).ready(function()
     const updateCsrfHash = (response) => {
         if (response && response.csrf_hash) payrollCsrfHash = response.csrf_hash;
     };
+    let activeLoanBreakdownRow = null;
+    const loanBreakdownTypes = ['hdmf_multi_purpose', 'hdmf_calamity', 'hdmf_safe', 'sss_calamity', 'sss_salary', 'sss_emergency'];
+    const getLoanBreakdown = (row) => {
+        try {
+            const breakdown = JSON.parse(row.attr('data-loan-breakdown') || '{}');
+            return Object.fromEntries(loanBreakdownTypes.map((type) => [type, Number(breakdown[type]) || 0]));
+        } catch (error) {
+            return Object.fromEntries(loanBreakdownTypes.map((type) => [type, 0]));
+        }
+    };
+    const refreshLoanBreakdownTotals = () => {
+        let sssTotal = 0;
+        let hdmfTotal = 0;
+        $('#loanBreakdownModal .loan-breakdown-input').each(function() {
+            const amount = Math.max(0, Number($(this).val()) || 0);
+            if ($(this).data('loan-type').startsWith('sss_')) sssTotal += amount;
+            else hdmfTotal += amount;
+        });
+        $('#loan-sss-total').text(formatAmount(sssTotal));
+        $('#loan-hdmf-total').text(formatAmount(hdmfTotal));
+    };
+
+    $('#timesheetTable').on('click', '.edit-loan-breakdown', function() {
+        activeLoanBreakdownRow = $(this).closest('tr');
+        const breakdown = getLoanBreakdown(activeLoanBreakdownRow);
+        $('#loanBreakdownModal .loan-breakdown-input').each(function() {
+            $(this).val((breakdown[$(this).data('loan-type')] || 0).toFixed(2));
+        });
+        refreshLoanBreakdownTotals();
+        $('#loanBreakdownModal').modal('show');
+    });
+
+    $('#loanBreakdownModal').on('input', '.loan-breakdown-input', refreshLoanBreakdownTotals);
+    $('#loanBreakdownModal').on('shown.bs.modal', function() {
+        $('.modal-backdrop').last().addClass('loan-breakdown-backdrop');
+    }).on('hidden.bs.modal', function() {
+        $('.modal-backdrop.loan-breakdown-backdrop').removeClass('loan-breakdown-backdrop');
+    });
+    $('#saveLoanBreakdown').on('click', function() {
+        if (!activeLoanBreakdownRow) return;
+        const breakdown = {};
+        let invalid = false;
+        $('#loanBreakdownModal .loan-breakdown-input').each(function() {
+            const raw = String($(this).val() ?? '').trim();
+            if (raw !== '' && !/^\d+(?:\.\d{1,2})?$/.test(raw)) {
+                invalid = true;
+                return false;
+            }
+            breakdown[$(this).data('loan-type')] = Math.round((Number(raw) || 0) * 100) / 100;
+        });
+        if (invalid) {
+            alert('Enter non-negative loan amounts with up to two decimal places.');
+            return;
+        }
+
+        const hdmfTotal = breakdown.hdmf_multi_purpose + breakdown.hdmf_calamity + breakdown.hdmf_safe;
+        const sssTotal = breakdown.sss_calamity + breakdown.sss_salary + breakdown.sss_emergency;
+        activeLoanBreakdownRow.attr('data-loan-breakdown', JSON.stringify(breakdown));
+        activeLoanBreakdownRow.find('.hdmf-loan .loan-total-value').text(formatAmount(hdmfTotal));
+        activeLoanBreakdownRow.find('.sss-loan').text(formatAmount(sssTotal));
+        computeNetPay(activeLoanBreakdownRow);
+        $('#loanBreakdownModal').modal('hide');
+    });
+
     $('#payrollStatusForm').on('submit', function() {
         const csrfFieldName = <?= json_encode(csrf_token()) ?>;
         $(this).find('input[name="' + csrfFieldName + '"]').val(payrollCsrfHash);
@@ -547,6 +661,7 @@ $(document).ready(function()
                 philhealth_employee: row.find('.philhealth-employee').text().trim(),
                 hdmf_loan: row.find('.hdmf-loan').text().trim(),
                 sss_loan: row.find('.sss-loan').text().trim(),
+                loan_breakdown: getLoanBreakdown(row),
                 ca_payment: row.find('.advances').text().trim(),
                 withholding_tax: row.find('.w-tax').text().trim(),
                 late_grace_minutes: row.find('.late-grace-minutes').val() || '0',
@@ -604,6 +719,7 @@ $(document).ready(function()
             pagibig: amount('.pagibig-employee'),
             pagibig_loan: amount('.hdmf-loan'),
             sss_loan: amount('.sss-loan'),
+            loan_breakdown: getLoanBreakdown(row),
             withholding_tax: amount('.w-tax'),
             total_deductions: amount('.less-2'),
             net_pay: amount('.net-pay')

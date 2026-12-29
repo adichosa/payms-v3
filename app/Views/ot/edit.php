@@ -8,7 +8,7 @@
 
 <?= $this->section('content') ?>
     <form action="" method="post" id="otForm">
-        <div class="row g-3 mb-3">           
+        <div class="row g-3 mb-3 d-none">
             <div class="col-12 col-md-12">
                 <div class="p-3 border rounded h-100">
                     <!-- <h5 class="mb-3">Project Info</h5>
@@ -54,8 +54,11 @@
                             <div class="p-2">
                                 <label for="employee_name" class="form-label">Employee Name</label>
                                 <div class="input-group mb-3">
-                                    <select class="form-select" name="employee_name" 
-                                    id="employee_name" style="width:100%"></select>
+                                    <select class="form-select" name="employee_name" id="employee_name" style="width:100%">
+                                        <?php foreach ($employees as $employee): ?>
+                                            <option value="<?= (int) $employee['id'] ?>" <?= (int) $employee['id'] === (int) $ot['employee_id'] ? 'selected' : '' ?>><?= esc(trim(($employee['last_name'] ?? '') . ', ' . ($employee['first_name'] ?? '') . ' ' . ($employee['middle_name'] ?? ''))) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                     
                                 </div>
                             </div>
@@ -356,7 +359,7 @@
     $(function(){});
 
     $(document).ready(function() {
-        $('#requested_by, #approved_by, #reviewed_by, #employee_name').select2({
+        $('#requested_by, #approved_by, #reviewed_by').select2({
             placeholder: 'Search or select employee',
             allowClear: true,
             width: 'resolve', // makes it fit input group width
@@ -382,6 +385,11 @@
                 },
                 cache: true
             }
+        });
+        $('#employee_name').select2({
+            placeholder: 'Choose employee',
+            allowClear: true,
+            width: '100%'
         });
 
         $('#employee_name').on('change', function() {
@@ -418,8 +426,7 @@
             });
         });
 
-        var defaultClient= new Option('<?=@$ot['employee']['last_name'] . ', ' . @$ot['employee']['first_name']?>', '<?=@$ot['employee']['id']?>', true, true);
-        $('#employee_name').append(defaultClient).trigger('change');
+        $('#employee_name').trigger('change');
         
         <?php if ($ot['supervisor']){?>
             var defaultClient= new Option('<?=@$ot['supervisor']['last_name'] . ', ' . @$ot['supervisor']['first_name']?>', '<?=@$ot['supervisor']['id']?>', true, true);

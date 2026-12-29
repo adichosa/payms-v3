@@ -435,6 +435,14 @@ class Payroll extends BaseController
                 $overrideRows = (new PayrollSummaryModel())->where('payroll_id', (int) $id)->findAll();
                 $overrides = [];
                 foreach ($overrideRows as $row) $overrides[(int) $row['employee_id']] = $row;
+                $loanAllocationsBySummary = [];
+                $overrideSummaryIds = array_map(static fn ($row) => (int) $row['id'], $overrideRows);
+                if ($overrideSummaryIds !== []) {
+                    foreach (\Config\Database::connect()->table('employee_government_loan_allocations')
+                        ->whereIn('payroll_summary_id', $overrideSummaryIds)->get()->getResultArray() as $allocation) {
+                        $loanAllocationsBySummary[(int) $allocation['payroll_summary_id']][$allocation['loan_type']] = (float) $allocation['amount'];
+                    }
+                }
                 $retroRows = \Config\Database::connect()->table('payroll_retro_adjustments')
                     ->where('payroll_id', (int) $id)
                     ->whereIn('status', ['Approved', 'Paid'])
@@ -631,6 +639,19 @@ class Payroll extends BaseController
                     $employees[$index]['holiday'] = $holidayAmount;
                     $employees[$index]['hdmf-loan'] = $hdmfLoan;
                     $employees[$index]['sss-loan'] = $sssLoan;
+                    $loanBreakdown = array_merge([
+                        'hdmf_multi_purpose' => 0,
+                        'hdmf_calamity' => 0,
+                        'hdmf_safe' => 0,
+                        'sss_calamity' => 0,
+                        'sss_salary' => 0,
+                        'sss_emergency' => 0,
+                    ], $loanAllocationsBySummary[(int) ($override['id'] ?? 0)] ?? []);
+                    $hdmfAllocated = (float) $loanBreakdown['hdmf_multi_purpose'] + (float) $loanBreakdown['hdmf_calamity'] + (float) $loanBreakdown['hdmf_safe'];
+                    $sssAllocated = (float) $loanBreakdown['sss_calamity'] + (float) $loanBreakdown['sss_salary'] + (float) $loanBreakdown['sss_emergency'];
+                    $loanBreakdown['hdmf_multi_purpose'] += max(0, $hdmfLoan - $hdmfAllocated);
+                    $loanBreakdown['sss_salary'] += max(0, $sssLoan - $sssAllocated);
+                    $employees[$index]['loan_breakdown'] = $loanBreakdown;
                     $employees[$index]['w-tax'] = $withholdingTax;
                     $employees[$index]['less-2'] = $totalDeductions;
                     $employees[$index]['regular_pay'] = $regularPay;
@@ -872,6 +893,7 @@ class Payroll extends BaseController
         $employeeIds = array_map(static fn ($employee) => (int) $employee['id'], $employees);
         $accounts = [];
         $history = [];
+        $allocations = [];
         $caIssuedByEmployee = [];
         if ($employeeIds !== []) {
             $db = \Config\Database::connect();
@@ -879,12 +901,18 @@ class Payroll extends BaseController
                 $accounts[(int) $account['employee_id']][$account['loan_type']] = $account;
             }
             $history = $db->table('payroll_summary ps')
-                ->select('ps.employee_id, ps.hdmf_loan, ps.sss_loan, ps.ca_payment, p.id AS payroll_id, p.from, p.to, p.payroll_type, e.first_name, e.last_name')
+                ->select('ps.id AS summary_id, ps.employee_id, ps.hdmf_loan, ps.sss_loan, p.id AS payroll_id, p.from, p.to, p.payroll_type, e.first_name, e.last_name')
                 ->join('payroll p', 'p.id = ps.payroll_id')
                 ->join('employees e', 'e.id = ps.employee_id')
                 ->whereIn('ps.employee_id', $employeeIds)
-                ->groupStart()->where('ps.hdmf_loan !=', 0)->orWhere('ps.sss_loan !=', 0)->orWhere('ps.ca_payment !=', 0)->groupEnd()
+                ->groupStart()->where('ps.hdmf_loan !=', 0)->orWhere('ps.sss_loan !=', 0)->groupEnd()
                 ->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+            $summaryIds = array_map(static fn ($row) => (int) $row['summary_id'], $history);
+            if ($summaryIds !== []) {
+                foreach ($db->table('employee_government_loan_allocations')->whereIn('payroll_summary_id', $summaryIds)->get()->getResultArray() as $allocation) {
+                    $allocations[(int) $allocation['payroll_summary_id']][$allocation['loan_type']] = (float) $allocation['amount'];
+                }
+            }
             foreach ($db->table('ca')
                 ->select('employee_id, SUM(amount) AS total_issued')
                 ->whereIn('employee_id', $employeeIds)
@@ -896,7 +924,7 @@ class Payroll extends BaseController
 
         return view('payroll/government_loans', [
             'title' => 'HDMF / SSS Loan Balances', 'page_name' => 'Government Loans',
-            'employees' => $employees, 'accounts' => $accounts, 'history' => $history,
+            'employees' => $employees, 'accounts' => $accounts, 'history' => $history, 'allocations' => $allocations,
             'ca_issued_by_employee' => $caIssuedByEmployee,
         ]);
     }
@@ -919,7 +947,7 @@ class Payroll extends BaseController
                 if (! employeeIsInCurrentCompany($employeeId) || ! is_array($types)) {
                     throw new \InvalidArgumentException('An employee is outside your company.');
                 }
-                foreach (['hdmf', 'sss'] as $type) {
+                foreach (['hdmf_multi_purpose', 'hdmf_calamity', 'hdmf_safe', 'sss_calamity', 'sss_salary', 'sss_emergency'] as $type) {
                     $entry = $types[$type] ?? null;
                     if (! is_array($entry)) continue;
                     $raw = trim((string) ($entry['balance'] ?? '0'));
@@ -1079,8 +1107,13 @@ class Payroll extends BaseController
     private function savedLoanBalance(int $employeeId, string $type, array $payroll, float $currentPayment): array
     {
         $db = \Config\Database::connect();
-        $account = $db->table('employee_government_loans')
-            ->where(['employee_id' => $employeeId, 'loan_type' => $type])->get()->getRowArray();
+        $loanTypes = $type === 'hdmf'
+            ? ['hdmf', 'hdmf_multi_purpose', 'hdmf_calamity', 'hdmf_safe']
+            : ['sss', 'sss_calamity', 'sss_salary', 'sss_emergency'];
+        $openingBalance = 0.0;
+        foreach ($db->table('employee_government_loans')->where('employee_id', $employeeId)->whereIn('loan_type', $loanTypes)->get()->getResultArray() as $account) {
+            $openingBalance += (float) $account['opening_balance'];
+        }
         $currentPayment = abs($currentPayment);
         $field = $type === 'hdmf' ? 'hdmf_loan' : 'sss_loan';
         $current = $db->table('payroll_summary ps')
@@ -1095,12 +1128,74 @@ class Payroll extends BaseController
                 $priorPayments += abs((float) $payment['payment']);
             }
         }
-        $balanceAtStart = max(0, round((float) ($account['opening_balance'] ?? 0) - $priorPayments, 2));
+        $balanceAtStart = max(0, round($openingBalance - $priorPayments, 2));
         return [
             'opening' => $balanceAtStart,
             'balance' => max(0, round($balanceAtStart - $currentPayment, 2)),
             'payment' => $currentPayment,
         ];
+    }
+
+    private function savedLoanCategoryBalances(int $employeeId, array $payroll, array $currentPayments): array
+    {
+        $db = \Config\Database::connect();
+        $categories = [
+            'hdmf_multi_purpose' => ['agency' => 'hdmf', 'default' => true],
+            'hdmf_calamity' => ['agency' => 'hdmf', 'default' => false],
+            'hdmf_safe' => ['agency' => 'hdmf', 'default' => false],
+            'sss_calamity' => ['agency' => 'sss', 'default' => false],
+            'sss_salary' => ['agency' => 'sss', 'default' => true],
+            'sss_emergency' => ['agency' => 'sss', 'default' => false],
+        ];
+        $openingBalances = array_fill_keys(array_keys($categories), 0.0);
+        foreach ($db->table('employee_government_loans')
+            ->where('employee_id', $employeeId)->whereIn('loan_type', array_keys($categories))
+            ->get()->getResultArray() as $account) {
+            $openingBalances[$account['loan_type']] = (float) $account['opening_balance'];
+        }
+
+        $summaryRows = $db->table('payroll_summary ps')
+            ->select('ps.id AS summary_id, ps.hdmf_loan, ps.sss_loan, p.id AS payroll_id, p.to AS period_end')
+            ->join('payroll p', 'p.id = ps.payroll_id')
+            ->where('ps.employee_id', $employeeId)
+            ->groupStart()->where('p.to <', $payroll['to'])
+                ->orGroupStart()->where('p.to', $payroll['to'])->where('p.id <=', (int) $payroll['id'])->groupEnd()
+            ->groupEnd()
+            ->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+        $summaryIds = array_map(static fn ($row) => (int) $row['summary_id'], $summaryRows);
+        $allocationsBySummary = [];
+        if ($summaryIds !== []) {
+            foreach ($db->table('employee_government_loan_allocations')
+                ->whereIn('payroll_summary_id', $summaryIds)->get()->getResultArray() as $allocation) {
+                $allocationsBySummary[(int) $allocation['payroll_summary_id']][$allocation['loan_type']] = (float) $allocation['amount'];
+            }
+        }
+
+        $priorPayments = array_fill_keys(array_keys($categories), 0.0);
+        foreach ($summaryRows as $summary) {
+            if ((int) $summary['payroll_id'] === (int) $payroll['id']) continue;
+            $summaryId = (int) $summary['summary_id'];
+            if (isset($allocationsBySummary[$summaryId])) {
+                foreach ($allocationsBySummary[$summaryId] as $loanType => $amount) {
+                    if (array_key_exists($loanType, $priorPayments)) $priorPayments[$loanType] += (float) $amount;
+                }
+                continue;
+            }
+            $priorPayments['hdmf_multi_purpose'] += abs((float) $summary['hdmf_loan']);
+            $priorPayments['sss_salary'] += abs((float) $summary['sss_loan']);
+        }
+
+        $balances = [];
+        foreach ($categories as $loanType => $config) {
+            $opening = max(0, round($openingBalances[$loanType] - $priorPayments[$loanType], 2));
+            $payment = max(0, round((float) ($currentPayments[$loanType] ?? 0), 2));
+            $balances[$loanType] = [
+                'opening' => $opening,
+                'payment' => $payment,
+                'balance' => max(0, round($opening - $payment, 2)),
+            ];
+        }
+        return $balances;
     }
 
     private function caBalanceForPayroll(int $employeeId, array $payroll): array
@@ -1354,11 +1449,59 @@ class Payroll extends BaseController
                 }
             }
 
+            $summaryOverride = (new PayrollSummaryModel())
+                ->where('payroll_id', $id)
+                ->where('employee_id', $employeeId)
+                ->first();
+            $savedCategoryPayments = [];
+            if (! empty($summaryOverride['id'])) {
+                foreach (\Config\Database::connect()->table('employee_government_loan_allocations')
+                    ->where('payroll_summary_id', (int) $summaryOverride['id'])->get()->getResultArray() as $allocation) {
+                    $savedCategoryPayments[$allocation['loan_type']] = (float) $allocation['amount'];
+                }
+            }
+            $loanCategoryTypes = [
+                'hdmf_multi_purpose', 'hdmf_calamity', 'hdmf_safe',
+                'sss_calamity', 'sss_salary', 'sss_emergency',
+            ];
+            if (isset($input['loan_breakdown']) && is_array($input['loan_breakdown'])) {
+                $loanCategoryPayments = [];
+                foreach ($loanCategoryTypes as $loanType) {
+                    $rawCategoryAmount = $input['loan_breakdown'][$loanType] ?? '0';
+                    if (! is_scalar($rawCategoryAmount)
+                        || ! preg_match('/^\\d+(?:\\.\\d{1,2})?$/', trim((string) $rawCategoryAmount))) {
+                        return $this->csrfJsonResponse(['message' => 'Payslip contains an invalid loan category amount.'], 422);
+                    }
+                    $loanCategoryPayments[$loanType] = round((float) $rawCategoryAmount, 2);
+                }
+                $hdmfCategoryTotal = $loanCategoryPayments['hdmf_multi_purpose'] + $loanCategoryPayments['hdmf_calamity'] + $loanCategoryPayments['hdmf_safe'];
+                $sssCategoryTotal = $loanCategoryPayments['sss_calamity'] + $loanCategoryPayments['sss_salary'] + $loanCategoryPayments['sss_emergency'];
+                if (round($hdmfCategoryTotal, 2) !== round(abs((float) $amounts['pagibig_loan']), 2)
+                    || round($sssCategoryTotal, 2) !== round(abs((float) $amounts['sss_loan']), 2)) {
+                    return $this->csrfJsonResponse(['message' => 'Loan category totals do not match the payroll deductions. Save the payroll summary and try again.'], 422);
+                }
+            } elseif ($savedCategoryPayments !== []) {
+                $loanCategoryPayments = array_fill_keys($loanCategoryTypes, 0.0);
+                foreach ($savedCategoryPayments as $loanType => $amount) {
+                    if (array_key_exists($loanType, $loanCategoryPayments)) $loanCategoryPayments[$loanType] = $amount;
+                }
+            } else {
+                $loanCategoryPayments = [
+                    'hdmf_multi_purpose' => abs((float) $amounts['pagibig_loan']),
+                    'hdmf_calamity' => 0,
+                    'hdmf_safe' => 0,
+                    'sss_calamity' => 0,
+                    'sss_salary' => abs((float) $amounts['sss_loan']),
+                    'sss_emergency' => 0,
+                ];
+            }
+
             $loanBalances = [];
             foreach (['hdmf' => 'pagibig_loan', 'sss' => 'sss_loan'] as $loanType => $payslipField) {
                 $currentLoanPayment = abs((float) ($amounts[$payslipField] ?? 0));
                 $loanBalances[$loanType] = $this->savedLoanBalance($employeeId, $loanType, $payroll, $currentLoanPayment);
             }
+            $loanBalances['categories'] = $this->savedLoanCategoryBalances($employeeId, $payroll, $loanCategoryPayments);
             $caPayment = (float) ($amounts['advances'] ?? 0);
             $caBalance = $this->caBalanceForPayroll($employeeId, $payroll);
             if ($caPayment < 0 || $caPayment > $caBalance['available']) {
@@ -1375,10 +1518,6 @@ class Payroll extends BaseController
                 ->whereIn('status', ['Approved', 'Paid'])
                 ->orderBy('affected_from', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray();
             $amounts['retro'] = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $retroDetails)), 2);
-            $summaryOverride = (new PayrollSummaryModel())
-                ->where('payroll_id', $id)
-                ->where('employee_id', $employeeId)
-                ->first();
             $lateGraceMinutes = max(0, (int) ($summaryOverride['late_grace_minutes'] ?? 0));
             $details = $this->payslipDetails(
                 $employeeId,
@@ -1576,8 +1715,33 @@ class Payroll extends BaseController
         ];
         $selectedContributions = $this->selectedContributionTypes($payroll);
         $rows = [];
+        $loanBreakdowns = [];
         foreach ($payload as $item) {
             $row = ['payroll_id' => (int) $id, 'employee_id' => (int) ($item['employee_id'] ?? 0)];
+            $defaultLoanBreakdown = [
+                'hdmf_multi_purpose' => $item['hdmf_loan'] ?? '0',
+                'hdmf_calamity' => '0',
+                'hdmf_safe' => '0',
+                'sss_calamity' => '0',
+                'sss_salary' => $item['sss_loan'] ?? '0',
+                'sss_emergency' => '0',
+            ];
+            $breakdownInput = $item['loan_breakdown'] ?? $defaultLoanBreakdown;
+            if (! is_array($breakdownInput)) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Loan category amounts are invalid.'], 422);
+            }
+            $loanBreakdown = [];
+            foreach (['hdmf_multi_purpose', 'hdmf_calamity', 'hdmf_safe', 'sss_calamity', 'sss_salary', 'sss_emergency'] as $loanType) {
+                $rawLoanAmount = $breakdownInput[$loanType] ?? '0';
+                if (! is_scalar($rawLoanAmount)) {
+                    return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Loan category amounts are invalid.'], 422);
+                }
+                $rawLoanAmount = trim((string) $rawLoanAmount);
+                if (! preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $rawLoanAmount)) {
+                    return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Loan category amounts must be non-negative values with up to two decimal places.'], 422);
+                }
+                $loanBreakdown[$loanType] = round((float) $rawLoanAmount, 2);
+            }
             foreach ($fields as $field) {
                 $value = trim((string) ($item[$field] ?? '0'));
                 $negative = str_starts_with($value, '(') && str_ends_with($value, ')');
@@ -1603,6 +1767,15 @@ class Payroll extends BaseController
                     $row[$field] = 0;
                 }
             }
+            $row['hdmf_loan'] = round(
+                $loanBreakdown['hdmf_multi_purpose'] + $loanBreakdown['hdmf_calamity'] + $loanBreakdown['hdmf_safe'],
+                2
+            );
+            $row['sss_loan'] = round(
+                $loanBreakdown['sss_calamity'] + $loanBreakdown['sss_salary'] + $loanBreakdown['sss_emergency'],
+                2
+            );
+            $loanBreakdowns[(int) $row['employee_id']] = $loanBreakdown;
             $lateGraceMinutes = trim((string) ($item['late_grace_minutes'] ?? '0'));
             $lateGraceReason = trim((string) ($item['late_grace_reason'] ?? ''));
             if (! preg_match('/^\d{1,6}$/', $lateGraceMinutes)
@@ -1660,6 +1833,40 @@ class Payroll extends BaseController
                         'sss_loan' => (float) $row['sss_loan'],
                     ]);
                 if ($loanUpdate === false) throw new \RuntimeException('Loan deduction update failed');
+            }
+            $savedSummaryRows = $db->table('payroll_summary')
+                ->select('id, employee_id')
+                ->where('payroll_id', (int) $id)
+                ->whereIn('employee_id', array_keys($loanBreakdowns))
+                ->get()->getResultArray();
+            $summaryIdsByEmployee = [];
+            $summaryIds = [];
+            foreach ($savedSummaryRows as $savedSummary) {
+                $employeeId = (int) $savedSummary['employee_id'];
+                $summaryId = (int) $savedSummary['id'];
+                $summaryIdsByEmployee[$employeeId] = $summaryId;
+                $summaryIds[] = $summaryId;
+            }
+            if ($summaryIds !== []) {
+                $db->table('employee_government_loan_allocations')->whereIn('payroll_summary_id', $summaryIds)->delete();
+            }
+            $allocationRows = [];
+            foreach ($loanBreakdowns as $employeeId => $breakdown) {
+                $summaryId = $summaryIdsByEmployee[$employeeId] ?? 0;
+                if ($summaryId <= 0) continue;
+                foreach ($breakdown as $loanType => $amount) {
+                    if ($amount <= 0) continue;
+                    $allocationRows[] = [
+                        'payroll_summary_id' => $summaryId,
+                        'employee_id' => (int) $employeeId,
+                        'loan_type' => $loanType,
+                        'amount' => $amount,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ];
+                }
+            }
+            if ($allocationRows !== [] && $db->table('employee_government_loan_allocations')->insertBatch($allocationRows) === false) {
+                throw new \RuntimeException('Loan category amounts could not be saved');
             }
             if ($this->payrollModel->update((int) $id, ['net' => $netTotal]) === false) throw new \RuntimeException('Payroll net total update failed');
             if ($db->transStatus() === false) throw new \RuntimeException('Transaction failed');

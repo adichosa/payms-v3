@@ -129,8 +129,16 @@ $pages = array_chunk($payslips, ! empty($four_per_page) ? 4 : 1);
                     <tr class="head"><td colspan="3" class="right">Total Absences/ Leaves/ Undertimes</td><td class="right"><?= esc($money($amounts['late'] + $amounts['undertime'] + $amounts['absences'])) ?></td></tr>
                     <tr class="section"><td colspan="4">LOAN DETAILS</td></tr>
                     <tr class="head"><td>Loan Particulars</td><td>Balance at Start</td><td>Payment This Period</td><td class="right">Remaining Balance</td></tr>
-                    <tr><td>HDMF Loan</td><td><?= esc($money($payslip['loan_balances']['hdmf']['opening'])) ?></td><td><?= esc($money($amounts['pagibig_loan'])) ?></td><td class="right"><?= esc($money($payslip['loan_balances']['hdmf']['balance'])) ?></td></tr>
-                    <tr><td>SSS Loan</td><td><?= esc($money($payslip['loan_balances']['sss']['opening'])) ?></td><td><?= esc($money($amounts['sss_loan'])) ?></td><td class="right"><?= esc($money($payslip['loan_balances']['sss']['balance'])) ?></td></tr>
+                    <?php foreach ([
+                        'hdmf_multi_purpose' => 'HDMF Multi-Purpose',
+                        'hdmf_calamity' => 'HDMF Calamity',
+                        'hdmf_safe' => 'HDMF Safe',
+                        'sss_calamity' => 'SSS Calamity',
+                        'sss_salary' => 'SSS Salary',
+                        'sss_emergency' => 'SSS Emergency',
+                    ] as $loanType => $loanLabel): $loan = $payslip['loan_balances']['categories'][$loanType] ?? ['opening' => 0, 'payment' => 0, 'balance' => 0]; ?>
+                        <tr><td><?= esc($loanLabel) ?></td><td><?= esc($money($loan['opening'])) ?></td><td><?= esc($money($loan['payment'])) ?></td><td class="right"><?= esc($money($loan['balance'])) ?></td></tr>
+                    <?php endforeach; ?>
                     <tr class="section"><td colspan="4">REMITTANCE</td></tr>
                     <tr class="head"><td colspan="3">Contribution</td><td class="right">Employee Amount</td></tr>
                     <tr><td colspan="3">SSS</td><td class="right"><?= esc($money($amounts['sss'])) ?></td></tr>

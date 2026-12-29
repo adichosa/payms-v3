@@ -29,7 +29,11 @@ class Ot extends Controller
         $searchTerm = $this->request->getGet('search') ?? '';
 
         // Paginate results, passing search term as filter
-        $data['ot'] = $model->search($searchTerm)->paginate(10);
+        $query = $model->search($searchTerm);
+        if (! isAdminUser()) {
+            $query->where('ot.employee_id', (int) session()->get('employee_id'));
+        }
+        $data['ot'] = $query->paginate(10);
         foreach ($data['ot'] as $key => $value) {
             $data['ot'][$key]['employee'] = $this->employeeModel->find($value['employee_id']);            
 
@@ -113,7 +117,7 @@ class Ot extends Controller
     {
         $data['title'] = 'New Overtime';
         $data['page_name'] = 'OT';
-        $employeeQuery = $this->employeeModel;
+        $employeeQuery = $this->employeeModel->orderBy('last_name', 'ASC')->orderBy('first_name', 'ASC');
         if (! isSuperAdmin()) {
             $employeeQuery->where('company_id', (int) session()->get('company_id'));
         }
@@ -165,6 +169,11 @@ class Ot extends Controller
         }
         
         $data['ot']['employee']         =  $this->employeeModel->find( @$data['ot']['employee_id']);  
+        $employeeQuery = $this->employeeModel->orderBy('last_name', 'ASC')->orderBy('first_name', 'ASC');
+        if (! isSuperAdmin()) {
+            $employeeQuery->where('company_id', (int) session()->get('company_id'));
+        }
+        $data['employees'] = $employeeQuery->findAll();
         $data['ot']['supervisor']       =  $this->employeeModel->find( @$data['ot']['supervisor']);  
 
         if ($data['ot']['requested_by']) $data['ot']['requested_by']=$this->employeeModel->find( @$data['ot']['requested_by']); 

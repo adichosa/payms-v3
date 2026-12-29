@@ -537,7 +537,8 @@ class Payroll extends BaseController
                     $lateAmount = round($lateAdjustedMinutes * $minuteRate, 2);
                     $undertimeAmount = round((float) $totals['total_undertime'] * $minuteRate, 2);
                     $overtimeHours = ($overtimeTotals[$employeeId] ?? 0) / 60;
-                    $overtimeAmount = round($hourlyRate * $overtimeHours * 1.25, 2);
+                    $overtimeMultiplier = $payrollType === 'weekly' && $isDailyRate ? 1.0 : 1.25;
+                    $overtimeAmount = round($hourlyRate * $overtimeHours * $overtimeMultiplier, 2);
                     
 
                     // Regular holiday work earns an additional 100% on top of base pay.
@@ -551,7 +552,8 @@ class Payroll extends BaseController
                             $regularHolidayWorkPremium += $hourlyRate * ($workedMinutes / 60);
                         } elseif ($holidayType === 'special_non_working'
                             && isset($eligibleSpecialNonWorkingHolidays[$holidayDate])
-                            && $workedMinutes > 0) {
+                            && $workedMinutes > 0
+                            && ! ($payrollType === 'weekly' && $isDailyRate)) {
                             $holidayAmount += $hourlyRate * 8 * 0.3;
                         }
                     }
@@ -734,9 +736,8 @@ class Payroll extends BaseController
 
     private function buildThirteenthMonthSummary(array $payroll, array $company): array
     {
-        $year = (int) (new DateTime($payroll['from']))->format('Y');
-        $yearStart = new DateTime(sprintf('%04d-01-01', $year));
-        $yearEnd = new DateTime(sprintf('%04d-12-31', $year));
+        $coverageStart = new DateTime($payroll['from']);
+        $coverageEnd = new DateTime($payroll['to']);
         $workdayFrom = (int) ($company['working_day_from'] ?? 1);
         $workdayTo = (int) ($company['working_day_to'] ?? 5);
         $isWorkday = static fn (int $day): bool => $workdayFrom <= $workdayTo
@@ -757,8 +758,8 @@ class Payroll extends BaseController
             ->join('payroll AS p', 'p.id = ps.payroll_id')
             ->where('p.company_id', (int) $payroll['company_id'])
             ->whereIn('p.payroll_type', ['weekly', 'bi-monthly'])
-            ->where('p.from <=', $yearEnd->format('Y-m-d'))
-            ->where('p.to >=', $yearStart->format('Y-m-d'))
+            ->where('p.from <=', $coverageEnd->format('Y-m-d'))
+            ->where('p.to >=', $coverageStart->format('Y-m-d'))
             ->where('ps.basic_salary_earned IS NOT NULL', null, false)
             ->get()
             ->getResultArray();
@@ -769,26 +770,26 @@ class Payroll extends BaseController
             $periodStart = new DateTime($earningRow['period_from']);
             $periodEnd = new DateTime($earningRow['period_to']);
             $totalWorkdays = 0;
-            $yearWorkdays = 0;
+            $coveredWorkdays = 0;
             $cursor = clone $periodStart;
             while ($cursor <= $periodEnd) {
                 if ($isWorkday((int) $cursor->format('N'))) {
                     $totalWorkdays++;
-                    if ($cursor >= $yearStart && $cursor <= $yearEnd) {
-                        $yearWorkdays++;
+                    if ($cursor >= $coverageStart && $cursor <= $coverageEnd) {
+                        $coveredWorkdays++;
                         $date = $cursor->format('Y-m-d');
                         $earningsByEmployee[$employeeId]['covered_dates'][$date] = true;
                     }
                 }
                 $cursor->modify('+1 day');
             }
-            if ($totalWorkdays === 0 || $yearWorkdays === 0) {
+            if ($totalWorkdays === 0 || $coveredWorkdays === 0) {
                 continue;
             }
 
-            // If a pay period crosses New Year, allocate its basic earnings by scheduled workdays in each year.
+            // Allocate a boundary payroll period by the scheduled workdays inside the selected coverage.
             $earningsByEmployee[$employeeId]['basic_salary'] = ($earningsByEmployee[$employeeId]['basic_salary'] ?? 0)
-                + ((float) $earningRow['basic_salary_earned'] * $yearWorkdays / $totalWorkdays);
+                + ((float) $earningRow['basic_salary_earned'] * $coveredWorkdays / $totalWorkdays);
         }
 
         if ($employeeRows === []) {
@@ -797,7 +798,7 @@ class Payroll extends BaseController
         if ($earningRows === []) {
             return [
                 'employees' => [],
-                'warning' => 'No employees have saved basic salary entries for ' . $year . '.',
+                'warning' => 'No employees have saved basic salary entries for the selected coverage period.',
             ];
         }
 
@@ -885,7 +886,7 @@ class Payroll extends BaseController
             $warnings[] = 'Withholding tax is not estimated automatically. Enter the approved amount for each employee and save before finalizing.';
         }
         if ($employees === [] && $warnings === []) {
-            $warnings[] = 'No employees have saved basic salary entries for ' . $year . '.';
+            $warnings[] = 'No employees have saved basic salary entries for the selected coverage period.';
         }
 
         return ['employees' => $employees, 'warning' => implode(' ', $warnings) ?: null];
@@ -1272,6 +1273,7 @@ class Payroll extends BaseController
             ->orderBy('date', 'ASC')->findAll();
         $dailyRate = strtolower(trim($payRate)) === 'daily' ? $salaryRate : $salaryRate * 12 / 313;
         $hourlyRate = $dailyRate / 8;
+        $overtimeMultiplier = ($payroll['payroll_type'] ?? '') === 'weekly' && strtolower(trim($payRate)) === 'daily' ? 1.0 : 1.25;
         $minuteRate = $hourlyRate / 60;
 
         $overtimeRows = $this->otModel
@@ -1288,8 +1290,8 @@ class Payroll extends BaseController
                 'date' => $row['date_of_ot'],
                 'reason' => trim((string) ($row['reason_for_ot'] ?: $row['desc_of_work_to_be_completed'] ?: 'Overtime')),
                 'hours' => $hours,
-                'rate' => round($hourlyRate * 1.25, 2),
-                'amount' => round($hours * $hourlyRate * 1.25, 2),
+                'rate' => round($hourlyRate * $overtimeMultiplier, 2),
+                'amount' => round($hours * $hourlyRate * $overtimeMultiplier, 2),
             ];
         }
 
@@ -1987,24 +1989,15 @@ class Payroll extends BaseController
             $selectedContributions = [];
         }
 
-        if ($permissionType === '13th month') {
-            $yearValue = $data['year'] ?? '';
-            $year = is_scalar($yearValue) ? trim((string) $yearValue) : '';
-            if (! preg_match('/^\d{4}$/', $year) || (int) $year < 2000 || (int) $year > 2100) {
-                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose a valid payroll year.'], 422);
-            }
-            $from = $year . '-01-01';
-            $to = $year . '-12-31';
-        } else {
-            $from = trim((string) ($data['from'] ?? ''));
-            $to = trim((string) ($data['to'] ?? ''));
-            $fromDate = DateTime::createFromFormat('!Y-m-d', $from);
-            $toDate = DateTime::createFromFormat('!Y-m-d', $to);
-            if (! $fromDate || $fromDate->format('Y-m-d') !== $from
-                || ! $toDate || $toDate->format('Y-m-d') !== $to
-                || $fromDate > $toDate) {
-                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose a valid payroll date range.'], 422);
-            }
+        $from = trim((string) ($data['from'] ?? ''));
+        $to = trim((string) ($data['to'] ?? ''));
+        $fromDate = DateTime::createFromFormat('!Y-m-d', $from);
+        $toDate = DateTime::createFromFormat('!Y-m-d', $to);
+        if (! $fromDate || $fromDate->format('Y-m-d') !== $from
+            || ! $toDate || $toDate->format('Y-m-d') !== $to
+            || $fromDate > $toDate) {
+            $rangeType = $permissionType === '13th month' ? '13th month coverage' : 'payroll';
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Choose a valid ' . $rangeType . ' date range.'], 422);
         }
         if (! isSuperAdmin() && (int) session()->get('role_id') !== 4) {
             $access = @unserialize((string) session()->get('payroll_access_type'), ['allowed_classes' => false]);

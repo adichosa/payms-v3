@@ -8,6 +8,24 @@
 
 <?= $this->section('content') ?>
     <form action="" method="post" id="caForm">
+        <div class="row g-3 mb-3">
+            <div class="col-12"><div class="p-3 border rounded">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="document_no" class="form-label">Document No.</label>
+                        <input type="text" class="form-control" id="document_no" name="document_no">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="revision_no" class="form-label">Revision No.</label>
+                        <input type="text" class="form-control" id="revision_no" name="revision_no">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="effectivity_date" class="form-label">Effectivity Date</label>
+                        <input type="date" class="form-control" id="effectivity_date" name="effectivity_date">
+                    </div>
+                </div>
+            </div></div>
+        </div>
         <div class="row g-3 mb-3" >
             <div class="col-12 col-md-12"> 
                 <div class="p-1">    

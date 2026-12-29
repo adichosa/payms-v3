@@ -10,6 +10,7 @@ class CaModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = [
         'employee_id','date_issued','amount','reason','time_end','details','status',
+        'doc_no','rev_no','effectivity_date',
         'added_by','date_added','updated_by','date_updated'
     ];
 

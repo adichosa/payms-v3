@@ -111,6 +111,9 @@ class Ca extends Controller
         }
           
         $this->caModel->save([
+            'doc_no'                            => trim((string) $this->getValueByName($data, 'document_no')),
+            'rev_no'                            => trim((string) $this->getValueByName($data, 'revision_no')),
+            'effectivity_date'                  => trim((string) $this->getValueByName($data, 'effectivity_date')) ?: null,
             'date_issued'                       => date('Y-m-d',strtotime($this->getValueByName($data, 'date_issued'))),
             'employee_id'                       => $this->getValueByName($data, 'employee_name'),      
             'reason'                            => $this->getValueByName($data, 'reason'),
@@ -153,6 +156,9 @@ class Ca extends Controller
         }
        
         $this->caModel->update($id, [
+            'doc_no'                            => trim((string) $this->getValueByName($data, 'document_no')),
+            'rev_no'                            => trim((string) $this->getValueByName($data, 'revision_no')),
+            'effectivity_date'                  => trim((string) $this->getValueByName($data, 'effectivity_date')) ?: null,
             'date_issued'                       => date('Y-m-d',strtotime($this->getValueByName($data, 'date_issued'))),
             'employee_id'                       => $this->getValueByName($data, 'employee_name'),      
             'reason'                            => $this->getValueByName($data, 'reason'),

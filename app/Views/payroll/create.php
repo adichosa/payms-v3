@@ -98,12 +98,14 @@ tabindex="-1">
             <input class="form-control" type="date" name="to" id="to" style="width:100%" />
           </div>
         </div>
-        <div class="row pt-3 d-none" id="payroll-year-field">
+        <div class="row pt-3 d-none" id="payroll-thirteenth-range">
           <div class="col col-6">
-            <label for="payroll_year" class="form-label">Payroll Year</label>
-            <input class="form-control" type="number" name="year" id="payroll_year"
-                   min="2000" max="2100" step="1" value="<?= date('Y') ?>" />
-            <div class="form-text">13th month payroll covers January 1 through December 31 of this year.</div>
+            <label for="thirteenth_from" class="form-label">Coverage From</label>
+            <input class="form-control" type="date" id="thirteenth_from" />
+          </div>
+          <div class="col col-6">
+            <label for="thirteenth_to" class="form-label">Coverage To</label>
+            <input class="form-control" type="date" id="thirteenth_to" />
           </div>
         </div>
       </div>
@@ -200,7 +202,7 @@ $(document).ready(function()
     function updatePayrollPeriodFields() {
       const is13thMonth = $('#payroll_type').val() === '3th month';
       $('#payroll-date-range').toggleClass('d-none', is13thMonth);
-      $('#payroll-year-field').toggleClass('d-none', !is13thMonth);
+      $('#payroll-thirteenth-range').toggleClass('d-none', !is13thMonth);
     }
 
     let employeeRequest = null;
@@ -333,8 +335,9 @@ $(document).ready(function()
         }
 
       const is13thMonth = $('#payroll_type').val() === '3th month';
-      if (!$('#payroll_type').val()
-          || (is13thMonth ? !$('#payroll_year').val() : (!$('#from').val() || !$('#to').val()))) {
+      const coverageFrom = is13thMonth ? $('#thirteenth_from').val() : $('#from').val();
+      const coverageTo = is13thMonth ? $('#thirteenth_to').val() : $('#to').val();
+      if (!$('#payroll_type').val() || !coverageFrom || !coverageTo || coverageFrom > coverageTo) {
         e.preventDefault();
         // alert('Please select a company first.');
       }
@@ -401,8 +404,9 @@ $(document).ready(function()
       
       const payrollType = $('#payroll_type').val();
       const is13thMonth = payrollType === '3th month';
-      const payrollYear = $('#payroll_year').val();
-      if (!payrollType || (is13thMonth ? !payrollYear : (!$('#from').val() || !$('#to').val()))) {
+      const payrollFrom = is13thMonth ? $('#thirteenth_from').val() : $('#from').val();
+      const payrollTo = is13thMonth ? $('#thirteenth_to').val() : $('#to').val();
+      if (!payrollType || !payrollFrom || !payrollTo || payrollFrom > payrollTo) {
         $('.payroll').html('');
         return;
       }
@@ -413,9 +417,8 @@ $(document).ready(function()
       const selectedContributions = $('.contribution-option:checked').map(function(){ return this.value; }).get();
       const payroll = {
         payroll_type: payrollType,
-        year: is13thMonth ? payrollYear : null,
-        from: is13thMonth ? `${payrollYear}-01-01` : $('#from').val(),
-        to: is13thMonth ? `${payrollYear}-12-31` : $('#to').val(),
+        from: payrollFrom,
+        to: payrollTo,
         include_contributions: selectedContributions.length > 0 ? 1 : 0,
         selected_contributions: selectedContributions,
         selected_employee_ids: ['weekly', 'bi-monthly'].includes(payrollType)
@@ -443,7 +446,11 @@ $(document).ready(function()
 
 
                 $('#payroll_id').val(res.payroll_id);
-                generate_dtr(res.payroll_id);
+                if (payrollType === '3th month') {
+                  window.location.href = "<?= base_url('payroll/summary/'); ?>" + res.payroll_id;
+                } else {
+                  generate_dtr(res.payroll_id);
+                }
               
               } else {
                 $('.payroll').html('');

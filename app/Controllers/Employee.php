@@ -1031,6 +1031,7 @@ class Employee extends Controller
         $loanSummary = $this->employeeGovernmentLoanSummary((int) $id);
         $data['employee']['government_loan_balances'] = $loanSummary['balances'];
         $data['employee']['government_loan_history'] = $loanSummary['history'];
+        $data['employee']['ca_ledger'] = $this->employeeCaLedger((int) $id);
         $data['can_manage_login'] = hasPageAccess('Employees', 'write') && employeeIsInCurrentCompany((int) $id);
         $data['employee']['login_account'] = $this->userModel->where('employee_id', (int) $id)->first();
           
@@ -1120,6 +1121,63 @@ class Employee extends Controller
         }
 
         return ['balances' => $balances, 'history' => $history];
+    }
+
+    private function employeeCaLedger(int $employeeId): array
+    {
+        $db = Database::connect();
+        $caRecords = $db->table('ca')
+            ->where('employee_id', $employeeId)
+            ->orderBy('date_issued', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray();
+        $paymentRows = $db->table('payroll_summary ps')
+            ->select('ps.ca_payment, p.id AS payroll_id, p.from, p.to')
+            ->join('payroll p', 'p.id = ps.payroll_id')
+            ->where('ps.employee_id', $employeeId)
+            ->where('ps.ca_payment >', 0)
+            ->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+
+        $transactions = [];
+        $approvedIssued = 0.0;
+        foreach ($caRecords as $ca) {
+            if (strtolower(trim((string) ($ca['status'] ?? ''))) !== 'approved') continue;
+            $amount = max(0, (float) ($ca['amount'] ?? 0));
+            $approvedIssued += $amount;
+            $transactions[] = [
+                'date' => (string) ($ca['date_issued'] ?? ''),
+                'sort_order' => 0,
+                'type' => 'CA Issued',
+                'details' => trim((string) ($ca['reason'] ?? 'Cash advance')),
+                'amount' => $amount,
+            ];
+        }
+        $paidTotal = 0.0;
+        foreach ($paymentRows as $payment) {
+            $amount = max(0, (float) ($payment['ca_payment'] ?? 0));
+            $paidTotal += $amount;
+            $transactions[] = [
+                'date' => (string) ($payment['to'] ?? ''),
+                'sort_order' => 1,
+                'type' => 'Payroll Payment',
+                'details' => (string) ($payment['from'] ?? '') . ' – ' . (string) ($payment['to'] ?? ''),
+                'amount' => -$amount,
+            ];
+        }
+        usort($transactions, static fn (array $a, array $b): int => [$a['date'], $a['sort_order']] <=> [$b['date'], $b['sort_order']]);
+
+        $runningBalance = 0.0;
+        foreach ($transactions as &$transaction) {
+            $runningBalance = max(0, round($runningBalance + (float) $transaction['amount'], 2));
+            $transaction['balance'] = $runningBalance;
+        }
+        unset($transaction);
+
+        return [
+            'records' => $caRecords,
+            'transactions' => $transactions,
+            'approved_issued' => round($approvedIssued, 2),
+            'paid' => round($paidTotal, 2),
+            'remaining' => max(0, round($approvedIssued - $paidTotal, 2)),
+        ];
     }
 
    

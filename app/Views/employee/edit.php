@@ -880,6 +880,34 @@
                                     </tbody>
                                 </table>
                             </div>
+
+                            <?php $caLedger = $employee['ca_ledger'] ?? ['approved_issued' => 0, 'paid' => 0, 'remaining' => 0, 'transactions' => []]; ?>
+                            <h3 class="h6 mt-4">Cash Advance Ledger</h3>
+                            <p class="small text-secondary">Approved CAs are counted as advances. Payroll CA payments are recorded as repayments.</p>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-4"><div class="border rounded p-2 h-100"><div class="small text-secondary">Approved CAs</div><div class="fw-semibold"><?= esc(number_format((float) $caLedger['approved_issued'], 2)) ?></div></div></div>
+                                <div class="col-md-4"><div class="border rounded p-2 h-100"><div class="small text-secondary">Payroll Payments</div><div class="fw-semibold"><?= esc(number_format((float) $caLedger['paid'], 2)) ?></div></div></div>
+                                <div class="col-md-4"><div class="border rounded p-2 h-100"><div class="small text-secondary">Remaining CA Balance</div><div class="fw-semibold"><?= esc(number_format((float) $caLedger['remaining'], 2)) ?></div></div></div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead><tr><th>Date</th><th>Transaction</th><th>Details</th><th class="text-end">Amount</th><th class="text-end">Running Balance</th></tr></thead>
+                                    <tbody>
+                                        <?php foreach (($caLedger['transactions'] ?? []) as $transaction): ?>
+                                            <tr>
+                                                <td><?= esc($transaction['date']) ?></td>
+                                                <td><?= esc($transaction['type']) ?></td>
+                                                <td><?= esc($transaction['details']) ?></td>
+                                                <td class="text-end <?= (float) $transaction['amount'] < 0 ? 'text-success' : '' ?>">
+                                                    <?= (float) $transaction['amount'] < 0 ? '−' : '+' ?><?= esc(number_format(abs((float) $transaction['amount']), 2)) ?>
+                                                </td>
+                                                <td class="text-end fw-semibold"><?= esc(number_format((float) $transaction['balance'], 2)) ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <?php if (empty($caLedger['transactions'])): ?><tr><td colspan="5" class="text-center text-secondary">No approved CAs or payroll payments have been recorded.</td></tr><?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>

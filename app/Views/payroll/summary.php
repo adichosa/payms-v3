@@ -123,7 +123,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <!-- <th rowspan="2">VL</th> -->
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">OT</th>
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">Holiday</th>
-            <th colspan="3" class="<?= $hideForThirteenthMonth ?>">Less</th>
+            <th colspan="4" class="<?= $hideForThirteenthMonth ?>">Less</th>
             <th rowspan="2"><?= $isThirteenthMonth ? '13th Month Pay' : 'GROSS <br />PAY' ?></th>
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">CA Balance</th>
             <th rowspan="2" class="<?= $hideForThirteenthMonth ?>">CA Payment</th>
@@ -142,6 +142,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
 
                
             <th class="<?= $hideForThirteenthMonth ?>">Late</th>
+            <th class="<?= $hideForThirteenthMonth ?>">Period Late Grace</th>
             <th class="<?= $hideForThirteenthMonth ?>">Undertime</th>
             <th class="<?= $hideForThirteenthMonth ?>">Absences</th>
             <th class="<?= $hideForThirteenthMonth ?>">Employer</th>
@@ -157,7 +158,9 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
         <tbody>
            <?php foreach ($employees as $key2 => $value2) {
             ?>
-            <tr data-id="<?=@$value2['id']?>" class="new-row">
+            <tr data-id="<?=@$value2['id']?>" class="new-row"
+                data-late-weighted-minutes="<?= esc((string) ($value2['late_weighted_minutes'] ?? 0)) ?>"
+                data-late-minute-rate="<?= esc((string) ($value2['late_minute_rate'] ?? 0)) ?>">
                 <td class="id <?= $hideForThirteenthMonth ?>"><?=esc($value2['id'])?></td>
                 <td class="employee-no"><?=esc($value2['employee_no'])?></td>
                 <td class="employee-name"><?=esc($value2['last_name'] . ', ' . $value2['first_name'])?></td>
@@ -170,6 +173,19 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="ot <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['ot'])?></td>
                 <td class="holiday <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['holiday'])?></td>
                 <td class="late <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['late'])?></td>
+                <td class="late-grace-cell <?= $hideForThirteenthMonth ?>">
+                    <div class="small text-muted">Weighted: <span class="late-weighted-display"><?= esc((string) ($value2['late_weighted_minutes'] ?? 0)) ?></span> min</div>
+                    <input type="number" class="form-control form-control-sm late-grace-minutes" min="0" max="999999" step="1"
+                        value="<?= esc((string) ($value2['late_grace_minutes'] ?? 0)) ?>"
+                        aria-label="Period late grace minutes for <?= esc($value2['first_name'] . ' ' . $value2['last_name']) ?>"
+                        <?= $isPayrollLocked ? 'readonly' : '' ?>>
+                    <div class="small">Adjusted: <span class="late-adjusted-display"><?= esc((string) ($value2['late_adjusted_minutes'] ?? 0)) ?></span> min</div>
+                    <input type="text" class="form-control form-control-sm late-grace-reason mt-1" maxlength="255"
+                        placeholder="Description (optional)"
+                        value="<?= esc((string) ($value2['late_grace_reason'] ?? '')) ?>"
+                        aria-label="Reason for period late grace for <?= esc($value2['first_name'] . ' ' . $value2['last_name']) ?>"
+                        <?= $isPayrollLocked ? 'readonly' : '' ?>>
+                </td>
                 <td class="undertime <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['undertime_amount'] ?? 0)?></td>
                 <td class="absences <?= $hideForThirteenthMonth ?>"><?=toMoney($value2['dtr']['total_absences_amt'])?></td>
                 <td class="gross-pay"><?=toMoney(@$value2['gross_pay'])?></td>
@@ -205,6 +221,7 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
             <td class="total_ot"></td>
             <td class="total_holiday"></td>
             <td class="total_late"></td>
+            <td></td>
             <td class="total_undertime"></td>
             <td class="total_absences"></td>
             <td class="total_gross_pay"></td>
@@ -332,6 +349,24 @@ $(document).ready(function()
         );
 
         computeTotals();
+    }
+
+    function applyLateGrace(row) {
+        const weightedMinutes = Math.max(0, Number(row.attr('data-late-weighted-minutes')) || 0);
+        const minuteRate = Math.max(0, Number(row.attr('data-late-minute-rate')) || 0);
+        const graceInput = row.find('.late-grace-minutes');
+        const graceMinutes = Math.max(0, Math.floor(Number(graceInput.val()) || 0));
+        graceInput.val(graceMinutes);
+
+        const adjustedMinutes = Math.max(0, weightedMinutes - graceMinutes);
+        const previousLateAmount = toNumber(row.find('.late').text());
+        const adjustedLateAmount = Math.round((adjustedMinutes * minuteRate + Number.EPSILON) * 100) / 100;
+        const grossPay = toNumber(row.find('.gross-pay').text()) + previousLateAmount - adjustedLateAmount;
+
+        row.find('.late-adjusted-display').text(Number(adjustedMinutes.toFixed(2)).toString());
+        row.find('.late').text(formatAmount(adjustedLateAmount));
+        row.find('.gross-pay').text(formatAmount(grossPay));
+        computeNetPay(row);
     }
 
     function computeTotals() {
@@ -487,6 +522,10 @@ $(document).ready(function()
         computeNetPay(row);
     });
 
+    $(document).on('input', '.late-grace-minutes', function() {
+        applyLateGrace($(this).closest('tr'));
+    });
+
     $('#timesheetTable tbody tr.new-row').each(function () {
         computeNetPay($(this));
     });
@@ -509,7 +548,9 @@ $(document).ready(function()
                 hdmf_loan: row.find('.hdmf-loan').text().trim(),
                 sss_loan: row.find('.sss-loan').text().trim(),
                 ca_payment: row.find('.advances').text().trim(),
-                withholding_tax: row.find('.w-tax').text().trim()
+                withholding_tax: row.find('.w-tax').text().trim(),
+                late_grace_minutes: row.find('.late-grace-minutes').val() || '0',
+                late_grace_reason: row.find('.late-grace-reason').val()?.trim() || ''
             });
         });
 

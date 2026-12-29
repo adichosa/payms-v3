@@ -38,6 +38,13 @@
         <input type="checkbox" name="recurring" class="row-check" value="1" <?= ($oldRecurring === null ? ! empty($holiday['is_recurring']) : $oldRecurring === '1') ? 'checked' : '' ?>>
         <small class="form-text text-muted">Repeats every year on the same month and day.</small>
     </div>
+
+    <?php $oldNoOffice = old('no_office'); ?>
+    <div class="form-check mb-3">
+        <input type="hidden" name="no_office" value="0">
+        <input type="checkbox" name="no_office" id="no_office" class="form-check-input" value="1" <?= ($oldNoOffice === null ? ! empty($holiday['no_office']) : $oldNoOffice === '1') ? 'checked' : '' ?>>
+        <label class="form-check-label" for="no_office">No office (special non-working holiday)</label>
+    </div>
     
     <button type="submit" class="btn btn-success">Update</button>
     <a href="<?= base_url('holidays') ?>" class="btn btn-secondary">Cancel</a>

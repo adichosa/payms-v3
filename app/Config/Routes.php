@@ -147,6 +147,7 @@ $routes->group('payroll', ['filter' => 'auth'],function ($routes) {
     $routes->post('store', 'Payroll::store', ['filter' => 'csrf']);
     $routes->get('edit/(:num)', 'Payroll::edit/$1');
     $routes->post('store/dtr', 'Payroll::storeDTR', ['filter' => 'csrf']);
+    $routes->post('dtr/mark-absent', 'Payroll::markDtrAbsent', ['filter' => 'csrf']);
     $routes->get('delete/(:num)', 'Payroll::delete/$1');
     $routes->get('summary/(:num)', 'Payroll::summary/$1');
     $routes->get('loans', 'Payroll::governmentLoans');
@@ -163,6 +164,7 @@ $routes->group('payroll', ['filter' => 'auth'],function ($routes) {
 
     $routes->post('search', 'Payroll::search');
     $routes->post('generate', 'Payroll::generate', ['filter' => 'csrf']);
+    $routes->post('fetch-new-dtr', 'Payroll::fetchNewDtr', ['filter' => 'csrf']);
     $routes->post('retreive', 'Payroll::retreive');
     $routes->get('compute', 'Payroll::compute');
     $routes->post('compute2', 'Payroll::compute2');

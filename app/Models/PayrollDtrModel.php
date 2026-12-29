@@ -12,7 +12,7 @@ class PayrollDtrModel extends Model
     protected $allowedFields = [
         'id', 'payroll_id','date',
         'emp_no', 'am_in', 'am_out','pm_in','pm_out',
-        'hrs_worked','late','undertime'
+        'hrs_worked','late','undertime','is_absent'
     ];
     
     public function getTotals($payroll_id, $emp_no = null)

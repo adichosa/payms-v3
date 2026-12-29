@@ -8,7 +8,7 @@ use DateTimeImmutable;
 class HolidayModel extends Model
 {
     protected $table = 'holidays';
-    protected $allowedFields = ['name', 'date', 'type', 'is_recurring'];
+    protected $allowedFields = ['name', 'date', 'type', 'is_recurring', 'no_office'];
 
     public function search($searchTerm = '')
     {

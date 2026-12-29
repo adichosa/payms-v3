@@ -52,7 +52,12 @@
 <button id="fab-bottom" class="dtr-scroll-fab" type="button" aria-label="Scroll to bottom" title="Scroll to bottom">↓</button>
 <input type="hidden" id="payroll_id" value="<?= $payroll_id?>">
 
-<?=view('payroll/tab',['result'=>$result, 'is_edit' => true]);?>
+<?=view('payroll/tab', [
+    'result' => $result,
+    'is_edit' => true,
+    'grace_period' => $grace_period ?? 0,
+    'working_hours' => $working_hours ?? [],
+]);?>
 
 <?= $this->endSection() ?>
 
@@ -68,6 +73,7 @@ $(document).ready(function()
     let allowClose = false;
     let payrollId = $('#payroll_id').val(); 
     let selectedCell = null;
+    let dtrHasUnsavedChanges = false;
     let payrollCsrfHash = <?= json_encode(csrf_hash()) ?>;
     const refreshPayrollCsrfHash = function(response) {
       if (response && response.csrf_hash) payrollCsrfHash = response.csrf_hash;
@@ -85,11 +91,31 @@ $(document).ready(function()
     });
 
     function setDtrDirtyState(isDirty) {
+      dtrHasUnsavedChanges = isDirty;
       $('.btnSave').prop('disabled', !isDirty);
       const $next = $('.next-summary');
       $next.toggleClass('disabled', isDirty)
         .attr('aria-disabled', isDirty ? 'true' : 'false')
         .attr('tabindex', isDirty ? '-1' : '0');
+    }
+    function updateEmployeeTotals($row) {
+      const $employeeHeader = $row.prevAll('tr.employee-group-header').first();
+      const $totalRow = $employeeHeader.nextAll('tr.employee-totals').first();
+      if (!$employeeHeader.length || !$totalRow.length) return;
+
+      const totals = { worked: 0, late: 0, undertime: 0 };
+      $employeeHeader.nextUntil('tr.employee-totals', 'tr.new-row').each(function() {
+        const $employeeRow = $(this);
+        totals.worked += Number.parseFloat($employeeRow.find('.hours-worked').text()) || 0;
+        totals.late += Number.parseFloat($employeeRow.find('.hours-late').text()) || 0;
+        totals.undertime += Number.parseFloat($employeeRow.find('.hours-undertime').text()) || 0;
+      });
+      const formatMinutes = function(value) {
+        return Number(value.toFixed(10)).toString();
+      };
+      $totalRow.find('.hours-worked-total').text(formatMinutes(totals.worked));
+      $totalRow.find('.hours-late-total').text(formatMinutes(totals.late));
+      $totalRow.find('.hours-undertime-total').text(formatMinutes(totals.undertime));
     }
     function updateDtrRowAttention($row) {
       const hasPunch = function(value) {
@@ -110,6 +136,16 @@ $(document).ready(function()
         if (!hasIn || !hasOut) hasMissingPunch = true;
         if (hasIn && hasOut && toMinutes(clockOut) <= toMinutes(clockIn)) hasInvalidOrder = true;
       });
+      const $table = $('#timesheetTable');
+      const gracePeriod = Number($table.data('grace-period')) || 0;
+      const amLate = hasPunch($row.find('.am-in').text())
+        && toMinutes($row.find('.am-in').text()) > toMinutes($table.data('am-start')) + gracePeriod;
+      const pmLate = hasPunch($row.find('.pm-in').text())
+        && toMinutes($row.find('.pm-in').text()) > toMinutes($table.data('pm-start')) + gracePeriod;
+      $row.find('.am-in').toggleClass('dtr-late-cell', amLate)
+        .attr('title', amLate ? 'AM arrival is beyond the grace period.' : '');
+      $row.find('.pm-in').toggleClass('dtr-late-cell', pmLate)
+        .attr('title', pmLate ? 'PM arrival is beyond the grace period.' : '');
       $row.toggleClass('table-warning', hasMissingPunch && !hasInvalidOrder)
         .toggleClass('table-danger', hasInvalidOrder)
         .toggleClass('dtr-missing-punch', hasMissingPunch && !hasInvalidOrder)
@@ -120,6 +156,75 @@ $(document).ready(function()
     }
     $(document).on('click', '.next-summary[aria-disabled="true"]', function(event) {
       event.preventDefault();
+    });
+    $(document).on('click', '#fetch-new-dtr-logs', function() {
+      if (dtrHasUnsavedChanges) {
+        alert('Save your DTR changes before fetching new logs.');
+        return;
+      }
+      const $button = $(this);
+      if ($button.prop('disabled')) return;
+      $button.prop('disabled', true).addClass('disabled');
+      $button.data('original-label', $button.html()).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Fetching...');
+
+      $.ajax({
+        url: "<?= base_url('payroll/fetch-new-dtr') ?>",
+        method: 'POST',
+        data: { payroll_id: payrollId },
+        success: function(response) {
+          refreshPayrollCsrfHash(response);
+          if (response.status !== 'success') {
+            alert(response.msg || 'New DTR logs could not be fetched.');
+            return;
+          }
+          const messages = [];
+          if (response.inserted_rows > 0) messages.push(response.inserted_rows + ' new DTR row(s) added.');
+          if (response.updated_rows > 0) messages.push(response.updated_rows + ' blank DTR row(s) filled from source logs.');
+          alert(messages.length ? messages.join('\n') : 'No new DTR logs were found.');
+          window.location.reload();
+        },
+        error: function(xhr) {
+          refreshPayrollCsrfHash(xhr.responseJSON);
+          alert(xhr.responseJSON?.msg || 'New DTR logs could not be fetched. Please try again.');
+        },
+        complete: function() {
+          $button.prop('disabled', false).removeClass('disabled').html($button.data('original-label'));
+        }
+      });
+    });
+    $(document).on('click', '.delete-dtr-row', function() {
+      if (dtrHasUnsavedChanges) {
+        alert('Save your DTR changes before marking a row absent.');
+        return;
+      }
+      const $button = $(this);
+      const rowId = Number($button.data('row-id'));
+      if (!rowId || $button.prop('disabled')) return;
+      const $row = $button.closest('tr');
+      const date = $row.find('.wday').text().trim();
+      if (!window.confirm('Delete the DTR row for ' + date + ' and mark this employee absent for the day?')) return;
+
+      $button.prop('disabled', true);
+      $.ajax({
+        url: "<?= base_url('payroll/dtr/mark-absent') ?>",
+        method: 'POST',
+        data: { payroll_id: payrollId, row_id: rowId },
+        success: function(response) {
+          refreshPayrollCsrfHash(response);
+          if (response.status !== 'success') {
+            alert(response.msg || 'The DTR row could not be marked absent.');
+            return;
+          }
+          window.location.reload();
+        },
+        error: function(xhr) {
+          refreshPayrollCsrfHash(xhr.responseJSON);
+          alert(xhr.responseJSON?.msg || 'The DTR row could not be marked absent. Please try again.');
+        },
+        complete: function() {
+          $button.prop('disabled', false);
+        }
+      });
     });
     $(document).on('input', '#timesheetTable .time-cell', function() {
       setDtrDirtyState(true);
@@ -322,12 +427,15 @@ $(document).ready(function()
 
       logs.push({
         employee_no: $row.find('.employee-no').text(),
+        date: $row.find('.wday').text().trim(),
         am_in: $row.find('.am-in').text(),
         am_out: $row.find('.am-out').text(),
         pm_in: $row.find('.pm-in').text(),
         pm_out: $row.find('.pm-out').text(),
       })
       console.log("Logs",logs);
+      const computeVersion = (Number($row.data('compute-version')) || 0) + 1;
+      $row.data('compute-version', computeVersion);
       
       $.ajax({
           url: "<?= base_url('payroll/compute2'); ?>",
@@ -339,12 +447,14 @@ $(document).ready(function()
               
               console.log("Compute2",res);
               if (res.status === 'success') {
+                if ($row.data('compute-version') !== computeVersion) return;
                   
                 // console.log("Payroll",res);
                 // $row.find('.hours-worked').text(res.hours_worked);
                 $row.find('.hours-worked').text((res.hours_worked<0)?0:res.hours_worked);
                 $row.find('.hours-late').text(res.late_hours);
                 $row.find('.hours-undertime').text(res.undertime_hours);
+                updateEmployeeTotals($row);
               
               } else {
                 
@@ -481,6 +591,7 @@ $(document).ready(function()
 
                     alert('Changes saved successfully.');
                     setDtrDirtyState(false);
+                    window.location.reload();
                   } else {
                       alert('Save failed. '+ res.msg);
                       setDtrDirtyState(true);

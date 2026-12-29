@@ -14,6 +14,7 @@ class PayrollSummaryModel extends Model
         'sss_employer', 'sss_employee',
         'philhealth_employer', 'philhealth_employee',
         'hdmf_loan', 'sss_loan', 'ca_payment', 'withholding_tax',
+        'late_grace_minutes', 'late_grace_reason', 'late_grace_updated_by',
         'basic_salary_earned',
         'created_at', 'updated_at',
     ];

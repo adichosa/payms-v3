@@ -132,17 +132,32 @@ class Payroll extends BaseController
         $data['title'] = 'Edit DTR';       
 
         $company_id = (int) $payroll['company_id'];
+        $company = $this->companyModel->find($company_id);
+        $data['grace_period'] = (int) ($company['grace_period'] ?? 0);
+        $data['working_hours'] = [
+            'in_am' => $company['in_am'] ?? '',
+            'out_am' => $company['out_am'] ?? '',
+            'in_pm' => $company['in_pm'] ?? '',
+            'out_pm' => $company['out_pm'] ?? '',
+        ];
 
         $raw = $this->payrolldtrModel
         ->select('payroll_dtr.*')
         ->join('payroll', 'payroll.id=payroll_dtr.payroll_id')
         ->where([
             'payroll.company_id'=>$company_id,
-            'payroll_dtr.payroll_id'=> $id])
+            'payroll_dtr.payroll_id'=> $id,
+            'payroll_dtr.is_absent' => 0])
         ->findAll();
         
         $dtr = [];
+        $holidayTypes = [];
+        foreach ($this->holidayModel->getHolidaysInRange($payroll['from'], $payroll['to']) as $holiday) {
+            $holidayTypes[$holiday['date']] = $holiday['type'];
+        }
         foreach ($raw as $row) {
+
+            $row['late'] = round((float) ($row['late'] ?? 0) * $this->holidayLateMultiplier($holidayTypes[$row['date']] ?? null), 2);
 
             $e=@$this->employeeModel->where(['bio_id'=>$row['emp_no'], 'company_id' => $company_id])->findAll()[0];
             $e_name= @$e['last_name'] . ", " . @$e['first_name'];
@@ -254,10 +269,22 @@ class Payroll extends BaseController
                 $holidayMap = array_fill_keys(array_column($holidayRows, 'date'), true);
                 $holidayTypes = [];
                 foreach ($holidayRows as $holidayRow) $holidayTypes[$holidayRow['date']] = $holidayRow['type'];
+                // DTR stores raw late minutes; payroll deductions use holiday weighted minutes.
+                foreach ($dtrTotals as &$employeeTotals) $employeeTotals['total_late'] = 0;
+                unset($employeeTotals);
+                foreach ($payrollDtrRows as $dtrRow) {
+                    $bioId = (string) $dtrRow['emp_no'];
+                    $dtrTotals[$bioId]['total_late'] = ($dtrTotals[$bioId]['total_late'] ?? 0)
+                        + (float) ($dtrRow['late'] ?? 0) * $this->holidayLateMultiplier($holidayTypes[$dtrRow['date']] ?? null);
+                }
 
-                $regularHolidayPrecedingDates = [];
+                $holidayPrecedingDates = [
+                    'regular' => [],
+                    'special_non_working' => [],
+                ];
                 foreach ($holidayRows as $holidayRow) {
-                    if ($holidayRow['type'] !== 'regular') {
+                    $holidayType = $holidayRow['type'];
+                    if (! isset($holidayPrecedingDates[$holidayType])) {
                         continue;
                     }
                     $holidayDate = new DateTime($holidayRow['date']);
@@ -268,10 +295,13 @@ class Payroll extends BaseController
                     while (! $isWorkday((int) $previousWorkday->format('N'))) {
                         $previousWorkday->modify('-1 day');
                     }
-                    $regularHolidayPrecedingDates[$holidayRow['date']] = $previousWorkday->format('Y-m-d');
+                    $holidayPrecedingDates[$holidayType][$holidayRow['date']] = $previousWorkday->format('Y-m-d');
                 }
 
-                $previousWorkdayDates = array_values(array_unique(array_values($regularHolidayPrecedingDates)));
+                $previousWorkdayDates = array_values(array_unique(array_merge(
+                    array_values($holidayPrecedingDates['regular']),
+                    array_values($holidayPrecedingDates['special_non_working'])
+                )));
                 $employeeIds = array_map('intval', array_column($employees, 'id'));
                 $bioIds = array_values(array_filter(array_map(
                     static fn ($employee) => trim((string) ($employee['bio_id'] ?? '')),
@@ -435,52 +465,65 @@ class Payroll extends BaseController
                     $minuteRate = $hourlyRate / 60;
                     $presentDates = $attendanceByEmployee[$bioId] ?? [];
                     $totals = $dtrTotals[$bioId] ?? ['total_late' => 0, 'total_undertime' => 0, 'total_hrs_worked' => 0];
+                    $override = $overrides[$employeeId] ?? [];
+                    $lateWeightedMinutes = max(0, (float) $totals['total_late']);
+                    $lateGraceMinutes = max(0, (int) ($override['late_grace_minutes'] ?? 0));
+                    $lateAdjustedMinutes = max(0, $lateWeightedMinutes - $lateGraceMinutes);
                     $absenceDays = 0;
+                    $absenceAmount = 0.0;
                     $holidayEntitlementHours = 0;
                     $entitledRegularHolidays = [];
-                    foreach ($regularHolidayPrecedingDates as $holidayDate => $previousWorkday) {
+                    foreach ($holidayPrecedingDates['regular'] as $holidayDate => $previousWorkday) {
                         if (isset($presentDates[$previousWorkday])) {
                             $entitledRegularHolidays[$holidayDate] = true;
                             $holidayEntitlementHours += 8;
+                        }
+                    }
+                    $eligibleSpecialNonWorkingHolidays = [];
+                    foreach ($holidayPrecedingDates['special_non_working'] as $holidayDate => $previousWorkday) {
+                        if (isset($presentDates[$previousWorkday])) {
+                            $eligibleSpecialNonWorkingHolidays[$holidayDate] = true;
                         }
                     }
                     $cursor = clone $startDate;
                     while ($cursor < $endDate) {
                         $date = $cursor->format('Y-m-d');
                         $day = (int) $cursor->format('N');
-                        if ($isWorkday($day) && ! isset($presentDates[$date])) {
-                            if (! isset($holidayMap[$date])) {
-                                $absenceDays++;
-                            } elseif (($holidayTypes[$date] ?? null) === 'regular' && ! isset($entitledRegularHolidays[$date])) {
-                                $absenceDays++;
-                            }
+                        $dateType = $holidayTypes[$date] ?? null;
+                        if ($isWorkday($day) && ! isset($presentDates[$date])
+                            && ($dateType === null || $dateType === 'regular')) {
+                            $absenceDays++;
+                            // Match the payslip detail section, which rounds each absent day before summing.
+                            $absenceAmount += round(8 * $hourlyRate, 2);
                         }
                         $cursor->modify('+1 day');
                     }
+                    $absenceAmount = round($absenceAmount, 2);
 
                     $leaveDays = $leaveTotals[$employeeId] ?? 0;
                     $leaveAmount = round($leaveDays * $dailyRate, 2);
                     $caIssuedThisPeriod = round($advanceTotals[$employeeId] ?? 0, 2);
                     $retroAmount = round($retroTotals[$employeeId] ?? 0, 2);
-                    $lateAmount = round((float) $totals['total_late'] * $minuteRate, 2);
+                    $lateAmount = round($lateAdjustedMinutes * $minuteRate, 2);
                     $undertimeAmount = round((float) $totals['total_undertime'] * $minuteRate, 2);
-                    $absenceAmount = round($absenceDays * 8 * 60 * $minuteRate, 2);
                     $overtimeHours = ($overtimeTotals[$employeeId] ?? 0) / 60;
                     $overtimeAmount = round($hourlyRate * $overtimeHours * 1.25, 2);
                     
 
-                    // Regular holiday pay is part of the base payroll amount. Move the
-                    // entitled day pay into the Holiday column without paying it twice.
-                    $holidayAmount = $holidayEntitlementHours * $hourlyRate;
+                    // Regular holiday work earns an additional 100% on top of base pay.
+                    // Keep that premium with regular pay; the Holiday column shows the
+                    // eligible special non-working holiday premium at a full-day rate.
+                    $regularHolidayWorkPremium = 0.0;
+                    $holidayAmount = 0.0;
                     foreach ($holidayTypes as $holidayDate => $holidayType) {
                         $workedMinutes = $holidayWorkedMinutes[$bioId][$holidayDate] ?? 0;
-                        $multiplier = match ($holidayType) {
-                            'regular' => 1.0,
-                            'special_non_working' => 0.3,
-                            'special_working' => 0.0,
-                            default => 0.0,
-                        };
-                        $holidayAmount += $hourlyRate * ($workedMinutes / 60) * $multiplier;
+                        if ($holidayType === 'regular') {
+                            $regularHolidayWorkPremium += $hourlyRate * ($workedMinutes / 60);
+                        } elseif ($holidayType === 'special_non_working'
+                            && isset($eligibleSpecialNonWorkingHolidays[$holidayDate])
+                            && $workedMinutes > 0) {
+                            $holidayAmount += $hourlyRate * 8 * 0.3;
+                        }
                     }
                     $holidayAmount = round($holidayAmount, 2);
 
@@ -508,7 +551,6 @@ class Payroll extends BaseController
                     }
                     unset($contribution);
 
-                    $override = $overrides[$employeeId] ?? [];
                     $caBalance = $this->caBalanceForPayroll($employeeId, $payroll);
                     $advance = array_key_exists('ca_payment', $override)
                         ? max(0, (float) $override['ca_payment'])
@@ -535,7 +577,7 @@ class Payroll extends BaseController
                     $basePay = $payrollType === 'weekly'
                         ? $dailyRate * $periodWorkdays
                         : $monthlyPay / 2;
-                    $regularPay = round($basePay - $leaveAmount - ($holidayEntitlementHours * $hourlyRate), 2);
+                    $regularPay = round($basePay - $leaveAmount + $regularHolidayWorkPremium, 2);
                     $earnedRegularPay = $presentDates === []
                         ? 0
                         : max(0, $regularPay - $absenceAmount);
@@ -559,11 +601,19 @@ class Payroll extends BaseController
                         'rate_per_min' => $minuteRate,
                     ];
                     $employees[$index]['dtr'] = $totals + [
+                        'total_late_weighted' => $lateWeightedMinutes,
+                        'total_late_grace' => min($lateWeightedMinutes, $lateGraceMinutes),
+                        'total_late_adjusted' => $lateAdjustedMinutes,
                         'total_absences' => $absenceDays * 8 * 60,
                         'total_absences_amt' => $absenceAmount,
                         'total_holiday_mins' => $holidayEntitlementHours * 60,
                     ];
                     $employees[$index]['late'] = $lateAmount;
+                    $employees[$index]['late_weighted_minutes'] = $lateWeightedMinutes;
+                    $employees[$index]['late_grace_minutes'] = $lateGraceMinutes;
+                    $employees[$index]['late_grace_reason'] = (string) ($override['late_grace_reason'] ?? '');
+                    $employees[$index]['late_adjusted_minutes'] = $lateAdjustedMinutes;
+                    $employees[$index]['late_minute_rate'] = $minuteRate;
                     $employees[$index]['undertime_amount'] = $undertimeAmount;
                     $employees[$index]['leave_in_days'] = $leaveDays;
                     $employees[$index]['leave_in_amt'] = $leaveAmount;
@@ -1085,7 +1135,7 @@ class Payroll extends BaseController
         ];
     }
 
-    private function payslipDetails(int $employeeId, string $bioId, array $payroll, array $company, float $salaryRate): array
+    private function payslipDetails(int $employeeId, string $bioId, array $payroll, array $company, float $salaryRate, int $lateGraceMinutes = 0, float $absenceAmount = 0.0): array
     {
         $dtrRows = $this->payrolldtrModel
             ->where('payroll_id', (int) $payroll['id'])
@@ -1185,18 +1235,24 @@ class Payroll extends BaseController
             'sl' => max(0, 5 - $usedLeave['sl']),
         ];
 
-        $presentDates = [];
+        $holidays = [];
+        foreach ($this->holidayModel->getHolidaysInRange($payroll['from'], $payroll['to']) as $holiday) {
+            $holidays[$holiday['date']] = $holiday['type'];
+        }
         $alul = [];
+        $lateWeightedMinutes = 0.0;
+        $lateGraceRemaining = max(0, $lateGraceMinutes);
         foreach ($dtrRows as $row) {
             $date = $row['date'];
-            $hasAttendance = (float) ($row['hrs_worked'] ?? 0) > 0;
-            foreach (['am_in', 'am_out', 'pm_in', 'pm_out'] as $field) {
-                $time = trim((string) ($row[$field] ?? ''));
-                if ($time !== '' && $time !== '00:00:00' && $time !== '00:00') $hasAttendance = true;
-            }
-            if ($hasAttendance) $presentDates[$date] = true;
             foreach (['late' => 'Late', 'undertime' => 'Undertime'] as $field => $label) {
                 $minutes = (float) ($row[$field] ?? 0);
+                if ($field === 'late') {
+                    $minutes *= $this->holidayLateMultiplier($holidays[$date] ?? null);
+                    $lateWeightedMinutes += $minutes;
+                    $graceAppliedToRow = min($lateGraceRemaining, $minutes);
+                    $lateGraceRemaining -= $graceAppliedToRow;
+                    $minutes -= $graceAppliedToRow;
+                }
                 if ($minutes > 0) {
                     $alul[] = [
                         'date' => date('M j, Y', strtotime($date)), 'description' => $label,
@@ -1205,29 +1261,27 @@ class Payroll extends BaseController
                 }
             }
         }
-        $holidays = [];
-        foreach ($this->holidayModel->getHolidaysInRange($payroll['from'], $payroll['to']) as $holiday) {
-            $holidays[$holiday['date']] = $holiday['type'];
-        }
-        $cursor = new DateTime($payroll['from']);
-        $lastDate = new DateTime($payroll['to']);
-        while ($cursor <= $lastDate) {
-            $date = $cursor->format('Y-m-d');
-            $dateType = $holidays[$date] ?? null;
-            if ($isWorkday((int) $cursor->format('N')) && ! isset($presentDates[$date])
-                && ($dateType === null || $dateType === 'regular')) {
-                $alul[] = [
-                    'date' => $cursor->format('M j, Y'), 'description' => 'Absence',
-                    'hours' => 8.0, 'amount' => round(8 * $hourlyRate, 2),
-                ];
-            }
-            $cursor->modify('+1 day');
+        $absenceDayAmount = round(8 * $hourlyRate, 2);
+        $absenceDays = $absenceDayAmount > 0
+            ? max(0, (int) round(max(0, $absenceAmount) / $absenceDayAmount))
+            : 0;
+        if ($absenceDays > 0) {
+            $alul[] = [
+                'date' => '', 'description' => 'Absence',
+                'hours' => $absenceDays * 8,
+                'amount' => round(max(0, $absenceAmount), 2),
+            ];
         }
 
         return [
             'overtime' => $overtime,
             'leave' => $leaveDetails,
             'leave_remaining' => $leaveRemaining,
+            'late_summary' => [
+                'weighted_minutes' => $lateWeightedMinutes,
+                'grace_minutes' => min($lateWeightedMinutes, max(0, $lateGraceMinutes)),
+                'adjusted_minutes' => max(0, $lateWeightedMinutes - max(0, $lateGraceMinutes)),
+            ],
             'alul' => $alul,
         ];
     }
@@ -1319,12 +1373,19 @@ class Payroll extends BaseController
                 ->whereIn('status', ['Approved', 'Paid'])
                 ->orderBy('affected_from', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray();
             $amounts['retro'] = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $retroDetails)), 2);
+            $summaryOverride = (new PayrollSummaryModel())
+                ->where('payroll_id', $id)
+                ->where('employee_id', $employeeId)
+                ->first();
+            $lateGraceMinutes = max(0, (int) ($summaryOverride['late_grace_minutes'] ?? 0));
             $details = $this->payslipDetails(
                 $employeeId,
                 (string) ($employee['bio_id'] ?? ''),
                 $payroll,
                 $company,
-                (float) ($amounts['salary_rate'] ?? 0)
+                (float) ($amounts['salary_rate'] ?? 0),
+                $lateGraceMinutes,
+                (float) ($amounts['absences'] ?? 0)
             );
 
             $payslips[] = [
@@ -1540,6 +1601,15 @@ class Payroll extends BaseController
                     $row[$field] = 0;
                 }
             }
+            $lateGraceMinutes = trim((string) ($item['late_grace_minutes'] ?? '0'));
+            $lateGraceReason = trim((string) ($item['late_grace_reason'] ?? ''));
+            if (! preg_match('/^\d{1,6}$/', $lateGraceMinutes)
+                || strlen($lateGraceReason) > 255) {
+                return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Enter a whole number of late grace minutes and keep the description under 256 characters.'], 422);
+            }
+            $row['late_grace_minutes'] = (int) $lateGraceMinutes;
+            $row['late_grace_reason'] = $lateGraceReason;
+            $row['late_grace_updated_by'] = (int) session()->get('user_id');
             if ($payroll['payroll_type'] === '3th month') {
                 // A 13th-month payment must never be counted as basic salary earnings for the same year.
                 $row['basic_salary_earned'] = null;
@@ -1626,6 +1696,15 @@ class Payroll extends BaseController
             }
         }
         return ! empty($payroll['include_contributions']) ? $allowed : [];
+    }
+
+    private function holidayLateMultiplier(?string $holidayType): float
+    {
+        return match ($holidayType) {
+            'regular' => 2.0,
+            'special_non_working' => 1.3,
+            default => 1.0,
+        };
     }
 
     public function store(){
@@ -1822,6 +1901,64 @@ class Payroll extends BaseController
         return $this->csrfJsonResponse(['status' => 'success', 'payroll_id' => $payrollId]);
     }
 
+    public function fetchNewDtr()
+    {
+        $payrollId = (int) $this->request->getPost('payroll_id');
+        $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
+        if ($payrollId <= 0) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll not found.'], 400);
+        }
+
+        $payrollQuery = $this->payrollModel;
+        if (! isCompanyWideAdmin()) {
+            $payrollQuery->where('company_id', $companyId);
+        }
+        $payroll = $payrollQuery->find($payrollId);
+        if (! $payroll) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll not found.'], 404);
+        }
+        if (in_array($payroll['status'] ?? 'Draft', ['Finalized', 'Paid'], true)) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'This payroll period is locked and cannot fetch new DTR logs.'], 409);
+        }
+
+        $selectedEmployeeIds = json_decode($payroll['selected_employee_ids'] ?? '[]', true);
+        $selectedEmployeeIds = is_array($selectedEmployeeIds) ? array_map('intval', $selectedEmployeeIds) : [];
+        $start = new DateTime($payroll['from']);
+        $end = (new DateTime($payroll['to']))->modify('+1 day');
+        $dates = [];
+        foreach (new DatePeriod($start, new DateInterval('P1D'), $end) as $date) {
+            $dates[] = $date->format('Y-m-d');
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $db->query('SELECT id FROM payroll WHERE id = ? AND company_id = ? FOR UPDATE', [(int) $payroll['id'], (int) $payroll['company_id']]);
+            $syncCounts = $this->sanitizeDTR(
+                (int) $payroll['id'],
+                (string) $payroll['payroll_type'],
+                $dates,
+                $selectedEmployeeIds,
+                true
+            );
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('New payroll attendance rows could not be saved.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            log_message('error', 'Fetching new payroll DTR logs failed: {message}', ['message' => $exception->getMessage()]);
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'New DTR logs could not be fetched.'], 500);
+        }
+
+        return $this->csrfJsonResponse([
+            'status' => 'success',
+            'payroll_id' => (int) $payroll['id'],
+            'inserted_rows' => $syncCounts['inserted'],
+            'updated_rows' => $syncCounts['updated'],
+        ]);
+    }
+
     public function retreive(){       
          
         $payroll = session()->get('payroll');
@@ -1856,13 +1993,18 @@ class Payroll extends BaseController
             ->select('payroll_dtr.*')
             ->where([
                 'payroll.company_id'=>$company_id,
-                'payroll_dtr.payroll_id'=>$payroll_id])
+                'payroll_dtr.payroll_id'=>$payroll_id,
+                'payroll_dtr.is_absent'=>0])
             ->join('payroll', 'payroll.id=payroll_dtr.payroll_id')
             ->findAll();
         
         $dtr = [];
 
         $company =  $this->companyModel->find($company_id);
+        $holidayTypes = [];
+        foreach ($this->holidayModel->getHolidaysInRange($payrollRecord['from'], $payrollRecord['to']) as $holiday) {
+            $holidayTypes[$holiday['date']] = $holiday['type'];
+        }
         $grace_period = $company['grace_period'];
 
         $working_hours = [
@@ -1900,6 +2042,7 @@ class Payroll extends BaseController
 
             $row['late'] = computeLateMinutes($l['am_in'], $working_hours['in_am'], $grace_period)
                 + computeLateMinutes($l['pm_in'], $working_hours['in_pm'], $grace_period);
+            $row['late'] *= $this->holidayLateMultiplier($holidayTypes[$row['date']] ?? null);
 
             // $row['undertime'] = computeTotalUndertimeHours([$l]);
 
@@ -1918,7 +2061,12 @@ class Payroll extends BaseController
 
         return $this->response->setJSON([
             'status' => 'success',
-            'period' => view('payroll/tab', ['result'=>$dtr]),
+            'period' => view('payroll/tab', [
+                'result' => $dtr,
+                'grace_period' => $grace_period,
+                'working_hours' => $working_hours,
+                'keep_next_enabled' => true,
+            ]),
             'payroll_id'=>$payroll_id
         ]);
     } 
@@ -1928,10 +2076,10 @@ class Payroll extends BaseController
         return redirect()->to(base_url('/dtr?search=' . $this->request->getVar('search')));
     }
 
-    public function sanitizeDTR($payroll_id, $payroll_type, $dates, array $selectedEmployeeIds = [])
+    public function sanitizeDTR($payroll_id, $payroll_type, $dates, array $selectedEmployeeIds = [], bool $updateBlankRows = false)
     {
         if ($dates === []) {
-            return true;
+            return ['inserted' => 0, 'updated' => 0];
         }
 
         $payroll = $this->payrollModel->find((int) $payroll_id);
@@ -1994,10 +2142,21 @@ class Payroll extends BaseController
             }
         }
 
-        $rows = [];
+        $existingRows = $this->payrolldtrModel
+            ->select('id, date, emp_no, am_in, am_out, pm_in, pm_out, is_absent')
+            ->where('payroll_id', (int) $payroll_id)
+            ->where('date >=', $dates[0])
+            ->where('date <=', end($dates))
+            ->findAll();
+        $existingByKey = [];
+        foreach ($existingRows as $existingRow) {
+            $existingByKey[$existingRow['date'] . '|' . (string) $existingRow['emp_no']] = $existingRow;
+        }
+
+        $rows = $updates = [];
         foreach ($dayPunches as $date => $employees) {
             foreach ($employees as $bioId => $punches) {
-                $rows[] = [
+                $rowData = [
                     'payroll_id' => $payroll_id,
                     'date' => $date,
                     'emp_no' => $bioId,
@@ -2009,14 +2168,83 @@ class Payroll extends BaseController
                     'late' => 0,
                     'undertime' => 0,
                 ];
+                $key = $date . '|' . (string) $bioId;
+                if (isset($existingByKey[$key])) {
+                    $existingRow = $existingByKey[$key];
+                    if (! empty($existingRow['is_absent'])) {
+                        continue;
+                    }
+                    $hasExistingPunch = false;
+                    foreach (['am_in', 'am_out', 'pm_in', 'pm_out'] as $field) {
+                        if (! in_array(trim((string) ($existingRow[$field] ?? '')), ['', '00:00', '00:00:00'], true)) {
+                            $hasExistingPunch = true;
+                            break;
+                        }
+                    }
+                    if ($updateBlankRows && ! $hasExistingPunch) {
+                        $rowData['id'] = (int) $existingRow['id'];
+                        $updates[] = $rowData;
+                    }
+                    continue;
+                }
+                $rows[] = $rowData;
             }
         }
 
         if ($rows !== [] && $this->payrolldtrModel->insertBatch($rows) === false) {
             throw new \RuntimeException('Payroll attendance rows could not be saved.');
         }
+        if ($updates !== [] && $this->payrolldtrModel->updateBatch($updates, 'id') === false) {
+            throw new \RuntimeException('Blank payroll attendance rows could not be updated.');
+        }
 
-        return true;
+        return ['inserted' => count($rows), 'updated' => count($updates)];
+    }
+
+    public function markDtrAbsent()
+    {
+        $payrollId = (int) $this->request->getPost('payroll_id');
+        $rowId = (int) $this->request->getPost('row_id');
+        $companyId = (int) (session()->get('company')['id'] ?? session()->get('company_id') ?? 0);
+        if ($payrollId <= 0 || $rowId <= 0) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'DTR row not found.'], 400);
+        }
+
+        $payrollQuery = $this->payrollModel;
+        if (! isCompanyWideAdmin()) {
+            $payrollQuery->where('company_id', $companyId);
+        }
+        $payroll = $payrollQuery->find($payrollId);
+        if (! $payroll) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'Payroll not found.'], 404);
+        }
+        if (in_array($payroll['status'] ?? 'Draft', ['Finalized', 'Paid'], true)) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'This payroll period is locked.'], 409);
+        }
+
+        $row = $this->payrolldtrModel
+            ->where('id', $rowId)
+            ->where('payroll_id', $payrollId)
+            ->first();
+        if (! $row) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'DTR row not found in this payroll.'], 404);
+        }
+
+        $updated = $this->payrolldtrModel->update($rowId, [
+            'am_in' => '00:00:00',
+            'am_out' => '00:00:00',
+            'pm_in' => '00:00:00',
+            'pm_out' => '00:00:00',
+            'hrs_worked' => 0,
+            'late' => 0,
+            'undertime' => 0,
+            'is_absent' => 1,
+        ]);
+        if (! $updated) {
+            return $this->csrfJsonResponse(['status' => 'error', 'msg' => 'DTR row could not be marked absent.'], 500);
+        }
+
+        return $this->csrfJsonResponse(['status' => 'success', 'date' => $row['date']]);
     }
 
     public function compute2(){
@@ -2029,6 +2257,8 @@ class Payroll extends BaseController
             'pm_in' => $data['pm_in'],
             'pm_out' => $data['pm_out']
         ], $company);
+        $holiday = ! empty($data['date']) ? $this->holidayModel->isHoliday((string) $data['date']) : null;
+        $metrics['late'] *= $this->holidayLateMultiplier($holiday['type'] ?? null);
 
         return $this->response->setJSON([
             'hours_worked' => $metrics['hours_worked'],

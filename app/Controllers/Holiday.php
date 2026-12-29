@@ -59,6 +59,8 @@ class Holiday extends Controller
         $date = $this->request->getPost('date');
         $type = $this->request->getPost('type');
         $recurring = in_array($this->request->getPost('recurring'), ['on', '1'], true);
+        $noOffice = $type === 'special_non_working'
+            && in_array($this->request->getPost('no_office'), ['on', '1'], true);
         if ($this->holidayModel->isDuplicate($date, $recurring)) {
             return redirect()->back()->withInput()->with('error', 'A holiday already exists on this date or recurring month and day.');
         }
@@ -68,6 +70,7 @@ class Holiday extends Controller
             'type' => $type,
             'date' => $date,
             'is_recurring' => $recurring,
+            'no_office' => $noOffice ? 1 : 0,
         ]);
 
         return redirect()->to(base_url('/holidays'))->with('success', 'Holiday added successfully');
@@ -98,6 +101,8 @@ class Holiday extends Controller
         $date = $this->request->getPost('date');
         $type = $this->request->getPost('type');
         $recurring = in_array($this->request->getPost('recurring'), ['on', '1'], true);
+        $noOffice = $type === 'special_non_working'
+            && in_array($this->request->getPost('no_office'), ['on', '1'], true);
         if ($this->holidayModel->isDuplicate($date, $recurring, (int) $id)) {
             return redirect()->back()->withInput()->with('error', 'A holiday already exists on this date or recurring month and day.');
         }
@@ -107,6 +112,7 @@ class Holiday extends Controller
             'type' => $type,
             'date' => $date,
             'is_recurring' => $recurring,
+            'no_office' => $noOffice ? 1 : 0,
         ]);
 
         return redirect()->to(base_url('/holidays'))->with('success', 'Holiday updated successfully');

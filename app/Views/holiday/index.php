@@ -36,13 +36,13 @@
     <table class="table table-bordered table-striped">
         <thead>
             <tr>
-                <th class="d-none">ID</th><th>Name</th><th>Date</th><th>Type</th><th>Recurring</th><th>Actions</th>
+                <th class="d-none">ID</th><th>Name</th><th>Date</th><th>Type</th><th>Recurring</th><th>No Office</th><th>Actions</th>
             </tr>
         </thead>
         <tbody>
             
         <?php if ($holidays === []): ?>
-            <tr><td colspan="6" class="text-center text-muted">No holidays found.</td></tr>
+            <tr><td colspan="7" class="text-center text-muted">No holidays found.</td></tr>
         <?php endif; ?>
         <?php foreach ($holidays as $h): ?>
             <tr>
@@ -51,6 +51,7 @@
                 <td><?= esc($h['date']) ?></td>
                 <td><?= esc(strtoupper(str_replace('_', ' ', $h['type']))) ?></td>
                 <td><?= ! empty($h['is_recurring']) ? 'Yes' : 'No' ?></td>
+                <td><?= $h['type'] === 'special_non_working' && ! empty($h['no_office']) ? 'Yes' : 'No' ?></td>
                 <td>
                     <a href="<?= base_url('holidays/edit/'.$h['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
                     <form action="<?= base_url('holidays/delete/' . $h['id']) ?>" method="post" class="d-inline" onsubmit="return confirm('Delete this holiday?')">

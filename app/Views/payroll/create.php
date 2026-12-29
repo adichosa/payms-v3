@@ -204,16 +204,53 @@ $(document).ready(function()
     }
 
     let employeeRequest = null;
-    function setNextSummaryEnabled(enabled) {
+    let payrollDtrHasUnsavedChanges = false;
+    function setNextSummaryEnabled() {
       const $next = $('.next-summary');
-      $next.toggleClass('disabled', !enabled)
-        .attr('aria-disabled', enabled ? 'false' : 'true')
-        .attr('tabindex', enabled ? '0' : '-1');
+      $next.removeClass('disabled')
+        .attr('aria-disabled', 'false')
+        .attr('tabindex', '0');
     }
     $(document).on('click', '.next-summary[aria-disabled="true"]', function(event) {
       event.preventDefault();
     });
+    $(document).on('click', '#fetch-new-dtr-logs', function() {
+      if (payrollDtrHasUnsavedChanges) {
+        alert('Save your DTR changes before fetching new logs.');
+        return;
+      }
+      const $button = $(this);
+      if ($button.prop('disabled')) return;
+      $button.prop('disabled', true).addClass('disabled');
+      $button.data('original-label', $button.html()).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Fetching...');
+
+      $.ajax({
+        url: "<?= base_url('payroll/fetch-new-dtr') ?>",
+        method: 'POST',
+        data: { payroll_id: $('#payroll_id').val() },
+        success: function(response) {
+          refreshPayrollCsrfHash(response);
+          if (response.status !== 'success') {
+            alert(response.msg || 'New DTR logs could not be fetched.');
+            return;
+          }
+          retreive_dtr();
+          const messages = [];
+          if (response.inserted_rows > 0) messages.push(response.inserted_rows + ' new DTR row(s) added.');
+          if (response.updated_rows > 0) messages.push(response.updated_rows + ' blank DTR row(s) filled from source logs.');
+          alert(messages.length ? messages.join('\n') : 'No new DTR logs were found.');
+        },
+        error: function(xhr) {
+          refreshPayrollCsrfHash(xhr.responseJSON);
+          alert(xhr.responseJSON?.msg || 'New DTR logs could not be fetched. Please try again.');
+        },
+        complete: function() {
+          $button.prop('disabled', false).removeClass('disabled').html($button.data('original-label'));
+        }
+      });
+    });
     $(document).on('input', '#timesheetTable .time-cell', function() {
+      payrollDtrHasUnsavedChanges = true;
       setNextSummaryEnabled(false);
     });
 
@@ -452,6 +489,16 @@ $(document).ready(function()
         if (!hasIn || !hasOut) hasMissingPunch = true;
         if (hasIn && hasOut && toMinutes(clockOut) <= toMinutes(clockIn)) hasInvalidOrder = true;
       });
+      const $table = $('#timesheetTable');
+      const gracePeriod = Number($table.data('grace-period')) || 0;
+      const amLate = hasPunch($row.find('.am-in').text())
+        && toMinutes($row.find('.am-in').text()) > toMinutes($table.data('am-start')) + gracePeriod;
+      const pmLate = hasPunch($row.find('.pm-in').text())
+        && toMinutes($row.find('.pm-in').text()) > toMinutes($table.data('pm-start')) + gracePeriod;
+      $row.find('.am-in').toggleClass('dtr-late-cell', amLate)
+        .attr('title', amLate ? 'AM arrival is beyond the grace period.' : '');
+      $row.find('.pm-in').toggleClass('dtr-late-cell', pmLate)
+        .attr('title', pmLate ? 'PM arrival is beyond the grace period.' : '');
       $row.toggleClass('table-warning', hasMissingPunch && !hasInvalidOrder)
         .toggleClass('table-danger', hasInvalidOrder)
         .toggleClass('dtr-missing-punch', hasMissingPunch && !hasInvalidOrder)
@@ -497,6 +544,7 @@ $(document).ready(function()
 
       logs.push({
         employee_no: $row.find('.employee-no').text(),
+        date: $row.find('.wday').text().trim(),
         am_in: $row.find('.am-in').text(),
         am_out: $row.find('.am-out').text(),
         pm_in: $row.find('.pm-in').text(),
@@ -588,7 +636,8 @@ $(document).ready(function()
                     
                   console.log("retreive_dtr",res);
                   
-                  $(".payroll").html(res.period);                
+                  $(".payroll").html(res.period);
+                  setNextSummaryEnabled();
                 
                 } else {
                   alert('Save failed. '+ res.msg); 
@@ -723,7 +772,9 @@ $(document).ready(function()
                   
 
                     alert('Changes saved successfully.');
+                    payrollDtrHasUnsavedChanges = false;
                     setNextSummaryEnabled(true);
+                    retreive_dtr();
                   } else {
                       alert('Save failed. '+ res.msg);
                       setNextSummaryEnabled(false);

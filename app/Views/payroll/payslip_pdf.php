@@ -66,7 +66,7 @@ $pages = array_chunk($payslips, ! empty($four_per_page) ? 4 : 1);
                 <table class="summary">
                     <tr class="section"><td colspan="2">EARNINGS</td></tr>
                     <tr class="columns"><td class="label">Earning Type</td><td class="amount">Amount</td></tr>
-                    <tr><td class="label">Basic Pay</td><td class="amount"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
+                    <tr><td class="label">Salary Rate</td><td class="amount"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
                     <tr><td class="label">Holiday Pay</td><td class="amount"><?= esc($money($amounts['holiday'])) ?></td></tr>
                     <tr><td class="label">Allowance</td><td class="amount"><?= esc($money($amounts['allowances'])) ?></td></tr>
                     <tr><td class="label">Retro</td><td class="amount"><?= esc($money($amounts['retro'])) ?></td></tr>
@@ -89,7 +89,7 @@ $pages = array_chunk($payslips, ! empty($four_per_page) ? 4 : 1);
                 <table class="details">
                     <tr class="section"><td colspan="4">EARNING DETAILS</td></tr>
                     <tr class="head"><td colspan="3">Earning Desc</td><td class="right">Amount</td></tr>
-                    <tr><td colspan="3">Basic Pay</td><td class="right"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
+                    <tr><td colspan="3">Salary Rate</td><td class="right"><?= esc($money($amounts['regular_pay'])) ?></td></tr>
                     <tr><td colspan="3">Allowance</td><td class="right"><?= esc($money($amounts['allowances'])) ?></td></tr>
                     <tr class="head"><td colspan="3" class="right">Total Earnings</td><td class="right"><?= esc($money($amounts['gross_pay'])) ?></td></tr>
                     <tr class="section"><td colspan="4">RETRO EARNINGS</td></tr>

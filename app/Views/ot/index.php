@@ -58,6 +58,7 @@
             <?php }?>
         </td>
         <td>
+            <a href="<?= base_url('ot/pdf/' . (int) $o['id']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Open printable PDF" aria-label="Print overtime request"><i class="bi bi-printer"></i></a>
             <a href="<?= base_url('ot/edit/'.$o['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
             <a href="<?= base_url('ot/delete/'.$o['id']) ?>" class="btn btn-sm btn-danger <?=GotAccess('OT',0,1,0)?>" onclick="return confirm('Delete this OT?')"><i class="bi bi-trash"></i></a>
         </td>

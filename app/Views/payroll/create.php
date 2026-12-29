@@ -269,7 +269,7 @@ $(document).ready(function()
         $('.emp-select').removeClass('d-none').find('.emp-list').html(
           '<div class="d-flex justify-content-center align-items-center" style="height:10vh"><div class="spinner-border text-secondary" role="status"><span class="visually-hidden">Loading...</span></div></div>'
         );
-        if (payrollType === 'bi-monthly') {
+        if (payrollType === 'weekly' || payrollType === 'bi-monthly') {
           $('#contribution_options').prop('disabled', false).find('.contribution-option').prop('checked', true);
         } else {
           $('#contribution_options').prop('disabled', true).find('.contribution-option').prop('checked', false);

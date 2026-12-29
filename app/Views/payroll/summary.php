@@ -181,7 +181,12 @@ $nextPeriodStatus = ['Draft' => 'Reviewed', 'Reviewed' => 'Finalized', 'Finalize
                 <td class="id <?= $hideForThirteenthMonth ?>"><?=esc($value2['id'])?></td>
                 <td class="employee-no"><?=esc($value2['employee_no'])?></td>
                 <td class="employee-name"><?=esc($value2['last_name'] . ', ' . $value2['first_name'])?></td>
-                <td class="salary-rate <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['monthly_pay'])?></td>
+                <td class="salary-rate <?= $hideForThirteenthMonth ?>" title="<?= esc(($value2['pay_rate'] ?? 'Monthly') === 'Daily' ? 'Daily rate; ' . (int) ($value2['days_worked'] ?? 0) . ' worked days' . ((int) ($value2['daily_paid_holidays'] ?? 0) > 0 ? '; ' . (int) $value2['daily_paid_holidays'] . ' qualifying unworked regular holiday(s)' : '') : 'Monthly rate') ?>">
+                    <?=toMoney(@$value2['monthly_pay'])?>
+                    <?php if (($value2['pay_rate'] ?? 'Monthly') === 'Daily'): ?>
+                        <div class="small text-muted">Daily · <?= esc((string) ($value2['days_worked'] ?? 0)) ?> days</div>
+                    <?php endif; ?>
+                </td>
                 <td class="regular_pay"><?=toMoney(@$value2['regular_pay'])?></td>
                 <td class="allowances <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['allowance'])?></td>
                 <td class="retro-amount <?= $hideForThirteenthMonth ?>"><?=toMoney(@$value2['retro'] ?? 0)?></td>

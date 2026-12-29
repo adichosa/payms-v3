@@ -629,19 +629,23 @@
                                 </div>                                
                             </div>
 
+                            <input type="hidden" id="basic_pay" value="">
                             <div class="row g-3 mb-3">    
                                 <div class="col-6 col-md-4">                                        
                                     <div class=" p-2">
-                                        <label for="basic_pay" class="form-label">Basic Pay</label>
-                                        <input type="number" class="form-control" id="basic_pay" name="basic_pay" placeholder="">
+                                        <label for="rate" class="form-label">Salary Rate</label>
+                                        <input type="number" class="form-control" id="rate" name="rate" placeholder="">
                                     </div>
                                 </div>  
                                 <div class="col-6 col-md-4">                                        
                                     <div class=" p-2">
-                                        <label for="rate" class="form-label">Rate</label>
-                                        <input type="number" class="form-control" id="rate" name="rate" placeholder="">
+                                        <label for="pay_rate" class="form-label">Pay Rate</label>
+                                        <select class="form-control form-select" id="pay_rate" name="pay_rate">
+                                            <option value="Daily">Daily</option>
+                                            <option value="Monthly" selected>Monthly</option>
+                                        </select>
                                     </div>
-                                </div>  
+                                </div>
                                 <div class="col-6 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="bank_acc_no" class="form-label">Bank Account No</label>
@@ -937,6 +941,7 @@
             rows.push({name: "tax_status", value: $("#tax_status").val()});
             rows.push({name: "basic_pay", value: $("#basic_pay").val()});
             rows.push({name: "monthly_pay", value: $("#rate").val()});
+            rows.push({name: "pay_rate", value: $("#pay_rate").val()});
             rows.push({name: "bank_acc_no", value: $("#bank_acc_no").val()});
             emp.push({ name: "compensation", value: rows});
 

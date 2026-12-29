@@ -56,6 +56,7 @@ $routes->group('employee', ['filter' => 'auth'],function ($routes) {
     $routes->get('create', 'Employee::create');
     $routes->post('store', 'Employee::store');
     $routes->get('edit/(:num)', 'Employee::edit/$1');
+    $routes->get('loan-ledger-pdf/(:num)', 'Employee::loanLedgerPdf/$1');
     $routes->get('photo/(:segment)', 'Employee::photo/$1');
     $routes->post('update/(:num)', 'Employee::update/$1');
     $routes->post('account/(:num)/setup', 'Employee::manageLogin/$1', ['filter' => 'csrf']);
@@ -200,6 +201,7 @@ $routes->group('selfies', ['filter' => 'auth'], function($routes) {
 
 $routes->group('leaves', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Leaves::index');
+    $routes->get('pdf/(:num)', 'Leaves::pdf/$1');
     $routes->get('balances', 'Leaves::balances');
     $routes->get('create', 'Leaves::create');
     $routes->post('store', 'Leaves::store');
@@ -212,6 +214,7 @@ $routes->group('leaves', ['filter' => 'auth'], function($routes) {
 
 $routes->group('ot', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Ot::index');
+    $routes->get('pdf/(:num)', 'Ot::pdf/$1');
     $routes->get('create', 'Ot::create');
     $routes->post('store', 'Ot::store');
     $routes->get('edit/(:num)', 'Ot::edit/$1');

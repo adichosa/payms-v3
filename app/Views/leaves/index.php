@@ -59,6 +59,7 @@
             <?php }?>
         </td>
         <td>
+            <a href="<?= base_url('leaves/pdf/' . (int) $l['id']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Open printable PDF" aria-label="Print leave request"><i class="bi bi-printer"></i></a>
             <a href="<?= base_url('leaves/edit/'.$l['id']) ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil-fill"></i></a>
             <a href="<?= base_url('leaves/delete/'.$l['id']) ?>" class="btn btn-sm btn-danger <?=GotAccess('Leaves',0,1,0)?>" onclick="return confirm('Delete this request slip?')"><i class="bi bi-trash"></i></a>
         </td>

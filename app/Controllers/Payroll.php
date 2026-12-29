@@ -211,7 +211,7 @@ class Payroll extends BaseController
             $data['summary_warning'] = 'This payroll frequency does not have a configured pay calculation. No amounts have been calculated.';
         } else {
             $employeesQuery = $this->employeeModel
-                ->select('employees.*, employee_compensation.monthly_pay, employee_compensation.pay_frequency')
+                ->select('employees.*, employee_compensation.monthly_pay, employee_compensation.pay_frequency, employee_compensation.pay_rate')
                 ->join('employee_compensation', 'employee_compensation.employee_id = employees.id')
                 ->where('employees.company_id', $companyId)
                 ->where('employee_compensation.pay_frequency', $payFrequency)
@@ -467,8 +467,10 @@ class Payroll extends BaseController
                 foreach ($employees as $index => $employee) {
                     $employeeId = (int) $employee['id'];
                     $bioId = (string) $employee['bio_id'];
-                    $monthlyPay = (float) ($employee['monthly_pay'] ?? 0);
-                    $dailyRate = $monthlyPay * 12 / 313;
+                    $salaryRate = (float) ($employee['monthly_pay'] ?? 0);
+                    $isDailyRate = strtolower(trim((string) ($employee['pay_rate'] ?? 'Monthly'))) === 'daily';
+                    $monthlyEquivalent = $isDailyRate ? $salaryRate * 313 / 12 : $salaryRate;
+                    $dailyRate = $isDailyRate ? $salaryRate : $salaryRate * 12 / 313;
                     $hourlyRate = $dailyRate / 8;
                     $minuteRate = $hourlyRate / 60;
                     $presentDates = $attendanceByEmployee[$bioId] ?? [];
@@ -510,6 +512,24 @@ class Payroll extends BaseController
                     }
                     $absenceAmount = round($absenceAmount, 2);
 
+                    $daysWorked = 0;
+                    foreach ($presentDates as $attendanceDate => $_present) {
+                        if ($attendanceDate >= $payroll['from'] && $attendanceDate <= $payroll['to']) {
+                            $daysWorked++;
+                        }
+                    }
+                    $entitledUnworkedRegularHolidayDays = 0;
+                    foreach ($entitledRegularHolidays as $holidayDate => $_entitled) {
+                        if (! isset($presentDates[$holidayDate])) {
+                            $entitledUnworkedRegularHolidayDays++;
+                        }
+                    }
+                    if ($isDailyRate) {
+                        // Daily employees are paid for worked dates and qualifying unworked regular holidays.
+                        // Unworked dates are not deducted again because they are absent from the paid-day count.
+                        $absenceAmount = 0;
+                    }
+
                     $leaveDays = $leaveTotals[$employeeId] ?? 0;
                     $leaveAmount = round($leaveDays * $dailyRate, 2);
                     $caIssuedThisPeriod = round($advanceTotals[$employeeId] ?? 0, 2);
@@ -539,12 +559,12 @@ class Payroll extends BaseController
 
                     $sss = ['employee_share' => 0, 'employer_share' => 0];
                     foreach ($sssRows as $sssRow) {
-                        if ($monthlyPay >= (float) $sssRow['salary_from'] && $monthlyPay <= (float) $sssRow['salary_to']) {
+                        if ($monthlyEquivalent >= (float) $sssRow['salary_from'] && $monthlyEquivalent <= (float) $sssRow['salary_to']) {
                             $sss = $sssRow;
                             break;
                         }
                     }
-                    $philhealthBase = $monthlyPay * ((float) ($philhealth['rate'] ?? 0) / 100);
+                    $philhealthBase = $monthlyEquivalent * ((float) ($philhealth['rate'] ?? 0) / 100);
                     $contributions = [
                         'sss' => $sss,
                         'pagibig' => $pagibig,
@@ -584,11 +604,18 @@ class Payroll extends BaseController
                         + (float) $contributions['sss']['employee_share']
                         + (float) $contributions['philhealth']['employee_share'];
                     $totalDeductions = $advance + $employeeContribution + $hdmfLoan + $sssLoan + $withholdingTax;
-                    $basePay = $payrollType === 'weekly'
-                        ? $dailyRate * $periodWorkdays
-                        : $monthlyPay / 2;
-                    $regularPay = round($basePay - $leaveAmount + $regularHolidayWorkPremium, 2);
-                    $earnedRegularPay = $presentDates === []
+                    if ($isDailyRate) {
+                        $basePay = $dailyRate * ($daysWorked + $entitledUnworkedRegularHolidayDays);
+                        $regularPay = round($basePay + $regularHolidayWorkPremium, 2);
+                    } else {
+                        $basePay = $payrollType === 'weekly'
+                            ? $dailyRate * $periodWorkdays
+                            : $salaryRate / 2;
+                        $regularPay = round($basePay - $leaveAmount + $regularHolidayWorkPremium, 2);
+                    }
+                    $earnedRegularPay = ($isDailyRate
+                        ? ($daysWorked + $entitledUnworkedRegularHolidayDays) === 0
+                        : $presentDates === [])
                         ? 0
                         : max(0, $regularPay - $absenceAmount);
                     $allowance = $allowanceTotals[$employeeId] ?? 0;
@@ -605,7 +632,9 @@ class Payroll extends BaseController
                     }
 
                     $employees[$index]['compensation'] = [
-                        'monthly_pay' => $monthlyPay,
+                        'monthly_pay' => $salaryRate,
+                        'pay_rate' => $isDailyRate ? 'Daily' : 'Monthly',
+                        'monthly_equivalent' => $monthlyEquivalent,
                         'rate_per_day' => $dailyRate,
                         'rate_per_hr' => $hourlyRate,
                         'rate_per_min' => $minuteRate,
@@ -627,6 +656,9 @@ class Payroll extends BaseController
                     $employees[$index]['undertime_amount'] = $undertimeAmount;
                     $employees[$index]['leave_in_days'] = $leaveDays;
                     $employees[$index]['leave_in_amt'] = $leaveAmount;
+                    $employees[$index]['pay_rate'] = $isDailyRate ? 'Daily' : 'Monthly';
+                    $employees[$index]['days_worked'] = $daysWorked;
+                    $employees[$index]['daily_paid_holidays'] = $entitledUnworkedRegularHolidayDays;
                     $employees[$index]['advances'] = $advance;
                     $employees[$index]['ca_issued_this_period'] = $caIssuedThisPeriod;
                     $employees[$index]['ca_balance_opening'] = $caBalance['opening'];
@@ -1232,13 +1264,14 @@ class Payroll extends BaseController
         ];
     }
 
-    private function payslipDetails(int $employeeId, string $bioId, array $payroll, array $company, float $salaryRate, int $lateGraceMinutes = 0, float $absenceAmount = 0.0): array
+    private function payslipDetails(int $employeeId, string $bioId, array $payroll, array $company, float $salaryRate, int $lateGraceMinutes = 0, float $absenceAmount = 0.0, string $payRate = 'Monthly'): array
     {
         $dtrRows = $this->payrolldtrModel
             ->where('payroll_id', (int) $payroll['id'])
             ->where('emp_no', $bioId)
             ->orderBy('date', 'ASC')->findAll();
-        $hourlyRate = ($salaryRate * 12 / 313) / 8;
+        $dailyRate = strtolower(trim($payRate)) === 'daily' ? $salaryRate : $salaryRate * 12 / 313;
+        $hourlyRate = $dailyRate / 8;
         $minuteRate = $hourlyRate / 60;
 
         $overtimeRows = $this->otModel
@@ -1453,6 +1486,9 @@ class Payroll extends BaseController
                 ->where('payroll_id', $id)
                 ->where('employee_id', $employeeId)
                 ->first();
+            $compensation = $this->employeecompensationModel
+                ->where('employee_id', $employeeId)
+                ->first();
             $savedCategoryPayments = [];
             if (! empty($summaryOverride['id'])) {
                 foreach (\Config\Database::connect()->table('employee_government_loan_allocations')
@@ -1526,7 +1562,8 @@ class Payroll extends BaseController
                 $company,
                 (float) ($amounts['salary_rate'] ?? 0),
                 $lateGraceMinutes,
-                (float) ($amounts['absences'] ?? 0)
+                (float) ($amounts['absences'] ?? 0),
+                (string) ($compensation['pay_rate'] ?? 'Monthly')
             );
 
             $payslips[] = [

@@ -925,6 +925,10 @@ class Employee extends Controller
 
     public function storeCompensation($emp_id, $data)
     { 
+        $payRate = getValueByName($data, 'pay_rate');
+        if (! in_array($payRate, ['Daily', 'Monthly'], true)) {
+            $payRate = 'Monthly';
+        }
         $this->employeecompensationModel->where(['employee_id'=>$emp_id])->delete();
         $this->employeecompensationModel->save([
             'employee_id'               => $emp_id,   
@@ -932,6 +936,7 @@ class Employee extends Controller
             'tax_status'                => getValueByName($data, 'tax_status'),
             'basic_pay'                 => getValueByName($data, 'basic_pay'),
             'monthly_pay'                 => getValueByName($data, 'monthly_pay'),
+            'pay_rate'                  => $payRate,
             'bank_acc_no'               => getValueByName($data, 'bank_acc_no'),
         ]);
     }
@@ -1051,6 +1056,96 @@ class Employee extends Controller
         $data['page_name']                  = $isTrainingSection ? 'Trainings' : 'Employee';
         
         return view('employee/edit', $data);
+    }
+
+    public function loanLedgerPdf($id)
+    {
+        $employeeId = (int) $id;
+        $employee = $this->employeeModel->find($employeeId);
+        if (! $employee || ! employeeIsInCurrentCompany($employeeId)) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Employee not found');
+        }
+
+        $labels = [
+            'sss_calamity' => ['agency' => 'SSS', 'label' => 'Calamity'],
+            'sss_salary' => ['agency' => 'SSS', 'label' => 'Salary'],
+            'sss_emergency' => ['agency' => 'SSS', 'label' => 'Emergency'],
+            'hdmf_multi_purpose' => ['agency' => 'HDMF', 'label' => 'Multi-Purpose'],
+            'hdmf_calamity' => ['agency' => 'HDMF', 'label' => 'Calamity'],
+            'hdmf_safe' => ['agency' => 'HDMF', 'label' => 'Safe'],
+            'ca' => ['agency' => 'CA', 'label' => 'Cash Advance'],
+        ];
+        $requestedTypes = $this->request->getGet('loan_types');
+        $requestedTypes = is_array($requestedTypes) ? array_unique($requestedTypes) : [];
+        $selectedTypes = array_values(array_filter(
+            array_keys($labels),
+            static fn (string $type): bool => in_array($type, $requestedTypes, true)
+        ));
+        if ($selectedTypes === []) {
+            return redirect()->to(base_url('employee/edit/' . $employeeId))->with('error', 'Select at least one loan type to print.');
+        }
+
+        $loanSummary = $this->employeeGovernmentLoanSummary($employeeId);
+        $caLedger = $this->employeeCaLedger($employeeId);
+        $ledgers = [];
+        foreach ($selectedTypes as $loanType) {
+            if ($loanType === 'ca') {
+                $ledgers[] = [
+                    'agency' => 'CA',
+                    'label' => 'Cash Advance',
+                    'opening' => (float) $caLedger['approved_issued'],
+                    'balance_date' => null,
+                    'paid' => (float) $caLedger['paid'],
+                    'remaining' => (float) $caLedger['remaining'],
+                    'transactions' => $caLedger['transactions'],
+                    'is_ca' => true,
+                ];
+                continue;
+            }
+
+            $loan = $loanSummary['balances'][$loanType];
+            $runningBalance = (float) $loan['opening'];
+            $transactions = [];
+            foreach ($loanSummary['history'] as $payment) {
+                $amount = (float) ($payment['category_payments'][$loanType] ?? 0);
+                if ($amount <= 0) continue;
+                $runningBalance = max(0, round($runningBalance - $amount, 2));
+                $transactions[] = [
+                    'date' => (string) ($payment['to'] ?? ''),
+                    'type' => 'Payroll Payment',
+                    'details' => (string) ($payment['from'] ?? '') . ' – ' . (string) ($payment['to'] ?? ''),
+                    'amount' => -$amount,
+                    'balance' => $runningBalance,
+                ];
+            }
+            $ledgers[] = [
+                'agency' => $loan['agency'],
+                'label' => $loan['label'],
+                'opening' => (float) $loan['opening'],
+                'balance_date' => $loan['effective_date'],
+                'paid' => (float) $loan['paid'],
+                'remaining' => (float) $loan['remaining'],
+                'transactions' => $transactions,
+                'is_ca' => false,
+            ];
+        }
+
+        $logoPath = FCPATH . 'public/images/jvc-logo.png';
+        if (! is_file($logoPath)) $logoPath = FCPATH . 'images/jvc-logo.png';
+        $data = [
+            'employee' => $employee,
+            'company' => $this->companyModel->find((int) $employee['company_id']),
+            'loan_ledgers' => $ledgers,
+            'jvc_logo' => is_file($logoPath) ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath)) : null,
+        ];
+        $dompdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false]));
+        $dompdf->loadHtml(view('employee/loan_ledger_pdf', $data));
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="employee-loan-ledger-' . $employeeId . '.pdf"')
+            ->setBody($dompdf->output());
     }
 
     private function employeeGovernmentLoanSummary(int $employeeId): array

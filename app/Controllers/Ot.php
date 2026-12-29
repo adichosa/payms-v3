@@ -5,6 +5,7 @@ use Config\Database;
 
 use App\Models\OtModel;
 use App\Models\EmployeeModel;
+use App\Models\CompanyModel;
 
 class Ot extends Controller
 {   
@@ -52,6 +53,40 @@ class Ot extends Controller
         
         // Return the view with the data
         return view('ot/index', $data);
+    }
+
+    public function pdf($id)
+    {
+        $ot = $this->otModel->find((int) $id);
+        if (! $ot || ! employeeIsInCurrentCompany((int) $ot['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Overtime request not found');
+        }
+
+        $employee = $this->employeeModel->find((int) $ot['employee_id']);
+        if (! $employee) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Overtime request not found');
+        }
+        $logoPath = FCPATH . 'public/images/jvc-logo.png';
+        if (! is_file($logoPath)) $logoPath = FCPATH . 'images/jvc-logo.png';
+        $data = [
+            'title' => 'Overtime Request',
+            'company' => (new CompanyModel())->find((int) $employee['company_id']),
+            'jvc_logo' => is_file($logoPath) ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath)) : null,
+            'employee' => $employee,
+            'ot' => $ot,
+            'requested_by' => $ot['requested_by'] ? $this->employeeModel->find((int) $ot['requested_by']) : null,
+            'reviewed_by' => $ot['reviewed_by'] ? $this->employeeModel->find((int) $ot['reviewed_by']) : null,
+            'approved_by' => $ot['approved_by'] ? $this->employeeModel->find((int) $ot['approved_by']) : null,
+        ];
+
+        $dompdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false]));
+        $dompdf->loadHtml(view('ot/print_pdf', $data));
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="overtime-request-' . (int) $id . '.pdf"')
+            ->setBody($dompdf->output());
     }
 
     function getValueByName($array, $name) 

@@ -750,21 +750,24 @@
                                 </div>                                
                             </div>
 
+                            <input type="hidden" id="basic_pay" value="<?= esc((string) ($employee['compensation']['basic_pay'] ?? '')) ?>">
                             <div class="row g-3 mb-3">    
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
-                                        <label for="basic_pay" class="form-label">Basic Pay</label>
-                                        <input type="number" class="form-control" id="basic_pay" name="basic_pay" 
-                                        value="<?=@$employee['compensation']['basic_pay']?>">
+                                        <label for="rate" class="form-label">Salary Rate</label>
+                                        <input type="number" class="form-control" id="rate" name="rate"
+                                        value="<?=@$employee['compensation']['monthly_pay']?>">
                                     </div>
                                 </div>  
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
-                                        <label for="rate" class="form-label">Rate</label>
-                                        <input type="number" class="form-control" id="rate" name="rate" 
-                                        value="<?=@$employee['compensation']['monthly_pay']?>">
+                                        <label for="pay_rate" class="form-label">Pay Rate</label>
+                                        <select class="form-control form-select" id="pay_rate" name="pay_rate">
+                                            <option value="Daily" <?= (($employee['compensation']['pay_rate'] ?? 'Monthly') === 'Daily') ? 'selected' : '' ?>>Daily</option>
+                                            <option value="Monthly" <?= (($employee['compensation']['pay_rate'] ?? 'Monthly') === 'Monthly') ? 'selected' : '' ?>>Monthly</option>
+                                        </select>
                                     </div>
-                                </div>  
+                                </div>
                                 <div class="col-4 col-md-4">                                        
                                     <div class=" p-2">
                                         <label for="bank_acc_no" class="form-label">Bank Account No</label>
@@ -796,7 +799,12 @@
                     </h2>
                     <div id="government-loans" class="accordion-collapse collapse" data-bs-parent="#accordFlows">
                         <div class="accordion-body">
-                            <h3 class="h6">Current Loan Balances</h3>
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                                <h3 class="h6 mb-0">Current Loan Balances</h3>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#printLoanLedgerModal">
+                                    <i class="bi bi-printer me-1" aria-hidden="true"></i> Print Loan Ledger
+                                </button>
+                            </div>
                             <div class="table-responsive mb-4">
                                 <table class="table table-sm table-bordered align-middle mb-0">
                                     <thead><tr><th>Agency</th><th>Loan Type</th><th>Opening Balance</th><th>Balance Date</th><th>Paid to Date</th><th>Remaining Balance</th><th>Payment Details</th></tr></thead>
@@ -957,6 +965,44 @@
         <a href="<?= base_url('employee') ?>" class="btn btn-outline-secondary">Cancel</a>
         <button type="submit" class="btn btn-success btnSave <?=GotAccess('Employee',0,0,1)?>">Save Changes</button>
     </div>
+    </div>
+
+    <div class="modal fade" id="printLoanLedgerModal" tabindex="-1" aria-labelledby="printLoanLedgerTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="printLoanLedgerTitle">Print Loan Ledger</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form action="<?= base_url('employee/loan-ledger-pdf/' . (int) $employee['id']) ?>" method="get" target="_blank">
+                    <div class="modal-body">
+                        <p class="small text-secondary">Choose one or more loan types to include in the PDF.</p>
+                        <div class="row g-2">
+                            <?php foreach ([
+                                'sss_calamity' => 'SSS Calamity',
+                                'sss_salary' => 'SSS Salary',
+                                'sss_emergency' => 'SSS Emergency',
+                                'hdmf_multi_purpose' => 'HDMF Multi-Purpose',
+                                'hdmf_calamity' => 'HDMF Calamity',
+                                'hdmf_safe' => 'HDMF Safe',
+                                'ca' => 'CA (Cash Advance)',
+                            ] as $loanType => $loanLabel): ?>
+                                <div class="col-sm-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="loan_types[]" value="<?= esc($loanType) ?>" id="print_loan_<?= esc($loanType) ?>" checked>
+                                        <label class="form-check-label" for="print_loan_<?= esc($loanType) ?>"><?= esc($loanLabel) ?></label>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-printer me-1" aria-hidden="true"></i> Open Printable PDF</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
 
@@ -1236,6 +1282,7 @@
             rows.push({name: "tax_status", value: $("#tax_status").val()});
             rows.push({name: "basic_pay", value: $("#basic_pay").val()});
             rows.push({name: "monthly_pay", value: $("#rate").val()});
+            rows.push({name: "pay_rate", value: $("#pay_rate").val()});
             rows.push({name: "bank_acc_no", value: $("#bank_acc_no").val()});
             emp.push({ name: "compensation", value: rows});
 

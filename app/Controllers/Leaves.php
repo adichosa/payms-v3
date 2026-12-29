@@ -49,6 +49,40 @@ class Leaves extends Controller
         return view('leaves/index', $data);
     }
 
+    public function pdf($id)
+    {
+        $leave = $this->leaveModel->find((int) $id);
+        if (! $leave || ! employeeIsInCurrentCompany((int) $leave['employee_id'])) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Leave request not found');
+        }
+
+        $employee = $this->employeeModel->find((int) $leave['employee_id']);
+        if (! $employee) {
+            throw new \CodeIgniter\Exceptions\PageNotFoundException('Leave request not found');
+        }
+        $logoPath = FCPATH . 'public/images/jvc-logo.png';
+        if (! is_file($logoPath)) $logoPath = FCPATH . 'images/jvc-logo.png';
+        $data = [
+            'title' => 'Leave Request',
+            'company' => $this->companyModel->find((int) $employee['company_id']),
+            'jvc_logo' => is_file($logoPath) ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath)) : null,
+            'employee' => $employee,
+            'leave' => $leave,
+            'supervisor' => ! empty($leave['supervisor']) ? $this->employeeModel->find((int) $leave['supervisor']) : null,
+            'hro' => ! empty($leave['hro']) ? $this->employeeModel->find((int) $leave['hro']) : null,
+            'equipment_operator' => ! empty($leave['equipment_operator_id']) ? $this->employeeModel->find((int) $leave['equipment_operator_id']) : null,
+        ];
+
+        $dompdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false]));
+        $dompdf->loadHtml(view('leaves/print_pdf', $data));
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="leave-request-' . (int) $id . '.pdf"')
+            ->setBody($dompdf->output());
+    }
+
     public function balances()
     {
         $year = (int) date('Y');

@@ -789,6 +789,103 @@
 
                 <div class="accordion-item">
                     <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#government-loans" aria-expanded="false" aria-controls="government-loans">
+                        <b>HDMF and SSS Loans</b>
+                        </button>
+                    </h2>
+                    <div id="government-loans" class="accordion-collapse collapse" data-bs-parent="#accordFlows">
+                        <div class="accordion-body">
+                            <h3 class="h6">Current Loan Balances</h3>
+                            <div class="table-responsive mb-4">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead><tr><th>Agency</th><th>Loan Type</th><th>Opening Balance</th><th>Balance Date</th><th>Paid to Date</th><th>Remaining Balance</th><th>Payment Details</th></tr></thead>
+                                    <tbody>
+                                        <?php foreach (($employee['government_loan_balances'] ?? []) as $loanType => $loan):
+                                            $runningBalance = (float) $loan['opening'];
+                                            $loanPayments = [];
+                                            foreach (($employee['government_loan_history'] ?? []) as $payment) {
+                                                $amount = (float) ($payment['category_payments'][$loanType] ?? 0);
+                                                if ($amount <= 0) continue;
+                                                $runningBalance = max(0, round($runningBalance - $amount, 2));
+                                                $loanPayments[] = [
+                                                    'period' => $payment['from'] . ' – ' . $payment['to'],
+                                                    'amount' => $amount,
+                                                    'remaining' => $runningBalance,
+                                                ];
+                                            }
+                                        ?>
+                                            <tr>
+                                                <td><?= esc($loan['agency']) ?></td>
+                                                <td><?= esc($loan['label']) ?></td>
+                                                <td class="text-end"><?= esc(number_format((float) $loan['opening'], 2)) ?></td>
+                                                <td><?= esc($loan['effective_date'] ?: '—') ?></td>
+                                                <td class="text-end"><?= esc(number_format((float) $loan['paid'], 2)) ?></td>
+                                                <td class="text-end fw-semibold"><?= esc(number_format((float) $loan['remaining'], 2)) ?></td>
+                                                <td>
+                                                    <details>
+                                                        <summary class="text-primary" style="cursor: pointer;">View payments (<?= count($loanPayments) ?>)</summary>
+                                                        <?php if ($loanPayments !== []): ?>
+                                                            <div class="table-responsive mt-2">
+                                                                <table class="table table-sm table-bordered mb-0">
+                                                                    <thead><tr><th>Payroll Period</th><th class="text-end">Payment</th><th class="text-end">Balance After</th></tr></thead>
+                                                                    <tbody>
+                                                                        <?php foreach ($loanPayments as $loanPayment): ?>
+                                                                            <tr>
+                                                                                <td><?= esc($loanPayment['period']) ?></td>
+                                                                                <td class="text-end"><?= esc(number_format($loanPayment['amount'], 2)) ?></td>
+                                                                                <td class="text-end"><?= esc(number_format($loanPayment['remaining'], 2)) ?></td>
+                                                                            </tr>
+                                                                        <?php endforeach; ?>
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        <?php else: ?>
+                                                            <div class="small text-secondary mt-1">No payments recorded for this loan.</div>
+                                                        <?php endif; ?>
+                                                    </details>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <h3 class="h6">Payroll Repayment History</h3>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th rowspan="2">Payroll Period</th>
+                                            <th colspan="3" class="text-center">SSS</th><th rowspan="2">SSS Total</th>
+                                            <th colspan="3" class="text-center">HDMF</th><th rowspan="2">HDMF Total</th>
+                                        </tr>
+                                        <tr><th>Calamity</th><th>Salary</th><th>Emergency</th><th>Multi-Purpose</th><th>Calamity</th><th>Safe</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach (($employee['government_loan_history'] ?? []) as $payment):
+                                            $categoryPayments = $payment['category_payments'];
+                                            $sssTotal = (float) $categoryPayments['sss_calamity'] + (float) $categoryPayments['sss_salary'] + (float) $categoryPayments['sss_emergency'];
+                                            $hdmfTotal = (float) $categoryPayments['hdmf_multi_purpose'] + (float) $categoryPayments['hdmf_calamity'] + (float) $categoryPayments['hdmf_safe'];
+                                        ?>
+                                            <tr>
+                                                <td><?= esc($payment['from'] . ' – ' . $payment['to']) ?></td>
+                                                <?php foreach (['sss_calamity', 'sss_salary', 'sss_emergency'] as $loanType): ?><td class="text-end"><?= esc(number_format((float) $categoryPayments[$loanType], 2)) ?></td><?php endforeach; ?>
+                                                <td class="text-end fw-semibold"><?= esc(number_format($sssTotal, 2)) ?></td>
+                                                <?php foreach (['hdmf_multi_purpose', 'hdmf_calamity', 'hdmf_safe'] as $loanType): ?><td class="text-end"><?= esc(number_format((float) $categoryPayments[$loanType], 2)) ?></td><?php endforeach; ?>
+                                                <td class="text-end fw-semibold"><?= esc(number_format($hdmfTotal, 2)) ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <?php if (empty($employee['government_loan_history'])): ?><tr><td colspan="9" class="text-center text-secondary">No government loan repayments have been recorded.</td></tr><?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
                         <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" 
                         data-bs-target="#others" aria-expanded="false" aria-controls="others">
                         <b>Others</b>

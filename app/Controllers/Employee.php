@@ -1028,6 +1028,9 @@ class Employee extends Controller
             ->orderBy('period_end', 'DESC')
             ->orderBy('id', 'DESC')
             ->findAll();
+        $loanSummary = $this->employeeGovernmentLoanSummary((int) $id);
+        $data['employee']['government_loan_balances'] = $loanSummary['balances'];
+        $data['employee']['government_loan_history'] = $loanSummary['history'];
         $data['can_manage_login'] = hasPageAccess('Employees', 'write') && employeeIsInCurrentCompany((int) $id);
         $data['employee']['login_account'] = $this->userModel->where('employee_id', (int) $id)->first();
           
@@ -1047,6 +1050,76 @@ class Employee extends Controller
         $data['page_name']                  = $isTrainingSection ? 'Trainings' : 'Employee';
         
         return view('employee/edit', $data);
+    }
+
+    private function employeeGovernmentLoanSummary(int $employeeId): array
+    {
+        $categories = [
+            'sss_calamity' => ['agency' => 'SSS', 'label' => 'Calamity'],
+            'sss_salary' => ['agency' => 'SSS', 'label' => 'Salary'],
+            'sss_emergency' => ['agency' => 'SSS', 'label' => 'Emergency'],
+            'hdmf_multi_purpose' => ['agency' => 'HDMF', 'label' => 'Multi-Purpose'],
+            'hdmf_calamity' => ['agency' => 'HDMF', 'label' => 'Calamity'],
+            'hdmf_safe' => ['agency' => 'HDMF', 'label' => 'Safe'],
+        ];
+        $balances = [];
+        $paidByCategory = array_fill_keys(array_keys($categories), 0.0);
+        $db = Database::connect();
+        if ($db->tableExists('employee_government_loans')) {
+            foreach ($db->table('employee_government_loans')->where('employee_id', $employeeId)->get()->getResultArray() as $account) {
+                $balances[$account['loan_type']] = [
+                    'opening' => (float) $account['opening_balance'],
+                    'effective_date' => $account['effective_date'],
+                ];
+            }
+        }
+
+        $history = [];
+        if ($db->tableExists('payroll_summary') && $db->tableExists('payroll')) {
+            $payments = $db->table('payroll_summary ps')
+                ->select('ps.id AS summary_id, ps.hdmf_loan, ps.sss_loan, p.from, p.to, p.payroll_type')
+                ->join('payroll p', 'p.id = ps.payroll_id')
+                ->where('ps.employee_id', $employeeId)
+                ->groupStart()->where('ps.hdmf_loan !=', 0)->orWhere('ps.sss_loan !=', 0)->groupEnd()
+                ->orderBy('p.to', 'ASC')->orderBy('p.id', 'ASC')->get()->getResultArray();
+            $summaryIds = array_map(static fn ($payment) => (int) $payment['summary_id'], $payments);
+            $allocations = [];
+            if ($summaryIds !== [] && $db->tableExists('employee_government_loan_allocations')) {
+                foreach ($db->table('employee_government_loan_allocations')->whereIn('payroll_summary_id', $summaryIds)->get()->getResultArray() as $allocation) {
+                    $allocations[(int) $allocation['payroll_summary_id']][$allocation['loan_type']] = (float) $allocation['amount'];
+                }
+            }
+
+            foreach ($payments as $payment) {
+                $summaryId = (int) $payment['summary_id'];
+                if (isset($allocations[$summaryId])) {
+                    $categoryPayments = array_replace(array_fill_keys(array_keys($categories), 0.0), $allocations[$summaryId]);
+                } else {
+                    $categoryPayments = array_fill_keys(array_keys($categories), 0.0);
+                    $categoryPayments['hdmf_multi_purpose'] = abs((float) $payment['hdmf_loan']);
+                    $categoryPayments['sss_salary'] = abs((float) $payment['sss_loan']);
+                }
+                foreach ($categories as $loanType => $category) {
+                    $paidByCategory[$loanType] += (float) ($categoryPayments[$loanType] ?? 0);
+                }
+                $history[] = $payment + ['category_payments' => $categoryPayments];
+            }
+        }
+
+        foreach ($categories as $loanType => $category) {
+            $opening = (float) ($balances[$loanType]['opening'] ?? 0);
+            $paid = (float) $paidByCategory[$loanType];
+            $balances[$loanType] = [
+                'agency' => $category['agency'],
+                'label' => $category['label'],
+                'opening' => $opening,
+                'effective_date' => $balances[$loanType]['effective_date'] ?? null,
+                'paid' => $paid,
+                'remaining' => max(0, round($opening - $paid, 2)),
+            ];
+        }
+
+        return ['balances' => $balances, 'history' => $history];
     }
 
    

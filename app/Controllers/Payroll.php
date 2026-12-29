@@ -490,8 +490,10 @@ class Payroll extends BaseController
                         $date = $cursor->format('Y-m-d');
                         $day = (int) $cursor->format('N');
                         $dateType = $holidayTypes[$date] ?? null;
+                        $isEntitledUnworkedRegularHoliday = $dateType === 'regular'
+                            && isset($entitledRegularHolidays[$date]);
                         if ($isWorkday($day) && ! isset($presentDates[$date])
-                            && ($dateType === null || $dateType === 'regular')) {
+                            && ($dateType === null || ($dateType === 'regular' && ! $isEntitledUnworkedRegularHoliday))) {
                             $absenceDays++;
                             // Match the payslip detail section, which rounds each absent day before summing.
                             $absenceAmount += round(8 * $hourlyRate, 2);
@@ -2174,16 +2176,25 @@ class Payroll extends BaseController
                     if (! empty($existingRow['is_absent'])) {
                         continue;
                     }
-                    $hasExistingPunch = false;
+                    $mergedRow = ['id' => (int) $existingRow['id']];
+                    $hasMergedPunch = false;
                     foreach (['am_in', 'am_out', 'pm_in', 'pm_out'] as $field) {
-                        if (! in_array(trim((string) ($existingRow[$field] ?? '')), ['', '00:00', '00:00:00'], true)) {
-                            $hasExistingPunch = true;
-                            break;
+                        $existingPunch = trim((string) ($existingRow[$field] ?? ''));
+                        $newPunch = trim((string) ($rowData[$field] ?? ''));
+                        $hasExistingPunch = ! in_array($existingPunch, ['', '00:00', '00:00:00'], true);
+                        $hasNewPunch = ! in_array($newPunch, ['', '00:00', '00:00:00'], true);
+
+                        // Fetching newly uploaded or manual logs should fill a missing
+                        // slot without replacing a punch that payroll already contains.
+                        if (! $hasExistingPunch && $hasNewPunch) {
+                            $mergedRow[$field] = $newPunch;
+                            $hasMergedPunch = true;
+                        } else {
+                            $mergedRow[$field] = $existingRow[$field] ?? null;
                         }
                     }
-                    if ($updateBlankRows && ! $hasExistingPunch) {
-                        $rowData['id'] = (int) $existingRow['id'];
-                        $updates[] = $rowData;
+                    if ($updateBlankRows && $hasMergedPunch) {
+                        $updates[] = $mergedRow;
                     }
                     continue;
                 }

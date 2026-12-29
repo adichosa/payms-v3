@@ -178,7 +178,7 @@ class Employee extends Controller
         }    
 
         $data['departments'] = $this->departmentModel->findAll();
-        $data['positions'] = $this->positionModel->findAll();
+        $data['positions'] = $this->positionModel->orderBy('name', 'ASC')->findAll();
 
         // dd(session()->get());
 
@@ -1007,7 +1007,7 @@ class Employee extends Controller
         
         $data['companies']                      = $this->companyModel->findAll();
         $data['departments']                    = $this->departmentModel->findAll();
-        $data['positions']                      = $this->positionModel->findAll();
+        $data['positions']                      = $this->positionModel->orderBy('name', 'ASC')->findAll();
         
         $data['employee']['company']            = $this->companyModel->find($data['employee']['company_id']);
         $data['employee']['gov_nos']            = @$this->employeegovtnosModel->where(['employee_id'=>$id])->findAll()[0];    

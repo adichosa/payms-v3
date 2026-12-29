@@ -535,12 +535,32 @@ $(document).ready(function()
 
     });
 
+    function updateEmployeeTotals($row) {
+      const $employeeHeader = $row.prevAll('tr.employee-group-header').first();
+      const $totalRow = $employeeHeader.nextAll('tr.employee-totals').first();
+      if (!$employeeHeader.length || !$totalRow.length) return;
+
+      const totals = { worked: 0, late: 0, undertime: 0 };
+      $employeeHeader.nextUntil('tr.employee-totals', 'tr.new-row').each(function() {
+        const $employeeRow = $(this);
+        totals.worked += Number.parseFloat($employeeRow.find('.hours-worked').text()) || 0;
+        totals.late += Number.parseFloat($employeeRow.find('.hours-late').text()) || 0;
+        totals.undertime += Number.parseFloat($employeeRow.find('.hours-undertime').text()) || 0;
+      });
+      const formatTotal = (value) => Number(value.toFixed(10)).toString();
+      $totalRow.find('.hours-worked-total').text(formatTotal(totals.worked));
+      $totalRow.find('.hours-late-total').text(formatTotal(totals.late));
+      $totalRow.find('.hours-undertime-total').text(formatTotal(totals.undertime));
+    }
+
     function re_compute($row){
       // let $row = $(this).closest('tr');
 
       console.log('Re-compute');
       let logs=[];
        $(".btnSave").prop("disabled", true);
+      const computeVersion = (Number($row.data('compute-version')) || 0) + 1;
+      $row.data('compute-version', computeVersion);
 
       logs.push({
         employee_no: $row.find('.employee-no').text(),
@@ -562,12 +582,14 @@ $(document).ready(function()
               
               console.log("Compute2",res);
               if (res.status === 'success') {
+                if ($row.data('compute-version') !== computeVersion) return;
                   
                 // console.log("Payroll",res);
                 // $row.find('.hours-worked').text(res.hours_worked);
                 $row.find('.hours-worked').text((res.hours_worked<0)?0:res.hours_worked);
                 $row.find('.hours-late').text(res.late_hours);
                 $row.find('.hours-undertime').text(res.undertime_hours);
+                updateEmployeeTotals($row);
               
               } else {
                 

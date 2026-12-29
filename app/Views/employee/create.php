@@ -546,7 +546,7 @@
                                         <label for="position_id" class="form-label">Position</label>
                                         <select class="form-control form-select" name="position_id" id="position_id">
                                             <?php foreach ($positions as $key => $p) {?>
-                                            <option value="<?=$p['id']?>"><?=$p['code']?></option>
+                                            <option value="<?=$p['id']?>"><?= esc($p['name']) ?></option>
                                             <?php }?>
                                             
                                         </select>

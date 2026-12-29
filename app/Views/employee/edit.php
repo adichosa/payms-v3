@@ -664,7 +664,7 @@
                                         <label for="position_id" class="form-label">Position</label>
                                         <select class="form-control form-select" name="position_id" id="position_id">
                                             <?php foreach ($positions as $key => $p) {?>
-                                            <option value="<?=@$p['id']?>" <?=(@$employee['employment_details']['position_id']==$p['id'])?'selected':''?>><?=$p['code']?></option>
+                                            <option value="<?=@$p['id']?>" <?=(@$employee['employment_details']['position_id']==$p['id'])?'selected':''?>><?= esc($p['name']) ?></option>
                                             <?php }?>
                                             
                                         </select>

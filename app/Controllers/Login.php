@@ -121,6 +121,79 @@ class Login extends BaseController
         ]);
     }
 
+    /**
+     * JSON-friendly login endpoint for API clients.
+     * Accepts {"email": "...", "password": "..."} as JSON or form data.
+     */
+    public function apiAuth()
+    {
+        $credentials = $this->request->getJSON(true);
+        if (! is_array($credentials)) {
+            $credentials = $this->request->getPost();
+        }
+
+        $email = trim((string) ($credentials['email'] ?? ''));
+        $password = (string) ($credentials['password'] ?? '');
+        if ($email === '' || $password === '') {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status' => 'error',
+                'message' => 'Email and password are required.',
+            ]);
+        }
+
+        $user = (new UserModel())->where('email', $email)->first();
+        if (! $user || ! password_verify($password, (string) ($user['extra'] ?? ''))) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'status' => 'error',
+                'message' => 'Invalid email or password.',
+            ]);
+        }
+
+        if (strtolower((string) $user['status']) !== 'active') {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'message' => 'Your account is not active.',
+            ]);
+        }
+
+        session()->regenerate(true);
+        session()->set([
+            'logged_in' => true,
+            'user_id' => $user['id'],
+            'username' => $user['username'],
+            'email' => $user['email'],
+            'fullname' => $user['fullname'],
+            'role_id' => $user['role_id'],
+            'access_rights' => $user['access_rights'],
+            'payroll_access_type' => $user['payroll_access_type'],
+            'created_at' => $user['created_at'],
+            'company_id' => $user['company_id'],
+            'employee_id' => $user['employee_id'],
+            'company' => (new CompanyModel())->find($user['company_id']),
+        ]);
+
+        (new LoginLogModel())->insert([
+            'user_id' => $user['id'],
+            'ip_address' => $this->request->getIPAddress(),
+            'user_agent' => $this->request->getUserAgent()->getAgentString(),
+            'logged_at' => Time::now()->getTimestamp(),
+        ]);
+
+        return $this->response->setJSON([
+            'status' => 'success',
+            'message' => 'Login successful.',
+            'user' => [
+                'id' => $user['id'],
+                'username' => $user['username'],
+                'fullname' => $user['fullname'],
+                'email' => $user['email'],
+                'role_id' => $user['role_id'],
+                'company_id' => $user['company_id'],
+                'employee_id' => $user['employee_id'],
+            ],
+        ]);
+    }
+
     public function setup($token)
     {
         $setup = $this->findEmployeeSetupToken((string) $token);

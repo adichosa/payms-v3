@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
+use App\Models\CompanyModel;
 use App\Models\SelfieModel;
 use App\Models\EmployeeModel;
 

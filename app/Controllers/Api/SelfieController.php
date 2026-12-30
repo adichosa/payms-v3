@@ -40,8 +40,25 @@ class SelfieController extends ResourceController
             ], 400);
         }
 
-        $projects = db_connect()
-            ->table('projects')
+        $db = db_connect();
+        $table = $db->tableExists('projects') ? 'projects' : ($db->tableExists('project') ? 'project' : null);
+
+        if ($table === null) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Projects table was not found',
+            ], 500);
+        }
+
+        if (! $db->fieldExists('company_id', $table)) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Projects table does not contain company_id',
+            ], 500);
+        }
+
+        $projects = $db
+            ->table($table)
             ->where('company_id', (int) $companyId)
             ->get()
             ->getResultArray();

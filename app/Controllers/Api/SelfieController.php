@@ -29,8 +29,8 @@ class SelfieController extends ResourceController
         return $this->respond($data);
     }
 
-    // GET /api/projects?company_id=123
-    public function projects()
+    // GET /api/employees?company_id=123
+    public function employees()
     {
         $companyId = $this->request->getGet('company_id');
         if (! is_string($companyId) || ! ctype_digit($companyId) || (int) $companyId < 1) {
@@ -40,30 +40,17 @@ class SelfieController extends ResourceController
             ], 400);
         }
 
-        $db = db_connect();
-        $table = $db->tableExists('projects') ? 'projects' : ($db->tableExists('project') ? 'project' : null);
-
-        if ($table === null) {
-            return $this->respond([
-                'status' => false,
-                'message' => 'Projects table was not found',
-            ], 500);
-        }
-
-        if (! $db->fieldExists('company_id', $table)) {
-            return $this->respond([
-                'status' => false,
-                'message' => 'Projects table does not contain company_id',
-            ], 500);
-        }
-
-        $projects = $db
-            ->table($table)
+        $employees = (new EmployeeModel())
+            ->select('id, company_id, employee_no, first_name, middle_name, last_name, nickname')
             ->where('company_id', (int) $companyId)
-            ->get()
-            ->getResultArray();
+            ->orderBy('last_name', 'ASC')
+            ->orderBy('first_name', 'ASC')
+            ->findAll();
 
-        return $this->respond($projects);
+        return $this->respond([
+            'status' => true,
+            'data' => $employees,
+        ]);
     }
 
     public function upload()

@@ -190,7 +190,8 @@ $routes->group('users', ['filter' => 'auth'], function($routes) {
 //endpoint:    2k7.2d9.mytemp.website/payms/api/companies
 $routes->group('api', function($routes) {
     $routes->get('companies', 'Api\SelfieController::index');
-    $routes->get('projects', 'Api\SelfieController::projects');
+    $routes->get('employees', 'Api\SelfieController::employees');
+    $routes->get('projects', 'Api\SelfieController::employees');
     $routes->post('upload', 'Api\SelfieController::upload');
 });
 

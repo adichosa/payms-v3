@@ -16,7 +16,7 @@ class SelfieController extends ResourceController
     // GET /api/companies
     public function index()
     {
-        $companies = $this->model->findAll();
+        $companies = (new CompanyModel())->findAll();
 
         // Optional: Format output if needed
         $data = array_map(function ($company) {
@@ -27,6 +27,26 @@ class SelfieController extends ResourceController
         }, $companies);
 
         return $this->respond($data);
+    }
+
+    // GET /api/projects?company_id=123
+    public function projects()
+    {
+        $companyId = $this->request->getGet('company_id');
+        if (! is_string($companyId) || ! ctype_digit($companyId) || (int) $companyId < 1) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'A valid company_id is required',
+            ], 400);
+        }
+
+        $projects = db_connect()
+            ->table('projects')
+            ->where('company_id', (int) $companyId)
+            ->get()
+            ->getResultArray();
+
+        return $this->respond($projects);
     }
 
     public function upload()
